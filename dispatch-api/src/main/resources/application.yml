@@ -124,6 +124,14 @@ verify:
 file:
   upload-dir: ${FILE_UPLOAD_DIR:./uploads}
 
+# AWS S3 설정
+aws:
+  s3:
+    region: ${AWS_REGION:ap-northeast-2}
+    bucket: ${AWS_S3_BUCKET:dispatch-files}
+    access-key-id: ${AWS_ACCESS_KEY_ID:}
+    secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
+
 # Firebase FCM 설정
 firebase:
   enabled: ${FIREBASE_ENABLED:true}

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { getMyDispatches, getAllDispatches, createDispatch } from '../api/dispatch';
 import { createRating, RatingRequest } from '../api/rating';
+import { lookupPrice, PriceLookupParams } from '../api/price';
 import {
   Dispatch,
   CreateDispatchRequest,
@@ -11,11 +12,11 @@ import {
   EquipmentType,
   EquipmentTypeLabels,
   SenderType,
+  DurationType,
 } from '../types';
 import { Plus, X, MapPin, Clock, Loader2, Search, Star, AlertCircle, MessageCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useKakaoAddress, AddressResult } from '../hooks/useKakaoAddress';
-import { useEffect } from 'react';
 import ChatPanel from '../components/ChatPanel';
 
 export default function DispatchesPage() {
@@ -429,6 +430,21 @@ function RatingModal({
   );
 }
 
+// 허용된 장비 타입 (고소작업대, 고소작업차만)
+const ALLOWED_EQUIPMENT_TYPES = [
+  EquipmentType.AERIAL_PLATFORM,
+  EquipmentType.HIGH_LIFT_TRUCK,
+];
+
+// 고소작업대 미터 옵션
+const AERIAL_PLATFORM_METERS = [7, 10, 12, 15];
+
+// 고소작업차 톤수 옵션
+const HIGH_LIFT_TRUCK_TONNAGES = ['1~3.5톤', '5톤', '16톤이상'];
+
+// 고소작업차 시간 옵션
+const HIGH_LIFT_TRUCK_HOURS = [1, 2, 3, 4, 5, 6, 7, 8];
+
 function CreateDispatchModal({
   onClose,
   onSubmit,
@@ -436,15 +452,80 @@ function CreateDispatchModal({
   onClose: () => void;
   onSubmit: (data: CreateDispatchRequest) => Promise<void>;
 }) {
+  const { user } = useAuthStore();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState<CreateDispatchRequest>({
     siteAddress: '',
     workDate: dayjs().add(1, 'day').format('YYYY-MM-DD'),
     workTime: '09:00',
-    equipmentType: EquipmentType.HIGH_LIFT_TRUCK,
-    priceNegotiable: true,
+    equipmentType: EquipmentType.AERIAL_PLATFORM,
+    contactName: user?.name || '',
+    contactPhone: user?.phone || '',
   });
   const { openAddressSearch } = useKakaoAddress();
+
+  // 하위 옵션 상태
+  const [selectedMeter, setSelectedMeter] = useState<number | null>(null);
+  const [selectedTonnage, setSelectedTonnage] = useState<string | null>(null);
+  const [selectedHours, setSelectedHours] = useState<number | null>(null);
+  const [priceLoading, setPriceLoading] = useState(false);
+
+  // 장비 타입 변경 시 하위 옵션 초기화
+  useEffect(() => {
+    setSelectedMeter(null);
+    setSelectedTonnage(null);
+    setSelectedHours(null);
+    setFormData(prev => ({ ...prev, price: undefined }));
+  }, [formData.equipmentType]);
+
+  // 단가 조회 및 자동 입력
+  const fetchPrice = useCallback(async () => {
+    // 고소작업대: 미터 선택 시 (일수는 항상 1로 고정)
+    if (formData.equipmentType === EquipmentType.AERIAL_PLATFORM && selectedMeter) {
+      setPriceLoading(true);
+      try {
+        const params: PriceLookupParams = {
+          equipmentType: EquipmentType.AERIAL_PLATFORM,
+          meter: selectedMeter,
+          durationType: DurationType.DAY,
+          durationValue: 1, // 항상 1일
+        };
+        const result = await lookupPrice(params);
+        if (result.success && result.data) {
+          setFormData(prev => ({ ...prev, price: result.data!.basePrice }));
+        }
+      } catch (error) {
+        console.error('Failed to fetch price:', error);
+      } finally {
+        setPriceLoading(false);
+      }
+    }
+    // 고소작업차: 톤수 + 시간 모두 선택 시
+    else if (formData.equipmentType === EquipmentType.HIGH_LIFT_TRUCK && selectedTonnage && selectedHours) {
+      setPriceLoading(true);
+      try {
+        const params: PriceLookupParams = {
+          equipmentType: EquipmentType.HIGH_LIFT_TRUCK,
+          tonnage: selectedTonnage,
+          durationType: DurationType.HOUR,
+          durationValue: selectedHours,
+        };
+        const result = await lookupPrice(params);
+        if (result.success && result.data) {
+          setFormData(prev => ({ ...prev, price: result.data!.basePrice }));
+        }
+      } catch (error) {
+        console.error('Failed to fetch price:', error);
+      } finally {
+        setPriceLoading(false);
+      }
+    }
+  }, [formData.equipmentType, selectedMeter, selectedTonnage, selectedHours]);
+
+  // 하위 옵션 변경 시 단가 조회
+  useEffect(() => {
+    fetchPrice();
+  }, [fetchPrice]);
 
   const handleAddressSearch = () => {
     openAddressSearch((result: AddressResult) => {
@@ -560,7 +641,7 @@ function CreateDispatchModal({
               }
               className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
             >
-              {Object.values(EquipmentType).map((type) => (
+              {ALLOWED_EQUIPMENT_TYPES.map((type) => (
                 <option key={type} value={type}>
                   {EquipmentTypeLabels[type]}
                 </option>
@@ -568,7 +649,69 @@ function CreateDispatchModal({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          {/* 고소작업대 하위 옵션: 미터 */}
+          {formData.equipmentType === EquipmentType.AERIAL_PLATFORM && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                작업 높이 (m) *
+              </label>
+              <select
+                value={selectedMeter || ''}
+                onChange={(e) => setSelectedMeter(Number(e.target.value) || null)}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              >
+                <option value="">선택하세요</option>
+                {AERIAL_PLATFORM_METERS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}m
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* 고소작업차 하위 옵션: 톤수 + 시간 */}
+          {formData.equipmentType === EquipmentType.HIGH_LIFT_TRUCK && (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  톤수 *
+                </label>
+                <select
+                  value={selectedTonnage || ''}
+                  onChange={(e) => setSelectedTonnage(e.target.value || null)}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="">선택하세요</option>
+                  {HIGH_LIFT_TRUCK_TONNAGES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  작업 시간 *
+                </label>
+                <select
+                  value={selectedHours || ''}
+                  onChange={(e) => setSelectedHours(Number(e.target.value) || null)}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="">선택하세요</option>
+                  {HIGH_LIFT_TRUCK_HOURS.map((h) => (
+                    <option key={h} value={h}>
+                      {h}시간
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* 고소작업대만: 예상 작업 시간 */}
+          {formData.equipmentType === EquipmentType.AERIAL_PLATFORM && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 예상 작업 시간
@@ -584,28 +727,13 @@ function CreateDispatchModal({
                 min="1"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                최소 작업 높이 (m)
-              </label>
-              <input
-                type="number"
-                value={formData.minHeight || ''}
-                onChange={(e) =>
-                  setFormData({ ...formData, minHeight: Number(e.target.value) || undefined })
-                }
-                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="미터"
-                min="1"
-              />
-            </div>
-          </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              요금
+              요금 {priceLoading && <span className="text-blue-500 text-xs ml-2">조회 중...</span>}
             </label>
-            <div className="flex gap-4">
+            <div className="relative">
               <input
                 type="number"
                 value={formData.price || ''}
@@ -613,29 +741,21 @@ function CreateDispatchModal({
                   setFormData({
                     ...formData,
                     price: Number(e.target.value) || undefined,
-                    priceNegotiable: !e.target.value,
                   })
                 }
-                className="flex-1 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                 placeholder="금액 (원)"
                 min="0"
               />
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={formData.priceNegotiable}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      priceNegotiable: e.target.checked,
-                      price: e.target.checked ? undefined : formData.price,
-                    })
-                  }
-                  className="w-4 h-4 text-blue-600 rounded"
-                />
-                <span className="text-sm text-gray-600">협의</span>
-              </label>
+              {formData.price && (
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
+                  {Number(formData.price).toLocaleString()}원
+                </span>
+              )}
             </div>
+            <p className="text-xs text-gray-500 mt-1">
+              하위 옵션 선택 시 기본 단가가 자동 입력됩니다. 직접 수정 가능합니다.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">

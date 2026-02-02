@@ -21,6 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.dispatch.dto.verify.VerifyResponse;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -33,7 +34,7 @@ public class DriverService {
     private final UserRepository userRepository;
     private final EquipmentRepository equipmentRepository;
     private final DriverGradeHistoryRepository gradeHistoryRepository;
-    private final FileStorageService fileStorageService;
+    private final StorageService storageService;
     private final NotificationService notificationService;
     private final VerifyService verifyService;
 
@@ -88,6 +89,15 @@ public class DriverService {
 
         // 장비 정보 생성 (기존에 없는 경우)
         if (request.getEquipmentType() != null && driver.getEquipments().isEmpty()) {
+            LocalDate registrationDate = null;
+            if (request.getRegistrationDate() != null && !request.getRegistrationDate().isEmpty()) {
+                try {
+                    registrationDate = LocalDate.parse(request.getRegistrationDate());
+                } catch (Exception e) {
+                    log.warn("Failed to parse registration date: {}", request.getRegistrationDate());
+                }
+            }
+
             Equipment equipment = Equipment.builder()
                     .driver(driver)
                     .type(request.getEquipmentType())
@@ -95,6 +105,8 @@ public class DriverService {
                     .tonnage(request.getTonnage())
                     .maxHeight(request.getMaxHeight())
                     .vehicleNumber(request.getVehicleNumber())
+                    .productionYear(request.getProductionYear())
+                    .registrationDate(registrationDate)
                     .status(Equipment.EquipmentStatus.ACTIVE)
                     .build();
 
@@ -102,14 +114,14 @@ public class DriverService {
             driver.getEquipments().add(equipment);
         }
 
-        return DriverResponse.from(driver);
+        return toDriverResponse(driver);
     }
 
     @Transactional
     public DriverResponse uploadBusinessRegistration(Long userId, MultipartFile file) {
         Driver driver = getDriverByUserId(userId);
 
-        String filePath = fileStorageService.storeFile(file, "business-registration");
+        String filePath = storageService.storeFile(file, "business-registration");
         driver.setBusinessRegistrationImage(filePath);
 
         // 검증 상태 업데이트
@@ -117,14 +129,14 @@ public class DriverService {
 
         log.info("Business registration uploaded: driverId={}", driver.getId());
 
-        return DriverResponse.from(driver);
+        return toDriverResponse(driver);
     }
 
     @Transactional
     public DriverResponse uploadDriverLicense(Long userId, MultipartFile file) {
         Driver driver = getDriverByUserId(userId);
 
-        String filePath = fileStorageService.storeFile(file, "driver-license");
+        String filePath = storageService.storeFile(file, "driver-license");
         driver.setDriverLicenseImage(filePath);
 
         // 검증 상태 업데이트
@@ -132,13 +144,13 @@ public class DriverService {
 
         log.info("Driver license uploaded: driverId={}", driver.getId());
 
-        return DriverResponse.from(driver);
+        return toDriverResponse(driver);
     }
 
     @Transactional(readOnly = true)
     public DriverResponse getProfile(Long userId) {
         Driver driver = getDriverByUserId(userId);
-        return DriverResponse.from(driver);
+        return toDriverResponse(driver);
     }
 
     @Transactional
@@ -149,7 +161,7 @@ public class DriverService {
         driver.setLongitude(request.getLongitude());
         driver.setLocationUpdatedAt(LocalDateTime.now());
 
-        return DriverResponse.from(driver);
+        return toDriverResponse(driver);
     }
 
     @Transactional
@@ -163,14 +175,14 @@ public class DriverService {
         driver.setIsActive(active);
         log.info("Driver active status changed: driverId={}, active={}", driver.getId(), active);
 
-        return DriverResponse.from(driver);
+        return toDriverResponse(driver);
     }
 
     @Transactional(readOnly = true)
     public List<DriverResponse> getPendingDrivers() {
         return driverRepository.findByVerificationStatus(Driver.VerificationStatus.PENDING)
                 .stream()
-                .map(DriverResponse::from)
+                .map(this::toDriverResponse)
                 .toList();
     }
 
@@ -178,7 +190,7 @@ public class DriverService {
     public List<DriverResponse> getAllDrivers() {
         return driverRepository.findAll()
                 .stream()
-                .map(DriverResponse::from)
+                .map(this::toDriverResponse)
                 .toList();
     }
 
@@ -186,7 +198,7 @@ public class DriverService {
     public List<DriverResponse> getApprovedDrivers() {
         return driverRepository.findByVerificationStatus(Driver.VerificationStatus.VERIFIED)
                 .stream()
-                .map(DriverResponse::from)
+                .map(this::toDriverResponse)
                 .toList();
     }
 
@@ -207,7 +219,7 @@ public class DriverService {
         // 기사에게 승인 알림 전송
         notificationService.notifyDriverApproved(driver);
 
-        return DriverResponse.from(driver);
+        return toDriverResponse(driver);
     }
 
     @Transactional
@@ -226,7 +238,7 @@ public class DriverService {
         // 기사에게 거절 알림 전송
         notificationService.notifyDriverRejected(driver, reason);
 
-        return DriverResponse.from(driver);
+        return toDriverResponse(driver);
     }
 
     @Transactional
@@ -238,7 +250,7 @@ public class DriverService {
         Driver.DriverGrade newGrade = request.getGrade();
 
         if (previousGrade == newGrade) {
-            return DriverResponse.from(driver);
+            return toDriverResponse(driver);
         }
 
         // 등급 변경
@@ -259,7 +271,7 @@ public class DriverService {
         log.info("Driver grade updated: driverId={}, {} -> {}, adminId={}",
                 driverId, previousGrade, newGrade, adminId);
 
-        return DriverResponse.from(driver);
+        return toDriverResponse(driver);
     }
 
     private Driver getDriverByUserId(Long userId) {
@@ -276,5 +288,17 @@ public class DriverService {
             driver.setVerificationStatus(Driver.VerificationStatus.VERIFYING);
             driver.setVerificationMessage("서류 검토 중입니다");
         }
+    }
+
+    private DriverResponse toDriverResponse(Driver driver) {
+        DriverResponse response = DriverResponse.from(driver);
+
+        // 파일 경로를 접근 가능한 URL로 변환
+        response.setBusinessRegistrationImage(
+                storageService.getFileUrl(driver.getBusinessRegistrationImage()));
+        response.setDriverLicenseImage(
+                storageService.getFileUrl(driver.getDriverLicenseImage()));
+
+        return response;
     }
 }

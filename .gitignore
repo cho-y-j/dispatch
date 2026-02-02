@@ -44,3 +44,6 @@ local.properties
 
 # Misc
 Untitled
+
+# Claude context
+.claude/

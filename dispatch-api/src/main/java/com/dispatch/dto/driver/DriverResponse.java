@@ -2,12 +2,15 @@ package com.dispatch.dto.driver;
 
 import com.dispatch.entity.Driver;
 import com.dispatch.entity.Equipment;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Data
@@ -60,21 +63,39 @@ public class DriverResponse {
         private String tonnage;
         private Double maxHeight;
         private String vehicleNumber;
+        private Integer productionYear;
+        private java.time.LocalDate registrationDate;
         private Equipment.EquipmentStatus status;
+        private java.util.List<String> images;
     }
+
+    private static final ObjectMapper objectMapper = new ObjectMapper();
 
     public static DriverResponse from(Driver driver) {
         List<EquipmentInfo> equipmentInfos = driver.getEquipments().stream()
-                .map(e -> EquipmentInfo.builder()
-                        .id(e.getId())
-                        .type(e.getType())
-                        .typeName(e.getType().getDisplayName())
-                        .model(e.getModel())
-                        .tonnage(e.getTonnage())
-                        .maxHeight(e.getMaxHeight())
-                        .vehicleNumber(e.getVehicleNumber())
-                        .status(e.getStatus())
-                        .build())
+                .map(e -> {
+                    List<String> images = new ArrayList<>();
+                    if (e.getImages() != null && !e.getImages().isEmpty()) {
+                        try {
+                            images = objectMapper.readValue(e.getImages(), new TypeReference<List<String>>() {});
+                        } catch (Exception ex) {
+                            // ignore parsing error
+                        }
+                    }
+                    return EquipmentInfo.builder()
+                            .id(e.getId())
+                            .type(e.getType())
+                            .typeName(e.getType().getDisplayName())
+                            .model(e.getModel())
+                            .tonnage(e.getTonnage())
+                            .maxHeight(e.getMaxHeight())
+                            .vehicleNumber(e.getVehicleNumber())
+                            .productionYear(e.getProductionYear())
+                            .registrationDate(e.getRegistrationDate())
+                            .status(e.getStatus())
+                            .images(images)
+                            .build();
+                })
                 .toList();
 
         return DriverResponse.builder()

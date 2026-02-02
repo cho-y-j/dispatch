@@ -42,6 +42,14 @@ public class Equipment {
     @Column(name = "vehicle_number")
     private String vehicleNumber;
 
+    // 차량 연식 (예: 2023)
+    @Column(name = "production_year")
+    private Integer productionYear;
+
+    // 최초 등록일
+    @Column(name = "registration_date")
+    private java.time.LocalDate registrationDate;
+
     // 장비 사진 (JSON 배열로 저장)
     @Column(columnDefinition = "TEXT")
     private String images;

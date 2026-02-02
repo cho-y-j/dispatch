@@ -16,6 +16,9 @@ import WarningsPage from './pages/WarningsPage';
 import StatisticsPage from './pages/StatisticsPage';
 import SettingsPage from './pages/SettingsPage';
 import WorkReportsPage from './pages/WorkReportsPage';
+import PersonnelPage from './pages/PersonnelPage';
+import DriverVerificationPage from './pages/DriverVerificationPage';
+import PricingPage from './pages/PricingPage';
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
   const { isAuthenticated, user, isLoading } = useAuthStore();
@@ -98,6 +101,16 @@ function App() {
           }
         />
 
+        {/* Popup Window Routes (독립 페이지) */}
+        <Route
+          path="/drivers/:driverId/verification"
+          element={
+            <ProtectedRoute adminOnly>
+              <DriverVerificationPage />
+            </ProtectedRoute>
+          }
+        />
+
         {/* Protected Routes */}
         <Route
           path="/"
@@ -110,6 +123,7 @@ function App() {
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="dispatches" element={<DispatchesPage />} />
+          <Route path="personnel" element={<PersonnelPage />} />
           <Route path="work-reports" element={<WorkReportsPage />} />
           <Route
             path="drivers"
@@ -148,6 +162,14 @@ function App() {
             element={
               <ProtectedRoute adminOnly>
                 <SettingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="pricing"
+            element={
+              <ProtectedRoute adminOnly>
+                <PricingPage />
               </ProtectedRoute>
             }
           />

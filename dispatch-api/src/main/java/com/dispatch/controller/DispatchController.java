@@ -174,6 +174,16 @@ public class DispatchController {
         return ResponseEntity.ok(ApiResponse.success(dispatches));
     }
 
+    @GetMapping("/company/history")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF')")
+    @Operation(summary = "발주처 배차 이력", description = "발주처의 배차 이력을 조회합니다")
+    public ResponseEntity<ApiResponse<List<DispatchResponse>>> getCompanyDispatches(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        List<DispatchResponse> dispatches = dispatchService.getCompanyDispatches(userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(dispatches));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY')")
     @Operation(summary = "배차 취소", description = "배차를 취소합니다")

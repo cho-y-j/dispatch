@@ -18,13 +18,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ko_KR', null);
 
-  // FCM 초기화 (Firebase 설정이 없으면 무시)
-  try {
-    await FcmService().initialize();
-  } catch (e) {
-    debugPrint('FCM 초기화 스킵 (Firebase 설정 없음): $e');
-  }
-
+  // FCM 초기화는 앱 로드 후 백그라운드에서 진행 (블로킹하지 않음)
   runApp(const DispatchApp());
 }
 
@@ -53,7 +47,7 @@ class DispatchApp extends StatelessWidget {
             centerTitle: true,
             elevation: 0,
           ),
-          cardTheme: CardTheme(
+          cardTheme: CardThemeData(
             elevation: 2,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -91,17 +85,35 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 
   Future<void> _initialize() async {
-    // 저장된 역할 확인
-    final prefs = await SharedPreferences.getInstance();
-    _selectedRole = prefs.getString('selectedRole');
+    try {
+      // 저장된 역할 확인
+      final prefs = await SharedPreferences.getInstance();
+      _selectedRole = prefs.getString('selectedRole');
 
-    // 인증 상태 확인
-    await context.read<AuthProvider>().checkAuthStatus();
+      // 인증 상태 확인
+      await context.read<AuthProvider>().checkAuthStatus();
+    } catch (e) {
+      // 예상치 못한 에러 발생 시 로그인 화면으로 이동
+      debugPrint('초기화 중 예상치 못한 에러: $e');
+    } finally {
+      // 에러가 나든 안 나든 로딩은 반드시 종료 (무한 로딩 방지)
+      if (mounted) {
+        setState(() {
+          _isInitializing = false;
+        });
+      }
 
-    if (mounted) {
-      setState(() {
-        _isInitializing = false;
-      });
+      // FCM 초기화 (앱 로드 후 백그라운드에서 진행 - 블로킹하지 않음)
+      _initializeFcm();
+    }
+  }
+
+  Future<void> _initializeFcm() async {
+    try {
+      await FcmService().initialize();
+      debugPrint('FCM 초기화 완료');
+    } catch (e) {
+      debugPrint('FCM 초기화 실패: $e');
     }
   }
 

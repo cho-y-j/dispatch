@@ -4,6 +4,9 @@ import '../providers/auth_provider.dart';
 import '../models/user.dart';
 import 'driver_registration_screen.dart';
 import 'statistics_screen.dart';
+import 'verification_screen.dart';
+import 'my_vehicle_screen.dart';
+import 'my_documents_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -107,6 +110,46 @@ class ProfileScreen extends StatelessWidget {
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => const DriverRegistrationScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.verified_user),
+                  title: const Text('서류 검증'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const VerificationScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.folder_shared),
+                  title: const Text('내 서류'),
+                  subtitle: const Text('제출한 서류 확인 및 검증 현황'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MyDocumentsScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.local_shipping),
+                  title: const Text('내 차량'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MyVehicleScreen(),
                       ),
                     );
                   },

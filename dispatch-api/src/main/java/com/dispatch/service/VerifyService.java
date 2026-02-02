@@ -51,16 +51,10 @@ public class VerifyService {
     public OcrExtractResponse extractFromImage(String type, MultipartFile image) {
         log.info("OCR extraction: type={}, filename={}", type, image.getOriginalFilename());
 
-        // S3에 이미지 저장 (실패해도 OCR은 진행)
         String fileKey = null;
-        try {
-            fileKey = storageService.storeFile(image, "verifications/" + type.toLowerCase());
-        } catch (Exception e) {
-            log.warn("S3 storage failed, continuing with OCR: {}", e.getMessage());
-        }
 
         try {
-            // verify-server OCR 호출
+            // verify-server OCR 호출 (마스킹된 이미지도 함께 반환받음)
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
             addApiKeyHeader(headers);
@@ -80,16 +74,46 @@ public class VerifyService {
             String url = verifyApiUrl + "/verify/ocr/extract/" + type.toLowerCase();
             log.debug("Calling OCR API: {}", url);
 
-            ResponseEntity<Map<String, String>> response = restTemplate.exchange(
+            ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
                     url,
                     HttpMethod.POST,
                     entity,
                     new ParameterizedTypeReference<>() {}
             );
 
-            Map<String, String> extractedFields = response.getBody();
-            if (extractedFields == null) {
-                extractedFields = new HashMap<>();
+            Map<String, Object> responseBody = response.getBody();
+            if (responseBody == null) {
+                responseBody = new HashMap<>();
+            }
+
+            // 마스킹된 이미지가 있으면 해당 이미지를 S3에 저장
+            String maskedImageBase64 = (String) responseBody.remove("maskedImageBase64");
+            if (maskedImageBase64 != null && !maskedImageBase64.isEmpty()) {
+                log.info("Masked image received, storing to S3...");
+                try {
+                    byte[] maskedBytes = java.util.Base64.getDecoder().decode(maskedImageBase64);
+                    fileKey = storageService.storeBytes(maskedBytes, "verifications/" + type.toLowerCase(),
+                            image.getOriginalFilename(), "image/jpeg");
+                    log.info("Masked image stored: fileKey={}", fileKey);
+                } catch (Exception e) {
+                    log.warn("Failed to store masked image, storing original: {}", e.getMessage());
+                    fileKey = storageService.storeFile(image, "verifications/" + type.toLowerCase());
+                }
+            } else {
+                // 마스킹된 이미지가 없으면 원본 저장
+                try {
+                    fileKey = storageService.storeFile(image, "verifications/" + type.toLowerCase());
+                } catch (Exception e) {
+                    log.warn("S3 storage failed: {}", e.getMessage());
+                }
+            }
+
+            // 추출된 필드 (maskedImageBase64 제외)
+            Map<String, String> extractedFields = new HashMap<>();
+            for (Map.Entry<String, Object> entry : responseBody.entrySet()) {
+                if (entry.getValue() != null) {
+                    extractedFields.put(entry.getKey(), entry.getValue().toString());
+                }
             }
 
             log.info("OCR extraction result: type={}, fields={}", type, extractedFields.keySet());
@@ -103,6 +127,12 @@ public class VerifyService {
 
         } catch (IOException e) {
             log.error("OCR extraction failed - file read error: {}", e.getMessage());
+            // 실패 시 원본 이미지라도 저장 시도
+            try {
+                fileKey = storageService.storeFile(image, "verifications/" + type.toLowerCase());
+            } catch (Exception se) {
+                log.warn("S3 storage also failed: {}", se.getMessage());
+            }
             return OcrExtractResponse.builder()
                     .type(type)
                     .fileKey(fileKey)
@@ -112,6 +142,12 @@ public class VerifyService {
 
         } catch (RestClientException e) {
             log.error("OCR extraction failed - API error: {}", e.getMessage());
+            // 실패 시 원본 이미지라도 저장 시도
+            try {
+                fileKey = storageService.storeFile(image, "verifications/" + type.toLowerCase());
+            } catch (Exception se) {
+                log.warn("S3 storage also failed: {}", se.getMessage());
+            }
             return OcrExtractResponse.builder()
                     .type(type)
                     .fileKey(fileKey)
@@ -134,6 +170,16 @@ public class VerifyService {
 
         // verify-server 검증 API 호출
         VerifyResponse verifyResult = callVerifyApi(verificationType, request.getFields());
+
+        // 이름 불일치 시 UNKNOWN 상태로 저장 (신원 도용 방지 - 관리자 확인 필요)
+        if (Boolean.TRUE.equals(request.getNameMismatch())) {
+            log.warn("Name mismatch detected for driver {}, type {}", driverId, type);
+            verifyResult = VerifyResponse.builder()
+                    .result(VerifyResponse.VerifyResult.UNKNOWN)
+                    .reasonCode("NAME_MISMATCH")
+                    .message("회원가입 이름과 서류 이름이 다릅니다. 관리자 확인이 필요합니다.")
+                    .build();
+        }
 
         // 검증 이력 저장
         DriverVerification verification = saveVerificationHistory(
@@ -310,8 +356,19 @@ public class VerifyService {
         }
     }
 
+    /**
+     * 사업자등록번호만으로 검증 (체크섬만 확인, 실제 API 호출 불가)
+     */
     public VerifyResponse verifyBusinessRegistration(String businessNumber) {
-        log.info("Verifying business registration: {}", businessNumber);
+        return verifyBusinessRegistration(businessNumber, null, null);
+    }
+
+    /**
+     * 사업자등록 검증 (국세청 API 호출)
+     */
+    public VerifyResponse verifyBusinessRegistration(String businessNumber, String startDate, String representativeName) {
+        log.info("Verifying business registration: bizNo={}, startDate={}, rep={}",
+                businessNumber, startDate, representativeName);
 
         if (businessNumber == null || !businessNumber.matches("\\d{10}")) {
             return VerifyResponse.builder()
@@ -329,11 +386,66 @@ public class VerifyService {
                     .build();
         }
 
-        return VerifyResponse.builder()
-                .result(VerifyResponse.VerifyResult.UNKNOWN)
-                .reasonCode("NOT_IMPLEMENTED")
-                .message("사업자등록상태 조회 API 연동 대기 중")
-                .build();
+        // startDate, representativeName 없으면 UNKNOWN 반환
+        if (startDate == null || startDate.isBlank() || representativeName == null || representativeName.isBlank()) {
+            return VerifyResponse.builder()
+                    .result(VerifyResponse.VerifyResult.UNKNOWN)
+                    .reasonCode("MISSING_FIELDS")
+                    .message("개업일자와 대표자명이 필요합니다")
+                    .build();
+        }
+
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            addApiKeyHeader(headers);
+
+            // verify-server biz 검증 API 호출
+            Map<String, String> bizBody = new HashMap<>();
+            bizBody.put("bizNo", businessNumber);
+            bizBody.put("startDate", startDate.replaceAll("-", ""));
+            bizBody.put("ownerName", representativeName);
+
+            HttpEntity<Map<String, String>> entity = new HttpEntity<>(bizBody, headers);
+
+            String url = verifyApiUrl + "/verify/biz";
+            log.debug("Calling BIZ verify API: {}", url);
+
+            ResponseEntity<Map<String, Object>> response = restTemplate.exchange(
+                    url, HttpMethod.POST, entity,
+                    new ParameterizedTypeReference<>() {}
+            );
+
+            Map<String, Object> body = response.getBody();
+            log.info("BIZ verify response: {}", body);
+
+            if (body == null) {
+                return VerifyResponse.error("사업자등록 검증 응답이 비어있습니다");
+            }
+
+            String result = body.getOrDefault("result", "UNKNOWN").toString();
+            String reasonCode = body.getOrDefault("reasonCode", "").toString();
+            String message = body.getOrDefault("message", "").toString();
+
+            VerifyResponse.VerifyResult verifyResult;
+            switch (result) {
+                case "VALID" -> { verifyResult = VerifyResponse.VerifyResult.VALID; }
+                case "INVALID" -> { verifyResult = VerifyResponse.VerifyResult.INVALID; }
+                default -> { verifyResult = VerifyResponse.VerifyResult.UNKNOWN; }
+            }
+
+            return VerifyResponse.builder()
+                    .result(verifyResult)
+                    .reasonCode(reasonCode)
+                    .message(message.isEmpty() ? (verifyResult == VerifyResponse.VerifyResult.VALID ? "사업자등록 검증 완료" : "사업자등록 검증 실패") : message)
+                    .provider("NTS")
+                    .raw(body.get("raw"))
+                    .build();
+
+        } catch (RestClientException e) {
+            log.error("BIZ verification failed: {}", e.getMessage());
+            return VerifyResponse.error("사업자등록 검증 서버 연결 실패: " + e.getMessage());
+        }
     }
 
     public VerifyResponse verifyDriverLicense(String licenseNumber, String name, String licenseTypeCode) {
@@ -454,6 +566,14 @@ public class VerifyService {
      */
     @Transactional
     public void saveVerificationResultForUser(Long userId, String type, VerifyResponse response) {
+        saveVerificationResultForUser(userId, type, response, null);
+    }
+
+    /**
+     * 기존 검증 API 호출 후 결과를 저장 (fileKey 포함)
+     */
+    @Transactional
+    public void saveVerificationResultForUser(Long userId, String type, VerifyResponse response, String fileKey) {
         Driver driver = driverRepository.findByUserId(userId)
                 .orElse(null);
 
@@ -464,9 +584,9 @@ public class VerifyService {
 
         try {
             DriverVerification.VerificationType verificationType = parseVerificationType(type);
-            saveVerificationHistory(driver, verificationType, response, null, null);
-            log.info("Saved verification result: userId={}, type={}, result={}",
-                    userId, type, response.getResult());
+            saveVerificationHistory(driver, verificationType, response, fileKey, null);
+            log.info("Saved verification result: userId={}, type={}, result={}, fileKey={}",
+                    userId, type, response.getResult(), fileKey);
         } catch (Exception e) {
             log.error("Failed to save verification result: userId={}, type={}", userId, type, e);
         }
@@ -491,7 +611,9 @@ public class VerifyService {
                 }
                 case BUSINESS -> {
                     String bizNum = fields.getOrDefault("businessNumber", "").replaceAll("-", "");
-                    return verifyBusinessRegistration(bizNum);
+                    String startDate = fields.getOrDefault("startDate", "");
+                    String representativeName = fields.getOrDefault("representativeName", "");
+                    return verifyBusinessRegistration(bizNum, startDate, representativeName);
                 }
                 case CARGO -> {
                     CargoVerifyRequest req = CargoVerifyRequest.builder()

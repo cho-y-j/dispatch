@@ -4,6 +4,7 @@ import com.dispatch.exception.CustomException;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -17,7 +18,8 @@ import java.util.UUID;
 
 @Slf4j
 @Service
-public class FileStorageService {
+@Profile({"dev", "default"})
+public class FileStorageService implements StorageService {
 
     @Value("${file.upload-dir}")
     private String uploadDir;
@@ -35,6 +37,7 @@ public class FileStorageService {
         }
     }
 
+    @Override
     public String storeFile(MultipartFile file, String subDirectory) {
         String originalFilename = StringUtils.cleanPath(file.getOriginalFilename());
 
@@ -66,6 +69,41 @@ public class FileStorageService {
         }
     }
 
+    @Override
+    public String storeBytes(byte[] bytes, String subDirectory, String originalFilename, String contentType) {
+        String extension = getFileExtension(originalFilename);
+        if (extension.isEmpty()) {
+            // contentType에서 확장자 추출
+            if (contentType != null && contentType.contains("/")) {
+                extension = contentType.split("/")[1];
+                if (extension.equals("jpeg")) extension = "jpg";
+            } else {
+                extension = "jpg";
+            }
+        }
+
+        if (!isAllowedExtension(extension)) {
+            throw CustomException.badRequest("허용되지 않는 파일 형식입니다: " + extension);
+        }
+
+        String newFilename = UUID.randomUUID().toString() + "." + extension;
+
+        try {
+            Path targetDir = uploadPath.resolve(subDirectory);
+            Files.createDirectories(targetDir);
+
+            Path targetPath = targetDir.resolve(newFilename);
+            Files.write(targetPath, bytes);
+
+            log.info("File stored from bytes: {}", targetPath);
+
+            return subDirectory + "/" + newFilename;
+        } catch (IOException e) {
+            throw new RuntimeException("파일 저장에 실패했습니다: " + originalFilename, e);
+        }
+    }
+
+    @Override
     public void deleteFile(String filePath) {
         try {
             Path path = uploadPath.resolve(filePath);
@@ -74,6 +112,14 @@ public class FileStorageService {
         } catch (IOException e) {
             log.error("Failed to delete file: {}", filePath, e);
         }
+    }
+
+    @Override
+    public String getFileUrl(String filePath) {
+        if (filePath == null || filePath.isEmpty()) {
+            return null;
+        }
+        return "/uploads/" + filePath;
     }
 
     public Path getFilePath(String filePath) {
@@ -86,6 +132,6 @@ public class FileStorageService {
     }
 
     private boolean isAllowedExtension(String extension) {
-        return extension.matches("^(jpg|jpeg|png|pdf|gif)$");
+        return extension.matches("^(jpg|jpeg|png|pdf|gif|heic|heif)$");
     }
 }

@@ -27,7 +27,7 @@ public class CompanyService {
 
     private final CompanyRepository companyRepository;
     private final UserRepository userRepository;
-    private final FileStorageService fileStorageService;
+    private final StorageService storageService;
     private final VerifyService verifyService;
     private final PasswordEncoder passwordEncoder;
     private final NotificationService notificationService;
@@ -280,7 +280,7 @@ public class CompanyService {
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
 
-        String filePath = fileStorageService.storeFile(file, "business-license");
+        String filePath = storageService.storeFile(file, "business-license");
         company.setBusinessLicenseImage(filePath);
 
         // 검증 상태 업데이트

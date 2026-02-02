@@ -48,9 +48,10 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/auth/refresh",
                                 "/api/health",
+                                "/api/prices/**",                   // 단가 조회 (공개)
                                 "/api/reports/dispatches/*/view",  // 작업 확인서 공개 조회
-                                "/uploads/**",                      // 업로드 파일 접근
                                 "/api/dispatches/*/sign/client",    // 고객 서명 (인증 불필요)
+                                "/uploads/**",                      // 업로드된 파일 접근
                                 "/h2-console/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
@@ -58,11 +59,14 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/ws/**"
                         ).permitAll()
+                        // 검증 관리 (관리자/발주처)
+                        .requestMatchers("/api/admin/verifications/**").hasAnyRole("ADMIN", "COMPANY")
                         // 관리자 전용
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // 직원/발주처 전용
                         .requestMatchers("/api/dispatches/create").hasAnyRole("STAFF", "ADMIN", "COMPANY")
-                        // 기사 전용
+                        // 기사 전용 (검증 포함)
+                        .requestMatchers("/api/drivers/verifications/**").hasAnyRole("DRIVER", "ADMIN")
                         .requestMatchers("/api/drivers/**").hasAnyRole("DRIVER", "ADMIN")
                         // 발주처 전용
                         .requestMatchers("/api/companies/my/**").hasAnyRole("COMPANY", "STAFF")

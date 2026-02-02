@@ -61,9 +61,14 @@ class FcmService {
       // 로컬 알림 초기화
       await _initializeLocalNotifications();
 
-      // 토큰 가져오기
-      _fcmToken = await _messaging!.getToken();
-      debugPrint('FCM Token: $_fcmToken');
+      // 토큰 가져오기 (타임아웃 30초 - 권한 다이얼로그 대기 포함)
+      try {
+        _fcmToken = await _messaging!.getToken().timeout(const Duration(seconds: 30));
+        debugPrint('FCM Token: $_fcmToken');
+      } catch (e) {
+        debugPrint('FCM 토큰 가져오기 실패/타임아웃: $e');
+        _fcmToken = null;
+      }
 
       // 토큰 갱신 리스너
       _messaging!.onTokenRefresh.listen((token) {

@@ -23,7 +23,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
 
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _selectedTime = const TimeOfDay(hour: 9, minute: 0);
-  String _selectedEquipmentType = 'CRANE';
+  String _selectedEquipmentType = 'AERIAL_PLATFORM';
   int? _estimatedHours;
   double? _minHeight;
   int? _minDriverRating;
@@ -31,11 +31,27 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
   bool _isLoading = false;
 
   final List<Map<String, String>> _equipmentTypes = [
-    {'value': 'CRANE', 'label': '크레인'},
-    {'value': 'LADDER_TRUCK', 'label': '사다리차'},
-    {'value': 'SKY_TRUCK', 'label': '스카이'},
+    {'value': 'AERIAL_PLATFORM', 'label': '고소작업대'},
     {'value': 'HIGH_LIFT_TRUCK', 'label': '고소작업차'},
   ];
+
+  // 하위 옵션 상태
+  int? _selectedMeter; // 고소작업대: 7, 10, 12, 15m
+  String? _selectedTonnage; // 고소작업차: "1~3.5톤", "5톤", "16톤이상"
+  int? _selectedHours; // 고소작업차: 1~8시간
+
+  @override
+  void initState() {
+    super.initState();
+    // 담당자 정보 자동 입력
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final user = context.read<AuthProvider>().user;
+      if (user != null) {
+        _contactNameController.text = user.name ?? '';
+        _contactPhoneController.text = user.phone ?? '';
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -46,6 +62,53 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
     _descriptionController.dispose();
     _priceController.dispose();
     super.dispose();
+  }
+
+  // 장비 타입 변경 시 하위 옵션 초기화
+  void _onEquipmentTypeChanged(String? value) {
+    setState(() {
+      _selectedEquipmentType = value ?? 'AERIAL_PLATFORM';
+      _selectedMeter = null;
+      _selectedTonnage = null;
+      _selectedHours = null;
+      _priceController.clear();
+    });
+  }
+
+  // 단가 조회 및 자동 입력
+  Future<void> _fetchPrice() async {
+    try {
+      // 고소작업대: 미터 선택 시 (일수는 항상 1로 고정)
+      if (_selectedEquipmentType == 'AERIAL_PLATFORM' && _selectedMeter != null) {
+        final response = await _apiService.lookupPrice(
+          equipmentType: 'AERIAL_PLATFORM',
+          meter: _selectedMeter,
+          durationType: 'DAY',
+          durationValue: 1, // 항상 1일
+        );
+        if (response.data['success'] == true && mounted) {
+          final price = response.data['data']['basePrice'];
+          setState(() => _priceController.text = price.toString());
+        }
+      }
+      // 고소작업차: 톤수 + 시간 모두 선택 시
+      else if (_selectedEquipmentType == 'HIGH_LIFT_TRUCK' &&
+          _selectedTonnage != null &&
+          _selectedHours != null) {
+        final response = await _apiService.lookupPrice(
+          equipmentType: 'HIGH_LIFT_TRUCK',
+          tonnage: _selectedTonnage,
+          durationType: 'HOUR',
+          durationValue: _selectedHours!,
+        );
+        if (response.data['success'] == true && mounted) {
+          final price = response.data['data']['basePrice'];
+          setState(() => _priceController.text = price.toString());
+        }
+      }
+    } catch (e) {
+      // 단가 조회 실패 시 무시 (사용자가 직접 입력 가능)
+    }
   }
 
   Future<void> _selectDate() async {
@@ -122,18 +185,28 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
   void _clearForm() {
     _addressController.clear();
     _detailController.clear();
-    _contactNameController.clear();
-    _contactPhoneController.clear();
     _descriptionController.clear();
     _priceController.clear();
+    // 담당자 정보는 다시 자동 입력
+    final user = context.read<AuthProvider>().user;
+    if (user != null) {
+      _contactNameController.text = user.name ?? '';
+      _contactPhoneController.text = user.phone ?? '';
+    } else {
+      _contactNameController.clear();
+      _contactPhoneController.clear();
+    }
     setState(() {
       _selectedDate = DateTime.now().add(const Duration(days: 1));
       _selectedTime = const TimeOfDay(hour: 9, minute: 0);
-      _selectedEquipmentType = 'CRANE';
+      _selectedEquipmentType = 'AERIAL_PLATFORM';
       _estimatedHours = null;
       _minHeight = null;
       _minDriverRating = null;
       _isUrgent = false;
+      _selectedMeter = null;
+      _selectedTonnage = null;
+      _selectedHours = null;
     });
   }
 
@@ -274,35 +347,124 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
                   child: Text(type['label']!),
                 );
               }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedEquipmentType = value!;
-                });
-              },
+              onChanged: _onEquipmentTypeChanged,
             ),
             const SizedBox(height: 12),
 
-            // 예상 작업 시간
-            DropdownButtonFormField<int>(
-              value: _estimatedHours,
-              decoration: const InputDecoration(
-                labelText: '예상 작업 시간',
-                prefixIcon: Icon(Icons.timer),
-                border: OutlineInputBorder(),
+            // 고소작업대: 미터 선택
+            if (_selectedEquipmentType == 'AERIAL_PLATFORM') ...[
+              DropdownButtonFormField<int>(
+                value: _selectedMeter,
+                decoration: const InputDecoration(
+                  labelText: '작업 높이 (m) *',
+                  prefixIcon: Icon(Icons.height),
+                  border: OutlineInputBorder(),
+                ),
+                items: [7, 10, 12, 15].map((m) {
+                  return DropdownMenuItem(
+                    value: m,
+                    child: Text('${m}m'),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() => _selectedMeter = value);
+                  _fetchPrice();
+                },
+                validator: (value) {
+                  if (_selectedEquipmentType == 'AERIAL_PLATFORM' && value == null) {
+                    return '작업 높이를 선택해주세요';
+                  }
+                  return null;
+                },
               ),
-              items: [1, 2, 3, 4, 5, 6, 7, 8].map((hours) {
-                return DropdownMenuItem(
-                  value: hours,
-                  child: Text('$hours시간'),
-                );
-              }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  _estimatedHours = value;
-                });
-              },
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 12),
+            ],
+
+            // 고소작업차: 톤수 + 시간 선택
+            if (_selectedEquipmentType == 'HIGH_LIFT_TRUCK') ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _selectedTonnage,
+                      decoration: const InputDecoration(
+                        labelText: '톤수 *',
+                        prefixIcon: Icon(Icons.local_shipping),
+                        border: OutlineInputBorder(),
+                      ),
+                      items: ['1~3.5톤', '5톤', '16톤이상'].map((t) {
+                        return DropdownMenuItem(
+                          value: t,
+                          child: Text(t),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() => _selectedTonnage = value);
+                        _fetchPrice();
+                      },
+                      validator: (value) {
+                        if (_selectedEquipmentType == 'HIGH_LIFT_TRUCK' && value == null) {
+                          return '톤수를 선택해주세요';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      value: _selectedHours,
+                      decoration: const InputDecoration(
+                        labelText: '작업 시간 *',
+                        prefixIcon: Icon(Icons.timer),
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [1, 2, 3, 4, 5, 6, 7, 8].map((h) {
+                        return DropdownMenuItem(
+                          value: h,
+                          child: Text('$h시간'),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() => _selectedHours = value);
+                        _fetchPrice();
+                      },
+                      validator: (value) {
+                        if (_selectedEquipmentType == 'HIGH_LIFT_TRUCK' && value == null) {
+                          return '작업 시간을 선택해주세요';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // 예상 작업 시간 (고소작업대만)
+            if (_selectedEquipmentType == 'AERIAL_PLATFORM') ...[
+              DropdownButtonFormField<int>(
+                value: _estimatedHours,
+                decoration: const InputDecoration(
+                  labelText: '예상 작업 시간',
+                  prefixIcon: Icon(Icons.timer),
+                  border: OutlineInputBorder(),
+                ),
+                items: [1, 2, 3, 4, 5, 6, 7, 8].map((hours) {
+                  return DropdownMenuItem(
+                    value: hours,
+                    child: Text('$hours시간'),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _estimatedHours = value;
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // 담당자 정보
             Row(

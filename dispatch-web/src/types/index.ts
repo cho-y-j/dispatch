@@ -388,6 +388,122 @@ export interface SystemSetting {
   updatedAt: string;
 }
 
+// 검증 관련 타입
+export enum VerificationType {
+  LICENSE = 'LICENSE',
+  BUSINESS = 'BUSINESS',
+  CARGO = 'CARGO',
+  KOSHA = 'KOSHA',
+  HEALTH_CHECK = 'HEALTH_CHECK',
+  EQUIPMENT_REGISTRATION = 'EQUIPMENT_REGISTRATION',
+  EQUIPMENT_INSURANCE = 'EQUIPMENT_INSURANCE',
+  EQUIPMENT_NDT = 'EQUIPMENT_NDT',
+  EQUIPMENT_SAFETY = 'EQUIPMENT_SAFETY',
+}
+
+export const VerificationTypeLabels: Record<VerificationType, string> = {
+  [VerificationType.LICENSE]: '운전면허',
+  [VerificationType.BUSINESS]: '사업자등록',
+  [VerificationType.CARGO]: '화물운송',
+  [VerificationType.KOSHA]: 'KOSHA 이수증',
+  [VerificationType.HEALTH_CHECK]: '건강검진',
+  [VerificationType.EQUIPMENT_REGISTRATION]: '자동차 등록증',
+  [VerificationType.EQUIPMENT_INSURANCE]: '보험',
+  [VerificationType.EQUIPMENT_NDT]: '비파괴 검사',
+  [VerificationType.EQUIPMENT_SAFETY]: '안전점검',
+};
+
+export enum VerificationResult {
+  VALID = 'VALID',
+  INVALID = 'INVALID',
+  UNKNOWN = 'UNKNOWN',
+}
+
+export const VerificationResultLabels: Record<VerificationResult, string> = {
+  [VerificationResult.VALID]: '유효',
+  [VerificationResult.INVALID]: '무효',
+  [VerificationResult.UNKNOWN]: '미확인',
+};
+
+export interface VerificationTypeStatus {
+  result: VerificationResult;
+  message?: string;
+  documentFileUrl?: string;
+  verifiedAt?: string;
+}
+
+export interface DriverVerificationSummary {
+  driverId: number;
+  driverName: string;
+  driverEmail: string;
+  phone?: string;
+  driverLicenseNumber?: string;
+  businessRegistrationNumber?: string;
+  verifications: Record<string, VerificationTypeStatus>;
+}
+
+export interface DriverVerificationHistory {
+  id: number;
+  driverId: number;
+  verificationType: VerificationType;
+  result: VerifyResult | VerificationResult | string;
+  reasonCode?: string;
+  message?: string;
+  documentFileUrl?: string;
+  verifiedBy?: number;
+  createdAt: string;
+}
+
+// 검증 API 요청/응답 타입
+export enum VerifyResult {
+  VALID = 'VALID',
+  INVALID = 'INVALID',
+  UNKNOWN = 'UNKNOWN',
+  NOT_VERIFIED = 'NOT_VERIFIED',
+}
+
+export const VerifyResultLabels: Record<VerifyResult, string> = {
+  [VerifyResult.VALID]: '유효',
+  [VerifyResult.INVALID]: '무효',
+  [VerifyResult.UNKNOWN]: '확인 중',
+  [VerifyResult.NOT_VERIFIED]: '미검증',
+};
+
+export interface VerifyResponse {
+  result: VerifyResult;
+  reasonCode?: string;
+  message?: string;
+  provider?: string;
+  raw?: unknown;
+}
+
+export interface RimsLicenseRequest {
+  licenseNumber: string;
+  name: string;
+  birth: string;
+  licenseType: string;
+}
+
+export interface BizVerifyRequest {
+  businessNumber: string;
+  startDate: string;
+  representativeName: string;
+}
+
+export interface CargoVerifyRequest {
+  name: string;
+  birth: string;
+  lcnsNo: string;
+  area?: string;
+}
+
+export interface VerificationItemStatus {
+  result: VerifyResult | VerificationResult | string;
+  message?: string;
+  documentFileUrl?: string;
+  verifiedAt?: string;
+}
+
 // 배차 생성 요청
 export interface CreateDispatchRequest {
   siteAddress: string;
@@ -456,3 +572,60 @@ export interface WorkReport {
   status: string;
   dispatchStatus: string;
 }
+
+// 단가표 관련 타입
+export enum DurationType {
+  HOUR = 'HOUR',
+  DAY = 'DAY',
+}
+
+export interface PriceTable {
+  id: number;
+  equipmentType: EquipmentType;
+  equipmentTypeName: string;
+  meter?: number;
+  tonnage?: string;
+  durationType: DurationType;
+  durationValue: number;
+  basePrice: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PriceLookupResult {
+  basePrice: number;
+  equipmentTypeName: string;
+  meter?: number;
+  tonnage?: string;
+  durationType: string;
+  durationValue: number;
+}
+
+export interface PriceOptions {
+  aerialPlatform: {
+    meters: number[];
+    durations: {
+      type: string;
+      values: number[];
+    };
+  };
+  highLiftTruck: {
+    tonnages: string[];
+    durations: {
+      type: string;
+      values: number[];
+    };
+  };
+}
+
+export interface CreatePriceRequest {
+  equipmentType: EquipmentType;
+  meter?: number;
+  tonnage?: string;
+  durationType: DurationType;
+  durationValue: number;
+  basePrice: number;
+}
+
+export interface UpdatePriceRequest extends CreatePriceRequest {}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade } from '../api/admin';
-import { Driver, VerificationStatus, EquipmentTypeLabels, DriverGrade, DriverGradeLabels } from '../types';
-import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye } from 'lucide-react';
+import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade, getDriverVerificationSummary, manualApproveVerification, manualRejectVerification } from '../api/admin';
+import { Driver, VerificationStatus, EquipmentTypeLabels, DriverGrade, DriverGradeLabels, DriverVerificationSummary, VerificationType, VerificationTypeLabels, VerificationResult, VerificationResultLabels } from '../types';
+import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Download, ExternalLink, Shield, ShieldCheck, ShieldAlert, ShieldQuestion } from 'lucide-react';
 import dayjs from 'dayjs';
 
 type TabType = 'all' | 'pending';
@@ -525,6 +525,122 @@ function DriverDetailModal({
   driver: Driver;
   onClose: () => void;
 }) {
+  const [verificationSummary, setVerificationSummary] = useState<DriverVerificationSummary | null>(null);
+  const [loadingVerification, setLoadingVerification] = useState(false);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  const apiBaseUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || '';
+
+  const fetchVerificationSummary = async () => {
+    setLoadingVerification(true);
+    try {
+      const response = await getDriverVerificationSummary(driver.id);
+      if (response.success && response.data) {
+        setVerificationSummary(response.data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch verification:', error);
+    } finally {
+      setLoadingVerification(false);
+    }
+  };
+
+  const handleDocumentApprove = async (type: string) => {
+    const message = window.prompt('승인 메시지 (선택사항):');
+    if (message === null) return;
+
+    setActionLoading(type);
+    try {
+      const res = await manualApproveVerification(driver.id, type, message || undefined);
+      if (res.success) {
+        alert('승인되었습니다.');
+        fetchVerificationSummary();
+      } else {
+        alert('승인 실패: ' + (res.message || '알 수 없는 오류'));
+      }
+    } catch (err) {
+      console.error('Approve failed:', err);
+      alert('승인 처리 중 오류가 발생했습니다.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleDocumentReject = async (type: string) => {
+    const message = window.prompt('거절 사유를 입력하세요:');
+    if (!message) {
+      alert('거절 사유를 입력해야 합니다.');
+      return;
+    }
+
+    setActionLoading(type);
+    try {
+      const res = await manualRejectVerification(driver.id, type, message);
+      if (res.success) {
+        alert('거절되었습니다.');
+        fetchVerificationSummary();
+      } else {
+        alert('거절 실패: ' + (res.message || '알 수 없는 오류'));
+      }
+    } catch (err) {
+      console.error('Reject failed:', err);
+      alert('거절 처리 중 오류가 발생했습니다.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  useEffect(() => {
+    fetchVerificationSummary();
+  }, [driver.id]);
+
+  const getResultIcon = (result: VerificationResult) => {
+    switch (result) {
+      case VerificationResult.VALID:
+        return <ShieldCheck size={18} className="text-green-600" />;
+      case VerificationResult.INVALID:
+        return <ShieldAlert size={18} className="text-red-600" />;
+      default:
+        return <ShieldQuestion size={18} className="text-yellow-600" />;
+    }
+  };
+
+  const getResultStyle = (result: VerificationResult) => {
+    switch (result) {
+      case VerificationResult.VALID:
+        return 'bg-green-50 border-green-200';
+      case VerificationResult.INVALID:
+        return 'bg-red-50 border-red-200';
+      default:
+        return 'bg-yellow-50 border-yellow-200';
+    }
+  };
+
+  const resolveFileUrl = (url?: string) => {
+    if (!url) return null;
+    if (url.startsWith('http')) return url;
+    return `${apiBaseUrl}${url}`;
+  };
+
+  const handleDownload = async (url: string, filename?: string) => {
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename || url.split('/').pop() || 'download';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      console.error('Download failed:', error);
+      window.open(url, '_blank');
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -598,25 +714,148 @@ function DriverDetailModal({
               <label className="text-sm text-gray-500">운전면허번호</label>
               <p className="font-medium">{driver.driverLicenseNumber || '-'}</p>
             </div>
-            <div>
-              <label className="text-sm text-gray-500">서류 상태</label>
-              <div className="flex gap-2">
-                <span className={`text-xs ${driver.businessRegistrationImage ? 'text-green-600' : 'text-gray-400'}`}>
-                  사업자등록증 {driver.businessRegistrationImage ? '✓' : '✗'}
-                </span>
-                <span className={`text-xs ${driver.driverLicenseImage ? 'text-green-600' : 'text-gray-400'}`}>
-                  운전면허증 {driver.driverLicenseImage ? '✓' : '✗'}
-                </span>
-              </div>
-            </div>
           </div>
+        </div>
+
+        {/* 서류 검증 현황 */}
+        <div className="mb-6">
+          <h3 className="text-lg font-semibold mb-3 pb-2 border-b flex items-center gap-2">
+            <Shield size={20} />
+            서류 검증 현황
+          </h3>
+          {loadingVerification ? (
+            <div className="flex items-center justify-center py-4">
+              <Loader2 size={20} className="animate-spin text-gray-400" />
+              <span className="ml-2 text-sm text-gray-500">검증 정보 불러오는 중...</span>
+            </div>
+          ) : verificationSummary?.verifications && Object.keys(verificationSummary.verifications).length > 0 ? (
+            <div className="space-y-3">
+              {Object.values(VerificationType).map((vType) => {
+                const status = verificationSummary.verifications[vType];
+                if (!status) {
+                  return (
+                    <div key={vType} className="p-3 border rounded-lg bg-gray-50 border-gray-200">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Shield size={18} className="text-gray-400" />
+                          <span className="font-medium text-gray-500">{VerificationTypeLabels[vType]}</span>
+                        </div>
+                        <span className="text-xs text-gray-400">미제출</span>
+                      </div>
+                    </div>
+                  );
+                }
+                const fileUrl = resolveFileUrl(status.documentFileUrl);
+                return (
+                  <div key={vType} className={`p-3 border rounded-lg ${getResultStyle(status.result)}`}>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        {getResultIcon(status.result)}
+                        <span className="font-medium">{VerificationTypeLabels[vType]}</span>
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          status.result === VerificationResult.VALID ? 'bg-green-100 text-green-700' :
+                          status.result === VerificationResult.INVALID ? 'bg-red-100 text-red-700' :
+                          'bg-yellow-100 text-yellow-700'
+                        }`}>
+                          {VerificationResultLabels[status.result]}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {fileUrl && (
+                          <>
+                            <button
+                              onClick={() => setPreviewImage(fileUrl)}
+                              className="text-blue-600 hover:text-blue-800 text-xs flex items-center gap-1"
+                              title="보기"
+                            >
+                              <Eye size={14} />
+                              보기
+                            </button>
+                            <button
+                              onClick={() => handleDownload(fileUrl)}
+                              className="text-gray-600 hover:text-gray-800 text-xs flex items-center gap-1"
+                              title="다운로드"
+                            >
+                              <Download size={14} />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          onClick={() => handleDocumentApprove(vType)}
+                          disabled={actionLoading === vType}
+                          className="px-2 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700 disabled:opacity-50 flex items-center gap-1"
+                        >
+                          {actionLoading === vType ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+                          승인
+                        </button>
+                        <button
+                          onClick={() => handleDocumentReject(vType)}
+                          disabled={actionLoading === vType}
+                          className="px-2 py-1 bg-red-600 text-white rounded text-xs hover:bg-red-700 disabled:opacity-50 flex items-center gap-1"
+                        >
+                          {actionLoading === vType ? <Loader2 size={12} className="animate-spin" /> : <X size={12} />}
+                          거절
+                        </button>
+                      </div>
+                    </div>
+                    {status.message && (
+                      <p className="text-xs text-gray-500 mt-1">{status.message}</p>
+                    )}
+                    {status.verifiedAt && (
+                      <p className="text-xs text-gray-400 mt-1">
+                        검증일: {dayjs(status.verifiedAt).format('YYYY-MM-DD HH:mm')}
+                      </p>
+                    )}
+                    {/* 서류 이미지 미리보기 (인라인) */}
+                    {fileUrl && (
+                      <div className="mt-3 border rounded-lg overflow-hidden bg-white">
+                        {fileUrl.match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
+                          <img
+                            src={fileUrl}
+                            alt={VerificationTypeLabels[vType]}
+                            className="max-w-full h-auto max-h-64 mx-auto cursor-pointer"
+                            onClick={() => setPreviewImage(fileUrl)}
+                          />
+                        ) : fileUrl.match(/\.pdf$/i) ? (
+                          <div className="p-4 text-center">
+                            <FileText className="mx-auto text-gray-400 mb-2" size={32} />
+                            <a
+                              href={fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:underline text-sm"
+                            >
+                              PDF 파일 열기
+                            </a>
+                          </div>
+                        ) : (
+                          <div className="p-4 text-center">
+                            <a
+                              href={fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:underline text-sm"
+                            >
+                              파일 다운로드
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-gray-500 text-sm">제출된 서류가 없습니다</p>
+          )}
         </div>
 
         {/* 장비 정보 */}
         <div className="mb-6">
           <h3 className="text-lg font-semibold mb-3 pb-2 border-b">보유 장비</h3>
           {driver.equipments && driver.equipments.length > 0 ? (
-            <div className="space-y-2">
+            <div className="space-y-4">
               {driver.equipments.map((eq, idx) => (
                 <div key={idx} className="p-3 bg-gray-50 rounded-lg">
                   <p className="font-medium">{EquipmentTypeLabels[eq.type] || eq.type}</p>
@@ -625,6 +864,23 @@ function DriverDetailModal({
                     {eq.tonnage && <span className="ml-3">톤수: {eq.tonnage}</span>}
                     {eq.vehicleNumber && <span className="ml-3">차량번호: {eq.vehicleNumber}</span>}
                   </div>
+                  {/* 장비 사진 */}
+                  {eq.images && eq.images.length > 0 && (
+                    <div className="mt-3">
+                      <p className="text-xs text-gray-500 mb-2">장비 사진</p>
+                      <div className="flex gap-2 flex-wrap">
+                        {eq.images.map((img, imgIdx) => (
+                          <img
+                            key={imgIdx}
+                            src={img}
+                            alt={`장비 사진 ${imgIdx + 1}`}
+                            className="w-20 h-20 object-cover rounded-lg border cursor-pointer hover:opacity-80"
+                            onClick={() => window.open(img, '_blank')}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -657,6 +913,46 @@ function DriverDetailModal({
           </button>
         </div>
       </div>
+
+      {/* 이미지 미리보기 모달 */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-[60]"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div className="relative max-w-4xl max-h-[90vh] p-2" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setPreviewImage(null)}
+              className="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-lg z-10"
+            >
+              <X size={20} />
+            </button>
+            <img
+              src={previewImage}
+              alt="서류 미리보기"
+              className="max-w-full max-h-[85vh] object-contain rounded-lg"
+            />
+            <div className="flex justify-center mt-3 gap-3">
+              <a
+                href={previewImage}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2 bg-white text-gray-700 rounded-lg hover:bg-gray-100 flex items-center gap-2 text-sm"
+              >
+                <ExternalLink size={16} />
+                새 탭에서 열기
+              </a>
+              <button
+                onClick={() => handleDownload(previewImage)}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2 text-sm"
+              >
+                <Download size={16} />
+                다운로드
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

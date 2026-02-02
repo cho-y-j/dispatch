@@ -17,11 +17,13 @@ public class CargoVerifyRequest {
     private String name;
 
     @NotBlank(message = "생년월일은 필수입니다")
-    @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}", message = "생년월일 형식은 YYYY-MM-DD여야 합니다")
+    @Pattern(regexp = "\\d{6,8}", message = "생년월일 형식은 YYYYMMDD 또는 YYMMDD여야 합니다")
     private String birth;
 
     @NotBlank(message = "자격증번호는 필수입니다")
     private String lcnsNo;
 
     private String area;
+
+    private String fileKey;
 }

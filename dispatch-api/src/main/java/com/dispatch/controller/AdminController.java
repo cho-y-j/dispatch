@@ -7,6 +7,8 @@ import com.dispatch.dto.company.CompanyResponse;
 import com.dispatch.dto.company.CompanyUpdateRequest;
 import com.dispatch.dto.dispatch.WorkReportResponse;
 import com.dispatch.dto.driver.DriverResponse;
+import com.dispatch.dto.price.PriceTableRequest;
+import com.dispatch.dto.price.PriceTableResponse;
 import com.dispatch.dto.settings.SystemSettingRequest;
 import com.dispatch.dto.settings.SystemSettingResponse;
 import com.dispatch.dto.statistics.CompanyStatistics;
@@ -42,6 +44,7 @@ public class AdminController {
     private final StatisticsService statisticsService;
     private final SystemSettingService systemSettingService;
     private final DispatchService dispatchService;
+    private final PriceTableService priceTableService;
 
     // ==================== 기사 관리 ====================
 
@@ -325,5 +328,45 @@ public class AdminController {
     public ResponseEntity<ApiResponse<WorkReportResponse>> getWorkReportDetail(@PathVariable Long dispatchId) {
         WorkReportResponse report = dispatchService.getWorkReport(dispatchId);
         return ResponseEntity.ok(ApiResponse.success(report));
+    }
+
+    // ==================== 단가표 관리 ====================
+
+    @GetMapping("/prices")
+    @Operation(summary = "단가표 목록", description = "모든 단가표 목록을 조회합니다 (비활성 포함)")
+    public ResponseEntity<ApiResponse<List<PriceTableResponse>>> getAllPrices() {
+        List<PriceTableResponse> prices = priceTableService.getAllPrices();
+        return ResponseEntity.ok(ApiResponse.success(prices));
+    }
+
+    @GetMapping("/prices/{id}")
+    @Operation(summary = "단가 상세 조회", description = "특정 단가 정보를 조회합니다")
+    public ResponseEntity<ApiResponse<PriceTableResponse>> getPrice(@PathVariable Long id) {
+        PriceTableResponse price = priceTableService.getPrice(id);
+        return ResponseEntity.ok(ApiResponse.success(price));
+    }
+
+    @PostMapping("/prices")
+    @Operation(summary = "단가 생성", description = "새로운 단가를 생성합니다")
+    public ResponseEntity<ApiResponse<PriceTableResponse>> createPrice(
+            @Valid @RequestBody PriceTableRequest request) {
+        PriceTableResponse response = priceTableService.createPrice(request);
+        return ResponseEntity.ok(ApiResponse.success("단가가 생성되었습니다", response));
+    }
+
+    @PutMapping("/prices/{id}")
+    @Operation(summary = "단가 수정", description = "단가 정보를 수정합니다")
+    public ResponseEntity<ApiResponse<PriceTableResponse>> updatePrice(
+            @PathVariable Long id,
+            @Valid @RequestBody PriceTableRequest request) {
+        PriceTableResponse response = priceTableService.updatePrice(id, request);
+        return ResponseEntity.ok(ApiResponse.success("단가가 수정되었습니다", response));
+    }
+
+    @DeleteMapping("/prices/{id}")
+    @Operation(summary = "단가 삭제", description = "단가를 비활성화합니다")
+    public ResponseEntity<ApiResponse<Void>> deletePrice(@PathVariable Long id) {
+        priceTableService.deletePrice(id);
+        return ResponseEntity.ok(ApiResponse.success("단가가 삭제되었습니다", null));
     }
 }

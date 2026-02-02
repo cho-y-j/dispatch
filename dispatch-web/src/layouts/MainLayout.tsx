@@ -13,6 +13,8 @@ import {
   Menu,
   X,
   ClipboardCheck,
+  UserSearch,
+  CircleDollarSign,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useWebSocket } from '../hooks/useWebSocket';
@@ -38,11 +40,13 @@ export default function MainLayout() {
     { path: '/dashboard', label: '대시보드', icon: LayoutDashboard },
     { path: '/dispatches', label: '배차 관리', icon: FileText },
     { path: '/work-reports', label: '작업 확인서', icon: ClipboardCheck },
+    { path: '/personnel', label: '인원 관리', icon: UserSearch },
     ...(isAdmin ? [
       { path: '/drivers', label: '기사 관리', icon: Users },
       { path: '/companies', label: '발주처 관리', icon: Building2 },
       { path: '/warnings', label: '경고/정지 관리', icon: AlertTriangle },
       { path: '/statistics', label: '통계', icon: BarChart3 },
+      { path: '/pricing', label: '단가 관리', icon: CircleDollarSign },
       { path: '/settings', label: '설정', icon: Settings },
     ] : []),
   ];

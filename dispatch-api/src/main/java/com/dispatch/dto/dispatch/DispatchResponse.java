@@ -51,6 +51,10 @@ public class DispatchResponse {
     // 상태
     private DispatchRequest.DispatchStatus status;
 
+    // 필터 조건
+    private Integer minDriverRating;
+    private Integer minVehicleYear;
+
     // 매칭 정보
     private MatchInfo match;
 
@@ -81,6 +85,8 @@ public class DispatchResponse {
         private LocalDateTime completedAt;
         private BigDecimal finalPrice;
         private String workReportUrl;
+        private String vehicleNumber;
+        private String equipmentTypeName;
     }
 
     public static DispatchResponse from(DispatchRequest request) {
@@ -112,10 +118,12 @@ public class DispatchResponse {
                 .price(request.getPrice())
                 .priceNegotiable(request.getPriceNegotiable())
                 .status(request.getStatus())
+                .minDriverRating(request.getMinDriverRating())
+                .minVehicleYear(request.getMinVehicleYear())
                 .createdAt(request.getCreatedAt());
 
         if (match != null) {
-            builder.match(MatchInfo.builder()
+            MatchInfo.MatchInfoBuilder matchBuilder = MatchInfo.builder()
                     .id(match.getId())
                     .driverId(match.getDriver().getId())
                     .driverName(match.getDriver().getUser().getName())
@@ -125,8 +133,18 @@ public class DispatchResponse {
                     .arrivedAt(match.getArrivedAt())
                     .completedAt(match.getCompletedAt())
                     .finalPrice(match.getFinalPrice())
-                    .workReportUrl(match.getWorkReportUrl())
-                    .build());
+                    .workReportUrl(match.getWorkReportUrl());
+
+            // 매칭된 기사의 첫 번째 ACTIVE 장비 정보 세팅
+            match.getDriver().getEquipments().stream()
+                    .filter(e -> e.getStatus() == Equipment.EquipmentStatus.ACTIVE)
+                    .findFirst()
+                    .ifPresent(e -> {
+                        matchBuilder.vehicleNumber(e.getVehicleNumber());
+                        matchBuilder.equipmentTypeName(e.getType().getDisplayName());
+                    });
+
+            builder.match(matchBuilder.build());
         }
 
         return builder.build();

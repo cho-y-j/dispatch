@@ -88,6 +88,19 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
     }
   }
 
+  void _showDriverDocuments(int driverId, String driverName) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _DriverDocumentsSheet(
+        driverId: driverId,
+        driverName: driverName,
+        apiService: _apiService,
+      ),
+    );
+  }
+
   Future<void> _rateDriver() async {
     final rating = await showDialog<int>(
       context: context,
@@ -249,12 +262,30 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '배정된 기사',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          '배정된 기사',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        if (_dispatch!['match']?['driverId'] != null)
+                          TextButton.icon(
+                            onPressed: () => _showDriverDocuments(
+                              _dispatch!['match']['driverId'],
+                              _dispatch!['driverName'],
+                            ),
+                            icon: const Icon(Icons.folder_shared, size: 18),
+                            label: const Text('서류 확인'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.blue,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                            ),
+                          ),
+                      ],
                     ),
                     const Divider(),
                     _InfoRow(icon: Icons.person, label: '기사명', value: _dispatch!['driverName']),
@@ -270,6 +301,18 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                             style: const TextStyle(fontWeight: FontWeight.w500),
                           ),
                         ],
+                      ),
+                    if (_dispatch!['match']?['equipmentTypeName'] != null)
+                      _InfoRow(
+                        icon: Icons.local_shipping,
+                        label: '차량',
+                        value: _dispatch!['match']['equipmentTypeName'],
+                      ),
+                    if (_dispatch!['match']?['vehicleNumber'] != null)
+                      _InfoRow(
+                        icon: Icons.pin,
+                        label: '차량번호',
+                        value: _dispatch!['match']['vehicleNumber'],
                       ),
                   ],
                 ),
@@ -507,6 +550,369 @@ class _RatingDialogState extends State<_RatingDialog> {
           child: const Text('평가하기'),
         ),
       ],
+    );
+  }
+}
+
+class _DriverDocumentsSheet extends StatefulWidget {
+  final int driverId;
+  final String driverName;
+  final ApiService apiService;
+
+  const _DriverDocumentsSheet({
+    required this.driverId,
+    required this.driverName,
+    required this.apiService,
+  });
+
+  @override
+  State<_DriverDocumentsSheet> createState() => _DriverDocumentsSheetState();
+}
+
+class _DriverDocumentsSheetState extends State<_DriverDocumentsSheet> {
+  bool _loading = true;
+  Map<String, dynamic> _verifications = {};
+  String? _error;
+
+  static const _docTypes = {
+    'LICENSE': {'label': '운전면허', 'icon': Icons.drive_eta},
+    'BUSINESS': {'label': '사업자등록', 'icon': Icons.business},
+    'CARGO': {'label': '화물운송자격', 'icon': Icons.local_shipping},
+    'KOSHA': {'label': 'KOSHA 이수증', 'icon': Icons.health_and_safety},
+    'HEALTH_CHECK': {'label': '건강검진', 'icon': Icons.medical_services},
+    'EQUIPMENT_REGISTRATION': {'label': '자동차 등록증', 'icon': Icons.directions_car},
+    'EQUIPMENT_INSURANCE': {'label': '보험', 'icon': Icons.security},
+    'EQUIPMENT_NDT': {'label': '비파괴 검사', 'icon': Icons.science},
+    'EQUIPMENT_SAFETY': {'label': '안전점검', 'icon': Icons.verified_user},
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVerifications();
+  }
+
+  Future<void> _loadVerifications() async {
+    try {
+      final response = await widget.apiService.getDriverVerificationSummary(widget.driverId);
+      if (mounted) {
+        if (response.data?['success'] == true && response.data?['data'] != null) {
+          setState(() {
+            _verifications = Map<String, dynamic>.from(response.data!['data']['verifications'] ?? {});
+            _loading = false;
+          });
+        } else {
+          setState(() {
+            _error = response.data?['message'] ?? '서류 정보를 불러오지 못했습니다';
+            _loading = false;
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = '서류 정보를 불러오지 못했습니다';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  String _resolveFileUrl(String? url) {
+    if (url == null || url.isEmpty) return '';
+    if (url.startsWith('http')) return url;
+    final baseUrl = ApiService.baseUrl.replaceAll('/api', '');
+    return '$baseUrl$url';
+  }
+
+  Color _getResultColor(String? result) {
+    switch (result) {
+      case 'VALID':
+        return Colors.green;
+      case 'INVALID':
+        return Colors.red;
+      default:
+        return Colors.orange;
+    }
+  }
+
+  String _getResultText(String? result) {
+    switch (result) {
+      case 'VALID':
+        return '유효';
+      case 'INVALID':
+        return '무효';
+      case 'UNKNOWN':
+        return '확인 대기';
+      default:
+        return '미제출';
+    }
+  }
+
+  IconData _getResultIcon(String? result) {
+    switch (result) {
+      case 'VALID':
+        return Icons.check_circle;
+      case 'INVALID':
+        return Icons.cancel;
+      case 'UNKNOWN':
+        return Icons.hourglass_empty;
+      default:
+        return Icons.radio_button_unchecked;
+    }
+  }
+
+  void _showImagePreview(String url, String title) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.6,
+              ),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+                child: InteractiveViewer(
+                  minScale: 0.5,
+                  maxScale: 4.0,
+                  child: Image.network(
+                    url,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return SizedBox(
+                        height: 200,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            value: progress.expectedTotalBytes != null
+                                ? progress.cumulativeBytesLoaded / progress.expectedTotalBytes!
+                                : null,
+                          ),
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, error, stack) => const SizedBox(
+                      height: 200,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.broken_image, size: 48, color: Colors.grey),
+                            SizedBox(height: 8),
+                            Text('이미지를 불러올 수 없습니다', style: TextStyle(color: Colors.grey)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.6,
+      minChildSize: 0.3,
+      maxChildSize: 0.9,
+      builder: (context, scrollController) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          children: [
+            // 핸들바
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            // 헤더
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const Icon(Icons.folder_shared, color: Colors.blue),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${widget.driverName} 기사 서류',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const Text(
+                          '검증 현황 및 첨부 서류',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            // 내용
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.error_outline, size: 48, color: Colors.grey),
+                              const SizedBox(height: 8),
+                              Text(_error!, style: const TextStyle(color: Colors.grey)),
+                            ],
+                          ),
+                        )
+                      : ListView(
+                          controller: scrollController,
+                          padding: const EdgeInsets.all(16),
+                          children: _docTypes.entries.map((entry) {
+                            final type = entry.key;
+                            final info = entry.value;
+                            final verification = _verifications[type] as Map<String, dynamic>?;
+                            final result = verification?['result'] as String?;
+                            final message = verification?['message'] as String?;
+                            final fileUrl = verification?['documentFileUrl'] as String?;
+                            final verifiedAt = verification?['verifiedAt'] as String?;
+                            final resolvedUrl = _resolveFileUrl(fileUrl);
+
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: _getResultColor(result).withOpacity(0.3),
+                                ),
+                              ),
+                              child: InkWell(
+                                onTap: resolvedUrl.isNotEmpty
+                                    ? () => _showImagePreview(resolvedUrl, info['label'] as String)
+                                    : null,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        info['icon'] as IconData,
+                                        size: 28,
+                                        color: Theme.of(context).primaryColor,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              info['label'] as String,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Row(
+                                              children: [
+                                                Icon(
+                                                  _getResultIcon(result),
+                                                  size: 14,
+                                                  color: _getResultColor(result),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  _getResultText(result),
+                                                  style: TextStyle(
+                                                    color: _getResultColor(result),
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            if (message != null && message.isNotEmpty)
+                                              Padding(
+                                                padding: const EdgeInsets.only(top: 2),
+                                                child: Text(
+                                                  message,
+                                                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            if (verifiedAt != null)
+                                              Padding(
+                                                padding: const EdgeInsets.only(top: 2),
+                                                child: Text(
+                                                  '검증일: ${verifiedAt.substring(0, 10)}',
+                                                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (resolvedUrl.isNotEmpty)
+                                        const Icon(Icons.visibility, color: Colors.blue, size: 20)
+                                      else
+                                        const Icon(Icons.do_not_disturb_alt, color: Colors.grey, size: 20),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -29,6 +29,7 @@ public class DispatchService {
     private final CompanyRepository companyRepository;
     private final NotificationService notificationService;
     private final PdfGenerationService pdfGenerationService;
+    private final SystemSettingService systemSettingService;
 
     // ========== 직원용 API ==========
 
@@ -61,6 +62,8 @@ public class DispatchService {
                 .equipmentRequirements(request.getEquipmentRequirements())
                 .price(request.getPrice())
                 .priceNegotiable(request.getPriceNegotiable() != null ? request.getPriceNegotiable() : false)
+                .minDriverRating(request.getMinDriverRating())
+                .minVehicleYear(request.getMinVehicleYear())
                 .status(DispatchRequest.DispatchStatus.OPEN)
                 .build();
 
@@ -119,9 +122,54 @@ public class DispatchService {
             dispatches = dispatchRequestRepository.findAvailableDispatches(LocalDate.now());
         }
 
+        // 등급별 지연 시간 조회
+        int delayMinutes = getDelayMinutesForGrade(driver.getGrade());
+        LocalDateTime now = LocalDateTime.now();
+
+        // 기사의 장비 중 가장 최신 연식 확인
+        Integer driverVehicleYear = driver.getEquipments().stream()
+                .filter(e -> e.getStatus() == Equipment.EquipmentStatus.ACTIVE)
+                .map(Equipment::getProductionYear)
+                .filter(year -> year != null)
+                .max(Integer::compareTo)
+                .orElse(null);
+
+        // 필터링 적용
         return dispatches.stream()
+                // 등급별 지연 필터: createdAt + delay <= now
+                .filter(dispatch -> {
+                    if (delayMinutes == 0) return true; // GRADE_1은 즉시 노출
+                    LocalDateTime visibleTime = dispatch.getCreatedAt().plusMinutes(delayMinutes);
+                    return !now.isBefore(visibleTime);
+                })
+                // minDriverRating 필터: 기사의 평점 >= 배차의 최소 요구 평점
+                .filter(dispatch -> {
+                    if (dispatch.getMinDriverRating() == null) return true;
+                    Double driverRating = driver.getAverageRating();
+                    if (driverRating == null) driverRating = 0.0;
+                    return driverRating >= dispatch.getMinDriverRating();
+                })
+                // minVehicleYear 필터: 기사 장비 연식 >= 배차의 최소 요구 연식
+                .filter(dispatch -> {
+                    if (dispatch.getMinVehicleYear() == null) return true;
+                    if (driverVehicleYear == null) return false;
+                    return driverVehicleYear >= dispatch.getMinVehicleYear();
+                })
                 .map(DispatchResponse::from)
                 .toList();
+    }
+
+    /**
+     * 기사 등급에 따른 배차 노출 지연 시간(분) 조회
+     */
+    private int getDelayMinutesForGrade(Driver.DriverGrade grade) {
+        if (grade == null) grade = Driver.DriverGrade.GRADE_3;
+
+        return switch (grade) {
+            case GRADE_1 -> 0; // 즉시 노출
+            case GRADE_2 -> systemSettingService.getSettingIntValue("grade_2_delay_minutes", 5);
+            case GRADE_3 -> systemSettingService.getSettingIntValue("grade_3_delay_minutes", 15);
+        };
     }
 
     @Transactional
@@ -381,6 +429,25 @@ public class DispatchService {
 
         return dispatchMatchRepository.findByDriverOrderByMatchedAtDesc(driver).stream()
                 .map(match -> DispatchResponse.from(match.getRequest(), match))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DispatchResponse> getCompanyDispatches(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        Company company = user.getCompany();
+        if (company == null) {
+            throw CustomException.badRequest("발주처 정보를 찾을 수 없습니다");
+        }
+
+        List<DispatchRequest> dispatches = dispatchRequestRepository.findByCompanyId(company.getId());
+        return dispatches.stream()
+                .map(dispatch -> {
+                    DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch).orElse(null);
+                    return DispatchResponse.from(dispatch, match);
+                })
                 .toList();
     }
 

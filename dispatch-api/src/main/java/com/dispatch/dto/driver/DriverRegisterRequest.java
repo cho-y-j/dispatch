@@ -35,4 +35,10 @@ public class DriverRegisterRequest {
     private Double maxHeight;
 
     private String vehicleNumber;
+
+    // 차량 연식 (예: 2023)
+    private Integer productionYear;
+
+    // 최초 등록일 (예: "2023-04-20")
+    private String registrationDate;
 }

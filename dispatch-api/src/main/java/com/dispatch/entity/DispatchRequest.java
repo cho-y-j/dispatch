@@ -97,6 +97,10 @@ public class DispatchRequest {
     @Column(name = "min_driver_rating")
     private Integer minDriverRating;
 
+    // 최소 차량 연식 필터 (예: 2020 이상)
+    @Column(name = "min_vehicle_year")
+    private Integer minVehicleYear;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

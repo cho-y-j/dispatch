@@ -53,4 +53,10 @@ public class DispatchCreateRequest {
     private BigDecimal price;
 
     private Boolean priceNegotiable;
+
+    // 필터 조건: 최소 기사 별점 (1-5)
+    private Integer minDriverRating;
+
+    // 필터 조건: 최소 차량 연식 (예: 2020)
+    private Integer minVehicleYear;
 }
