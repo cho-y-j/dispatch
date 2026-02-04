@@ -4,6 +4,7 @@ import com.dispatch.entity.DispatchMatch;
 import com.dispatch.entity.DispatchRequest;
 import com.dispatch.entity.Driver;
 import com.dispatch.entity.Equipment;
+import com.dispatch.entity.WorkConfirmation;
 import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.kernel.colors.ColorConstants;
@@ -113,19 +114,239 @@ public class PdfGenerationService {
         }
     }
 
-    private PdfFont createKoreanFont() throws IOException {
-        // 기본 폰트 사용 (한글이 깨질 수 있음 - 실제 환경에서는 한글 폰트 파일 필요)
+    /**
+     * 작업 확인서 PDF 생성 (양식에 맞춤)
+     */
+    public String generateWorkConfirmationPdf(WorkConfirmation wc) throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        PdfWriter writer = new PdfWriter(baos);
+        PdfDocument pdfDoc = new PdfDocument(writer);
+        Document document = new Document(pdfDoc, PageSize.A4);
+        document.setMargins(50, 50, 50, 50);
+
         try {
-            // macOS 기본 한글 폰트 시도
-            return PdfFontFactory.createFont("/System/Library/Fonts/AppleSDGothicNeo.ttc,0", PdfEncodings.IDENTITY_H);
+            PdfFont font = createKoreanFont();
+
+            // 1. 제목: 작 업 확 인 서
+            Paragraph title = new Paragraph("작 업 확 인 서")
+                    .setFont(font)
+                    .setFontSize(28)
+                    .setBold()
+                    .setTextAlignment(TextAlignment.CENTER)
+                    .setMarginBottom(40);
+            document.add(title);
+
+            // 2. 기본 정보 테이블 (업체명, 기사명/차량번호)
+            Table infoTable = new Table(UnitValue.createPercentArray(new float[]{1, 2, 1, 2}))
+                    .useAllAvailableWidth()
+                    .setMarginBottom(20);
+
+            // 업체명
+            infoTable.addCell(createHeaderCell("업 체 명", font));
+            infoTable.addCell(createValueCell(wc.getCompanyName(), font));
+
+            // 기사명 / 차량번호
+            infoTable.addCell(createHeaderCell("기사명/차량번호", font));
+            String driverInfo = wc.getDriverName() + " / " + wc.getVehicleNumber();
+            infoTable.addCell(createValueCell(driverInfo, font));
+
+            document.add(infoTable);
+
+            // 3. 작업내용
+            Table contentTable = new Table(UnitValue.createPercentArray(new float[]{1, 5}))
+                    .useAllAvailableWidth()
+                    .setMarginBottom(20);
+
+            contentTable.addCell(createHeaderCell("작업내용", font).setMinHeight(60));
+            contentTable.addCell(createValueCell(
+                    wc.getWorkContent() != null ? wc.getWorkContent() : "",
+                    font
+            ).setMinHeight(60));
+
+            document.add(contentTable);
+
+            // 4. 작업시간 테이블
+            Table timeTable = new Table(UnitValue.createPercentArray(new float[]{1, 1, 1, 1, 1}))
+                    .useAllAvailableWidth()
+                    .setMarginBottom(20);
+
+            // 헤더 행
+            timeTable.addCell(createHeaderCell("작업시간", font));
+            timeTable.addCell(createHeaderCell("주간(오전)", font));
+            timeTable.addCell(createHeaderCell("주간(오후)", font));
+            timeTable.addCell(createHeaderCell("연장", font));
+            timeTable.addCell(createHeaderCell("철야", font));
+
+            // 시간 범위 행
+            timeTable.addCell(createHeaderCell("시간", font));
+            timeTable.addCell(createValueCell(wc.getMorningTime() != null ? wc.getMorningTime() : "", font));
+            timeTable.addCell(createValueCell(wc.getAfternoonTime() != null ? wc.getAfternoonTime() : "", font));
+            timeTable.addCell(createValueCell(wc.getOvertime() != null ? wc.getOvertime() : "", font));
+            timeTable.addCell(createValueCell(wc.getNightTime() != null ? wc.getNightTime() : "", font));
+
+            // 시간 수 행
+            timeTable.addCell(createHeaderCell("H", font));
+            timeTable.addCell(createValueCell(formatHours(wc.getMorningHours()), font));
+            timeTable.addCell(createValueCell(formatHours(wc.getAfternoonHours()), font));
+            timeTable.addCell(createValueCell(formatHours(wc.getOvertimeHours()), font));
+            timeTable.addCell(createValueCell(formatHours(wc.getNightHours()), font));
+
+            document.add(timeTable);
+
+            // 총 작업 시간
+            Paragraph totalTime = new Paragraph()
+                    .setFont(font)
+                    .setFontSize(12)
+                    .setTextAlignment(TextAlignment.RIGHT)
+                    .add(new Text("총 작업 시간: ").setBold())
+                    .add(new Text(formatHours(wc.getTotalHours()) + " 시간"))
+                    .setMarginBottom(20);
+            document.add(totalTime);
+
+            // 5. 비고
+            Table remarksTable = new Table(UnitValue.createPercentArray(new float[]{1, 5}))
+                    .useAllAvailableWidth()
+                    .setMarginBottom(40);
+
+            remarksTable.addCell(createHeaderCell("비고", font).setMinHeight(50));
+            remarksTable.addCell(createValueCell(
+                    wc.getRemarks() != null ? wc.getRemarks() : "",
+                    font
+            ).setMinHeight(50));
+
+            document.add(remarksTable);
+
+            // 6. 날짜
+            String dateStr = "";
+            if (wc.getWorkDate() != null) {
+                dateStr = wc.getWorkDate().getYear() + " 년  " +
+                        wc.getWorkDate().getMonthValue() + " 월  " +
+                        wc.getWorkDate().getDayOfMonth() + " 일";
+            }
+            Paragraph datePara = new Paragraph(dateStr)
+                    .setFont(font)
+                    .setFontSize(14)
+                    .setTextAlignment(TextAlignment.CENTER)
+                    .setMarginBottom(30);
+            document.add(datePara);
+
+            // 7. 현장 확인자 서명
+            Table signTable = new Table(UnitValue.createPercentArray(new float[]{1, 2, 1}))
+                    .useAllAvailableWidth()
+                    .setMarginBottom(20);
+
+            signTable.addCell(new Cell().setBorder(Border.NO_BORDER));
+
+            Cell signCell = new Cell()
+                    .setBorder(Border.NO_BORDER)
+                    .setTextAlignment(TextAlignment.CENTER);
+
+            Paragraph signLabel = new Paragraph("현장 확인자:  " +
+                    (wc.getSiteManagerName() != null ? wc.getSiteManagerName() : "         ") +
+                    "  (인)")
+                    .setFont(font)
+                    .setFontSize(14)
+                    .setTextAlignment(TextAlignment.CENTER);
+            signCell.add(signLabel);
+
+            // 서명 이미지 추가
+            if (wc.getSiteManagerSignature() != null && !wc.getSiteManagerSignature().isEmpty()) {
+                try {
+                    String base64Data = wc.getSiteManagerSignature();
+                    if (base64Data.contains(",")) {
+                        base64Data = base64Data.substring(base64Data.indexOf(",") + 1);
+                    }
+                    byte[] imageBytes = Base64.getDecoder().decode(base64Data);
+                    Image signatureImg = new Image(ImageDataFactory.create(imageBytes))
+                            .setMaxWidth(120)
+                            .setMaxHeight(60)
+                            .setHorizontalAlignment(HorizontalAlignment.CENTER);
+                    signCell.add(signatureImg);
+                } catch (Exception e) {
+                    log.warn("Failed to add signature image: {}", e.getMessage());
+                }
+            }
+
+            signTable.addCell(signCell);
+            signTable.addCell(new Cell().setBorder(Border.NO_BORDER));
+
+            document.add(signTable);
+
+            // 8. 푸터
+            Paragraph footer = new Paragraph()
+                    .setFont(font)
+                    .setFontSize(9)
+                    .setFontColor(ColorConstants.GRAY)
+                    .setTextAlignment(TextAlignment.CENTER)
+                    .setMarginTop(30)
+                    .add("본 작업확인서는 전자서명법에 의거하여 법적 효력을 가집니다.");
+            document.add(footer);
+
+            document.close();
+
+            // 파일 저장
+            String fileName = "work-confirmation-" + wc.getId() + "-" +
+                    UUID.randomUUID().toString().substring(0, 8) + ".pdf";
+            Path pdfDir = Paths.get(uploadDir, "confirmations");
+            Files.createDirectories(pdfDir);
+            Path filePath = pdfDir.resolve(fileName);
+            Files.write(filePath, baos.toByteArray());
+
+            log.info("Work confirmation PDF generated: {}", filePath);
+            return "/uploads/confirmations/" + fileName;
+
         } catch (Exception e) {
+            log.error("Failed to generate work confirmation PDF: {}", e.getMessage(), e);
+            throw new IOException("작업확인서 PDF 생성 실패: " + e.getMessage(), e);
+        }
+    }
+
+    private Cell createHeaderCell(String text, PdfFont font) {
+        return new Cell()
+                .add(new Paragraph(text).setFont(font).setFontSize(11).setBold())
+                .setBackgroundColor(HEADER_BG_COLOR)
+                .setBorder(new SolidBorder(BORDER_COLOR, 1))
+                .setPadding(8)
+                .setTextAlignment(TextAlignment.CENTER)
+                .setVerticalAlignment(VerticalAlignment.MIDDLE);
+    }
+
+    private Cell createValueCell(String text, PdfFont font) {
+        return new Cell()
+                .add(new Paragraph(text != null ? text : "").setFont(font).setFontSize(11))
+                .setBorder(new SolidBorder(BORDER_COLOR, 1))
+                .setPadding(8)
+                .setTextAlignment(TextAlignment.CENTER)
+                .setVerticalAlignment(VerticalAlignment.MIDDLE);
+    }
+
+    private String formatHours(java.math.BigDecimal hours) {
+        if (hours == null || hours.compareTo(java.math.BigDecimal.ZERO) == 0) {
+            return "";
+        }
+        return hours.stripTrailingZeros().toPlainString();
+    }
+
+    private PdfFont createKoreanFont() throws IOException {
+        // 프로젝트에 포함된 나눔고딕 폰트 사용
+        try {
+            // 클래스패스에서 폰트 로드
+            byte[] fontBytes = getClass().getResourceAsStream("/fonts/NanumGothic.ttf").readAllBytes();
+            return PdfFontFactory.createFont(fontBytes, PdfEncodings.IDENTITY_H);
+        } catch (Exception e) {
+            log.warn("NanumGothic font not found in resources, trying system fonts: {}", e.getMessage());
             try {
-                // Windows 기본 한글 폰트 시도
-                return PdfFontFactory.createFont("C:/Windows/Fonts/malgun.ttf", PdfEncodings.IDENTITY_H);
+                // macOS 기본 한글 폰트 시도
+                return PdfFontFactory.createFont("/System/Library/Fonts/AppleSDGothicNeo.ttc,0", PdfEncodings.IDENTITY_H);
             } catch (Exception e2) {
-                // Linux/Docker 환경 - 기본 폰트 사용
-                log.warn("Korean font not found, using default font");
-                return PdfFontFactory.createFont();
+                try {
+                    // Windows 기본 한글 폰트 시도
+                    return PdfFontFactory.createFont("C:/Windows/Fonts/malgun.ttf", PdfEncodings.IDENTITY_H);
+                } catch (Exception e3) {
+                    // Linux/Docker 환경 - 기본 폰트 사용
+                    log.warn("Korean font not found, using default font");
+                    return PdfFontFactory.createFont();
+                }
             }
         }
     }
@@ -197,11 +418,17 @@ public class PdfGenerationService {
         addTableRow(table, font, "기사명", driver.getUser().getName());
         addTableRow(table, font, "연락처", driver.getUser().getPhone());
         addTableRow(table, font, "장비종류", getEquipmentTypeName(equipment.getType()));
-        addTableRow(table, font, "차량번호", equipment.getVehicleNumber());
-        if (equipment.getModel() != null) {
-            addTableRow(table, font, "모델명", equipment.getModel());
-            addTableRow(table, font, "최대높이", equipment.getMaxHeight() != null ? equipment.getMaxHeight() + "m" : "-");
+        addTableRow(table, font, "차량번호", equipment.getVehicleNumber() != null ? equipment.getVehicleNumber() : "-");
+
+        // 장비 유형에 따라 다른 정보 표시
+        if (equipment.getType() == Equipment.EquipmentType.AERIAL_PLATFORM) {
+            // 고소작업대: 최대 높이 표시
+            addTableRow(table, font, "작업 높이", equipment.getMaxHeight() != null ? equipment.getMaxHeight().intValue() + "m" : "-");
+        } else if (equipment.getType() == Equipment.EquipmentType.HIGH_LIFT_TRUCK) {
+            // 고소작업차: 톤수 표시
+            addTableRow(table, font, "톤수", equipment.getTonnage() != null ? equipment.getTonnage() : "-");
         }
+
         addTableRow(table, font, "사업자명", driver.getBusinessName() != null ? driver.getBusinessName() : "-");
         addTableRow(table, font, "사업자번호", driver.getBusinessRegistrationNumber() != null ? driver.getBusinessRegistrationNumber() : "-");
 
@@ -262,62 +489,53 @@ public class PdfGenerationService {
     private void addSignatures(Document document, PdfFont font, DispatchMatch match) {
         document.add(createSectionTitle("서명", font));
 
-        Table table = new Table(UnitValue.createPercentArray(new float[]{1, 1}))
+        // 발주처 서명만 표시 (중앙 정렬)
+        Table table = new Table(UnitValue.createPercentArray(new float[]{1, 2, 1}))
                 .useAllAvailableWidth()
                 .setMarginBottom(20);
 
-        // 기사 서명
-        Cell driverCell = new Cell()
-                .add(new Paragraph("기사 서명").setFont(font).setBold().setTextAlignment(TextAlignment.CENTER))
-                .setBorder(new SolidBorder(BORDER_COLOR, 1))
-                .setPadding(10);
+        // 왼쪽 여백
+        table.addCell(new Cell().setBorder(Border.NO_BORDER));
 
-        if (match.getDriverSignature() != null && !match.getDriverSignature().isEmpty()) {
-            try {
-                byte[] imageBytes = Base64.getDecoder().decode(
-                        match.getDriverSignature().replace("data:image/png;base64,", "")
-                );
-                Image signatureImg = new Image(ImageDataFactory.create(imageBytes))
-                        .setMaxWidth(150)
-                        .setMaxHeight(80)
-                        .setHorizontalAlignment(HorizontalAlignment.CENTER);
-                driverCell.add(signatureImg);
-            } catch (Exception e) {
-                driverCell.add(new Paragraph("[서명 이미지]").setFont(font).setTextAlignment(TextAlignment.CENTER));
-            }
-        }
-        driverCell.add(new Paragraph(match.getDriver().getUser().getName())
-                .setFont(font)
-                .setTextAlignment(TextAlignment.CENTER)
-                .setMarginTop(5));
-        table.addCell(driverCell);
-
-        // 고객 서명
-        Cell clientCell = new Cell()
-                .add(new Paragraph("고객 서명").setFont(font).setBold().setTextAlignment(TextAlignment.CENTER))
+        // 발주처 서명 (중앙)
+        Cell signatureCell = new Cell()
+                .add(new Paragraph("발주처 확인").setFont(font).setBold().setTextAlignment(TextAlignment.CENTER))
                 .setBorder(new SolidBorder(BORDER_COLOR, 1))
-                .setPadding(10);
+                .setPadding(15);
 
         if (match.getClientSignature() != null && !match.getClientSignature().isEmpty()) {
             try {
-                byte[] imageBytes = Base64.getDecoder().decode(
-                        match.getClientSignature().replace("data:image/png;base64,", "")
-                );
+                String base64Data = match.getClientSignature();
+                // data:image/png;base64, 프리픽스 제거
+                if (base64Data.contains(",")) {
+                    base64Data = base64Data.substring(base64Data.indexOf(",") + 1);
+                }
+                byte[] imageBytes = Base64.getDecoder().decode(base64Data);
                 Image signatureImg = new Image(ImageDataFactory.create(imageBytes))
-                        .setMaxWidth(150)
-                        .setMaxHeight(80)
+                        .setMaxWidth(180)
+                        .setMaxHeight(100)
                         .setHorizontalAlignment(HorizontalAlignment.CENTER);
-                clientCell.add(signatureImg);
+                signatureCell.add(signatureImg);
             } catch (Exception e) {
-                clientCell.add(new Paragraph("[서명 이미지]").setFont(font).setTextAlignment(TextAlignment.CENTER));
+                log.warn("Failed to add signature image: {}", e.getMessage());
+                signatureCell.add(new Paragraph("[서명 이미지]").setFont(font).setTextAlignment(TextAlignment.CENTER));
             }
+        } else {
+            signatureCell.add(new Paragraph("(서명 없음)").setFont(font).setFontColor(ColorConstants.GRAY).setTextAlignment(TextAlignment.CENTER));
         }
-        String clientName = match.getClientName() != null ? match.getClientName() : "고객";
-        clientCell.add(new Paragraph(clientName)
+
+        // 발주처명 또는 담당자명 표시
+        String signerName = match.getClientName() != null ? match.getClientName() :
+                (match.getRequest().getCompany() != null ? match.getRequest().getCompany().getName() : "발주처");
+        signatureCell.add(new Paragraph(signerName)
                 .setFont(font)
                 .setTextAlignment(TextAlignment.CENTER)
-                .setMarginTop(5));
-        table.addCell(clientCell);
+                .setMarginTop(8));
+
+        table.addCell(signatureCell);
+
+        // 오른쪽 여백
+        table.addCell(new Cell().setBorder(Border.NO_BORDER));
 
         document.add(table);
     }

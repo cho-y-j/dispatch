@@ -1,10 +1,9 @@
-// 앱 설정 - 실제 키는 .env 또는 dart-define으로 전달
+// 앱 설정
 class AppConfig {
-  // Kakao Map API Key
-  // 빌드 시: flutter run --dart-define=KAKAO_APP_KEY=your_key
+  // Kakao Map JavaScript App Key
   static const String kakaoAppKey = String.fromEnvironment(
     'KAKAO_APP_KEY',
-    defaultValue: '',
+    defaultValue: '11e5a2a5e9faa5dd35df477919921004',
   );
 
   // API Server URL

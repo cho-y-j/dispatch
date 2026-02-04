@@ -21,6 +21,15 @@ class Dispatch {
   final MatchInfo? match;
   final DateTime createdAt;
 
+  // 수락 가능 여부 (기사용)
+  final bool? canAccept;
+  final String? cannotAcceptReason;
+
+  // 지정 배차 정보
+  final bool? isPreferredDispatch;
+  final String? preferredDriverStatus;
+  final DateTime? preferredDriverExpiresAt;
+
   Dispatch({
     required this.id,
     required this.staff,
@@ -43,6 +52,11 @@ class Dispatch {
     required this.status,
     this.match,
     required this.createdAt,
+    this.canAccept,
+    this.cannotAcceptReason,
+    this.isPreferredDispatch,
+    this.preferredDriverStatus,
+    this.preferredDriverExpiresAt,
   });
 
   factory Dispatch.fromJson(Map<String, dynamic> json) {
@@ -74,6 +88,13 @@ class Dispatch {
       ),
       match: json['match'] != null ? MatchInfo.fromJson(json['match']) : null,
       createdAt: DateTime.parse(json['createdAt']),
+      canAccept: json['canAccept'],
+      cannotAcceptReason: json['cannotAcceptReason'],
+      isPreferredDispatch: json['isPreferredDispatch'],
+      preferredDriverStatus: json['preferredDriverStatus'],
+      preferredDriverExpiresAt: json['preferredDriverExpiresAt'] != null
+          ? DateTime.parse(json['preferredDriverExpiresAt'])
+          : null,
     );
   }
 

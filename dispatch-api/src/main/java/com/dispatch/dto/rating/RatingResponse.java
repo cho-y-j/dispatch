@@ -25,6 +25,7 @@ public class RatingResponse {
     private Integer rating;
     private String comment;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     public static RatingResponse from(DriverRating rating) {
         return RatingResponse.builder()
@@ -36,6 +37,7 @@ public class RatingResponse {
                 .rating(rating.getRating())
                 .comment(rating.getComment())
                 .createdAt(rating.getCreatedAt())
+                .updatedAt(rating.getUpdatedAt())
                 .build();
     }
 }

@@ -1,8 +1,11 @@
 package com.dispatch.controller;
 
 import com.dispatch.dto.ApiResponse;
+import com.dispatch.dto.driver.DriverPreferenceRequest;
+import com.dispatch.dto.driver.DriverPreferenceResponse;
 import com.dispatch.dto.driver.DriverRegisterRequest;
 import com.dispatch.dto.driver.DriverResponse;
+import com.dispatch.dto.driver.DriverSearchResponse;
 import com.dispatch.dto.driver.LocationUpdateRequest;
 import com.dispatch.dto.statistics.DriverStatistics;
 import com.dispatch.dto.verify.DriverVerificationResponse;
@@ -13,6 +16,7 @@ import com.dispatch.entity.Driver;
 import com.dispatch.exception.CustomException;
 import com.dispatch.repository.DriverRepository;
 import com.dispatch.security.CustomUserDetails;
+import com.dispatch.service.DriverPreferenceService;
 import com.dispatch.service.DriverService;
 import com.dispatch.service.StatisticsService;
 import com.dispatch.service.VerifyService;
@@ -37,6 +41,7 @@ import java.util.List;
 public class DriverController {
 
     private final DriverService driverService;
+    private final DriverPreferenceService preferenceService;
     private final StatisticsService statisticsService;
     private final VerifyService verifyService;
     private final DriverRepository driverRepository;
@@ -86,6 +91,31 @@ public class DriverController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    @GetMapping("/available")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'ADMIN')")
+    @Operation(summary = "배차 가능한 기사 목록", description = "지정 배차를 위한 승인된 기사 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<List<DriverResponse>>> getAvailableDrivers() {
+        List<DriverResponse> drivers = driverService.getApprovedDrivers();
+        return ResponseEntity.ok(ApiResponse.success(drivers));
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'ADMIN')")
+    @Operation(summary = "기사 검색", description = "지정 배차를 위해 기사를 검색합니다 (사업자명, 이름, 전화번호, 이메일)")
+    public ResponseEntity<ApiResponse<List<DriverSearchResponse>>> searchDrivers(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam String keyword) {
+
+        // 발주처 ID 조회
+        Long companyId = null;
+        if (userDetails.getUser().getCompany() != null) {
+            companyId = userDetails.getUser().getCompany().getId();
+        }
+
+        List<DriverSearchResponse> drivers = driverService.searchDrivers(keyword, companyId);
+        return ResponseEntity.ok(ApiResponse.success(drivers));
+    }
+
     @PutMapping("/location")
     @PreAuthorize("hasRole('DRIVER')")
     @Operation(summary = "위치 업데이트", description = "기사의 현재 위치를 업데이트합니다")
@@ -117,6 +147,29 @@ public class DriverController {
 
         DriverStatistics statistics = statisticsService.getMyDriverStatistics(userDetails.getUserId());
         return ResponseEntity.ok(ApiResponse.success(statistics));
+    }
+
+    // ========== 배차 선호 설정 API ==========
+
+    @GetMapping("/preferences")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "내 배차 선호 설정 조회", description = "기사 본인의 배차 필터 및 알림 설정을 조회합니다")
+    public ResponseEntity<ApiResponse<DriverPreferenceResponse>> getPreferences(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        DriverPreferenceResponse response = preferenceService.getPreference(userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PutMapping("/preferences")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "내 배차 선호 설정 변경", description = "기사 본인의 배차 필터 및 알림 설정을 변경합니다")
+    public ResponseEntity<ApiResponse<DriverPreferenceResponse>> updatePreferences(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @Valid @RequestBody DriverPreferenceRequest request) {
+
+        DriverPreferenceResponse response = preferenceService.updatePreference(userDetails.getUserId(), request);
+        return ResponseEntity.ok(ApiResponse.success("설정이 저장되었습니다", response));
     }
 
     // ========== 검증 API (기사 본인) ==========

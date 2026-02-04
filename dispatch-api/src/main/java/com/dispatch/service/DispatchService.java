@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -27,7 +28,10 @@ public class DispatchService {
     private final DriverRepository driverRepository;
     private final EquipmentRepository equipmentRepository;
     private final CompanyRepository companyRepository;
+    private final DriverRatingRepository driverRatingRepository;
+    private final DriverPreferenceRepository driverPreferenceRepository;
     private final NotificationService notificationService;
+    private final DispatchNotificationService dispatchNotificationService;
     private final PdfGenerationService pdfGenerationService;
     private final SystemSettingService systemSettingService;
 
@@ -42,6 +46,13 @@ public class DispatchService {
         Company company = staff.getCompany();
         if (company == null) {
             company = companyRepository.findByEmployeesUserId(staffId).orElse(null);
+        }
+
+        // 지정 기사가 있는 경우 조회
+        Driver preferredDriver = null;
+        if (request.getPreferredDriverId() != null) {
+            preferredDriver = driverRepository.findById(request.getPreferredDriverId())
+                    .orElseThrow(() -> CustomException.notFound("지정한 기사를 찾을 수 없습니다"));
         }
 
         DispatchRequest dispatch = DispatchRequest.builder()
@@ -64,15 +75,19 @@ public class DispatchService {
                 .priceNegotiable(request.getPriceNegotiable() != null ? request.getPriceNegotiable() : false)
                 .minDriverRating(request.getMinDriverRating())
                 .minVehicleYear(request.getMinVehicleYear())
+                .preferredDriver(preferredDriver)
+                .preferredDriverStatus(preferredDriver != null ? DispatchRequest.PreferredDriverStatus.PENDING : null)
+                .preferredDriverExpiresAt(preferredDriver != null ? LocalDateTime.now().plusMinutes(30) : null)
                 .status(DispatchRequest.DispatchStatus.OPEN)
                 .build();
 
         dispatchRequestRepository.save(dispatch);
 
-        log.info("Dispatch created: id={}, staffId={}", dispatch.getId(), staffId);
+        log.info("Dispatch created: id={}, staffId={}, preferredDriverId={}",
+                dispatch.getId(), staffId, preferredDriver != null ? preferredDriver.getId() : null);
 
-        // 주변 기사들에게 실시간 알림 전송
-        notificationService.notifyNewDispatch(dispatch);
+        // 등급별, 선호 설정 기반 알림 발송
+        dispatchNotificationService.sendNewDispatchNotification(dispatch);
 
         return DispatchResponse.from(dispatch);
     }
@@ -82,7 +97,18 @@ public class DispatchService {
         return dispatchRequestRepository.findAll().stream()
                 .map(request -> {
                     DispatchMatch match = dispatchMatchRepository.findByRequest(request).orElse(null);
-                    return DispatchResponse.from(request, match);
+                    DispatchResponse response = DispatchResponse.from(request, match);
+                    // 평가 정보 추가
+                    driverRatingRepository.findByDispatchId(request.getId()).ifPresent(rating -> {
+                        response.setRating(DispatchResponse.RatingInfo.builder()
+                                .id(rating.getId())
+                                .rating(rating.getRating())
+                                .comment(rating.getComment())
+                                .createdAt(rating.getCreatedAt())
+                                .updatedAt(rating.getUpdatedAt())
+                                .build());
+                    });
+                    return response;
                 })
                 .toList();
     }
@@ -95,7 +121,18 @@ public class DispatchService {
         return dispatchRequestRepository.findByStaff(staff).stream()
                 .map(request -> {
                     DispatchMatch match = dispatchMatchRepository.findByRequest(request).orElse(null);
-                    return DispatchResponse.from(request, match);
+                    DispatchResponse response = DispatchResponse.from(request, match);
+                    // 평가 정보 추가
+                    driverRatingRepository.findByDispatchId(request.getId()).ifPresent(rating -> {
+                        response.setRating(DispatchResponse.RatingInfo.builder()
+                                .id(rating.getId())
+                                .rating(rating.getRating())
+                                .comment(rating.getComment())
+                                .createdAt(rating.getCreatedAt())
+                                .updatedAt(rating.getUpdatedAt())
+                                .build());
+                    });
+                    return response;
                 })
                 .toList();
     }
@@ -126,6 +163,19 @@ public class DispatchService {
         int delayMinutes = getDelayMinutesForGrade(driver.getGrade());
         LocalDateTime now = LocalDateTime.now();
 
+        if (driver.getEquipments() == null) {
+            driver.setEquipments(new java.util.ArrayList<>());
+        }
+
+        // 기사가 보유한 활성 장비 타입 목록
+        Set<Equipment.EquipmentType> driverEquipmentTypes = driver.getEquipments().stream()
+                .filter(e -> e.getStatus() == Equipment.EquipmentStatus.ACTIVE)
+                .map(Equipment::getType)
+                .collect(java.util.stream.Collectors.toSet());
+
+        // 기사의 평균 평점
+        Double driverRating = driver.getAverageRating();
+
         // 기사의 장비 중 가장 최신 연식 확인
         Integer driverVehicleYear = driver.getEquipments().stream()
                 .filter(e -> e.getStatus() == Equipment.EquipmentStatus.ACTIVE)
@@ -134,28 +184,98 @@ public class DispatchService {
                 .max(Integer::compareTo)
                 .orElse(null);
 
+        // 만료된 지정 배차 상태 업데이트 (알림 없이 상태만 변경)
+        dispatches.stream()
+                .filter(d -> d.getPreferredDriverStatus() == DispatchRequest.PreferredDriverStatus.PENDING)
+                .filter(d -> d.getPreferredDriverExpiresAt() != null && now.isAfter(d.getPreferredDriverExpiresAt()))
+                .forEach(d -> {
+                    d.setPreferredDriverStatus(DispatchRequest.PreferredDriverStatus.EXPIRED);
+                    dispatchRequestRepository.save(d);
+                    log.info("Preferred driver expired for dispatch: id={}", d.getId());
+                    // 알림은 스케줄러에서 별도로 처리하도록 제거
+                });
+
+        // 기사의 선호 설정 조회
+        DriverPreference preference = driverPreferenceRepository.findByDriverId(driver.getId()).orElse(null);
+        List<String> preferredEquipmentTypes = preference != null ? preference.getPreferredEquipmentTypesList() : List.of();
+        List<String> preferredRegions = preference != null ? preference.getPreferredRegionsList() : List.of();
+
+        log.info("Driver {} preferences - equipmentTypes: {}, regions: {}, totalDispatches: {}",
+                driver.getId(), preferredEquipmentTypes, preferredRegions, dispatches.size());
+
         // 필터링 적용
         return dispatches.stream()
-                // 등급별 지연 필터: createdAt + delay <= now
+                .peek(d -> log.info("Processing dispatch {} - status={}, preferredStatus={}, address={}",
+                        d.getId(), d.getStatus(), d.getPreferredDriverStatus(), d.getSiteAddress()))
+                // 지정 배차 필터: PENDING 상태인 경우 지정 기사에게만 노출
                 .filter(dispatch -> {
+                    if (dispatch.getPreferredDriverStatus() == DispatchRequest.PreferredDriverStatus.PENDING) {
+                        // 지정 기사만 볼 수 있음
+                        return dispatch.getPreferredDriver() != null &&
+                               dispatch.getPreferredDriver().getId().equals(driver.getId());
+                    }
+                    return true; // REJECTED, EXPIRED, null인 경우 모든 기사에게 노출
+                })
+                // 등급별 지연 필터: 지정 배차가 아닌 경우에만 적용
+                .filter(dispatch -> {
+                    // 지정 배차(자신에게 온 것)는 등급 지연 없이 즉시 노출
+                    if (dispatch.getPreferredDriver() != null &&
+                        dispatch.getPreferredDriver().getId().equals(driver.getId())) {
+                        return true;
+                    }
                     if (delayMinutes == 0) return true; // GRADE_1은 즉시 노출
+                    if (dispatch.getCreatedAt() == null) return true; // 생성일 없으면 노출 (안전책)
                     LocalDateTime visibleTime = dispatch.getCreatedAt().plusMinutes(delayMinutes);
                     return !now.isBefore(visibleTime);
                 })
-                // minDriverRating 필터: 기사의 평점 >= 배차의 최소 요구 평점
+                // 선호 장비 타입 필터: 설정된 경우에만 필터링
                 .filter(dispatch -> {
-                    if (dispatch.getMinDriverRating() == null) return true;
-                    Double driverRating = driver.getAverageRating();
-                    if (driverRating == null) driverRating = 0.0;
-                    return driverRating >= dispatch.getMinDriverRating();
+                    // PENDING 상태의 지정 배차만 필터 무시 (만료/거절된 건 일반 필터 적용)
+                    if (dispatch.getPreferredDriverStatus() == DispatchRequest.PreferredDriverStatus.PENDING &&
+                        dispatch.getPreferredDriver() != null &&
+                        dispatch.getPreferredDriver().getId().equals(driver.getId())) {
+                        return true;
+                    }
+                    // 선호 장비 타입이 비어있으면 모두 표시
+                    if (preferredEquipmentTypes.isEmpty()) {
+                        log.info("Dispatch {} - preferredEquipmentTypes is empty, showing all", dispatch.getId());
+                        return true;
+                    }
+                    // 배차의 장비 타입이 선호 목록에 있는지 확인
+                    String dispatchEquipmentType = dispatch.getEquipmentType() != null
+                            ? dispatch.getEquipmentType().name() : null;
+                    boolean matches = dispatchEquipmentType != null && preferredEquipmentTypes.contains(dispatchEquipmentType);
+                    log.info("Dispatch {} - equipmentType='{}', preferred={}, matches={}",
+                            dispatch.getId(), dispatchEquipmentType, preferredEquipmentTypes, matches);
+                    return matches;
                 })
-                // minVehicleYear 필터: 기사 장비 연식 >= 배차의 최소 요구 연식
+                // 선호 지역 필터: 설정된 경우에만 필터링
                 .filter(dispatch -> {
-                    if (dispatch.getMinVehicleYear() == null) return true;
-                    if (driverVehicleYear == null) return false;
-                    return driverVehicleYear >= dispatch.getMinVehicleYear();
+                    // PENDING 상태의 지정 배차만 필터 무시 (만료/거절된 건 일반 필터 적용)
+                    if (dispatch.getPreferredDriverStatus() == DispatchRequest.PreferredDriverStatus.PENDING &&
+                        dispatch.getPreferredDriver() != null &&
+                        dispatch.getPreferredDriver().getId().equals(driver.getId())) {
+                        return true;
+                    }
+                    // 선호 지역이 비어있으면 모두 표시
+                    if (preferredRegions.isEmpty()) {
+                        log.info("Dispatch {} - preferredRegions is empty, showing all", dispatch.getId());
+                        return true;
+                    }
+                    // 배차 주소에 선호 지역이 포함되어 있는지 확인
+                    String siteAddress = dispatch.getSiteAddress();
+                    if (siteAddress == null || siteAddress.isEmpty()) {
+                        log.info("Dispatch {} - no address, showing", dispatch.getId());
+                        return true; // 주소가 없으면 표시
+                    }
+                    boolean matches = preferredRegions.stream().anyMatch(region -> siteAddress.contains(region));
+                    log.info("Dispatch {} - address='{}', regions={}, matches={}",
+                            dispatch.getId(), siteAddress, preferredRegions, matches);
+                    return matches;
                 })
-                .map(DispatchResponse::from)
+                // canAccept 정보를 포함한 응답 생성
+                .map(dispatch -> DispatchResponse.fromForDriver(
+                        dispatch, driverEquipmentTypes, driverRating, driverVehicleYear))
                 .toList();
     }
 
@@ -172,6 +292,38 @@ public class DispatchService {
         };
     }
 
+    /**
+     * 지정 배차 거절 (지정 기사가 거절)
+     */
+    @Transactional
+    public DispatchResponse rejectPreferredDispatch(Long userId, Long dispatchId) {
+        Driver driver = driverRepository.findByUserId(userId)
+                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        // 지정 기사 확인
+        if (dispatch.getPreferredDriver() == null ||
+            !dispatch.getPreferredDriver().getId().equals(driver.getId())) {
+            throw CustomException.forbidden("지정 배차 거절 권한이 없습니다");
+        }
+
+        if (dispatch.getPreferredDriverStatus() != DispatchRequest.PreferredDriverStatus.PENDING) {
+            throw CustomException.badRequest("이미 처리된 지정 배차입니다");
+        }
+
+        // 상태 업데이트
+        dispatch.setPreferredDriverStatus(DispatchRequest.PreferredDriverStatus.REJECTED);
+
+        log.info("Preferred dispatch rejected: dispatchId={}, driverId={}", dispatchId, driver.getId());
+
+        // 일반 배차로 전환되었으므로 모든 기사에게 알림
+        notificationService.notifyNewDispatch(dispatch);
+
+        return DispatchResponse.from(dispatch);
+    }
+
     @Transactional
     public DispatchResponse acceptDispatch(Long userId, Long dispatchId) {
         Driver driver = driverRepository.findByUserId(userId)
@@ -186,6 +338,19 @@ public class DispatchService {
 
         if (dispatch.getStatus() != DispatchRequest.DispatchStatus.OPEN) {
             throw CustomException.conflict("이미 처리된 배차입니다");
+        }
+
+        // 지정 배차인데 지정 기사가 아닌 경우 (PENDING 상태일 때만 체크)
+        if (dispatch.getPreferredDriverStatus() == DispatchRequest.PreferredDriverStatus.PENDING &&
+            dispatch.getPreferredDriver() != null &&
+            !dispatch.getPreferredDriver().getId().equals(driver.getId())) {
+            throw CustomException.forbidden("지정 기사에게 우선권이 있는 배차입니다");
+        }
+
+        // 지정 배차 상태 업데이트
+        if (dispatch.getPreferredDriver() != null &&
+            dispatch.getPreferredDriver().getId().equals(driver.getId())) {
+            dispatch.setPreferredDriverStatus(DispatchRequest.PreferredDriverStatus.ACCEPTED);
         }
 
         // 기사의 장비 중 매칭되는 장비 찾기
@@ -280,7 +445,10 @@ public class DispatchService {
         match.setStatus(DispatchMatch.MatchStatus.COMPLETED);
         match.setCompletedAt(LocalDateTime.now());
 
-        log.info("Work completed: dispatchId={}", dispatchId);
+        // 발주처에 작업 완료 알림 (서명 요청)
+        notificationService.notifyDispatchCompleted(match.getRequest());
+
+        log.info("Work completed: dispatchId={}, notified company for signature", dispatchId);
 
         return DispatchResponse.from(match.getRequest(), match);
     }
@@ -344,6 +512,7 @@ public class DispatchService {
 
     /**
      * 발주처 확인/서명
+     * - 기사가 작업 완료(COMPLETED) 후 발주처가 서명하면 최종 완료(SIGNED) 처리
      */
     @Transactional
     public DispatchResponse signByCompany(Long userId, Long dispatchId, SignatureRequest request) {
@@ -360,19 +529,40 @@ public class DispatchService {
         DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
                 .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
 
-        if (match.getStatus() != DispatchMatch.MatchStatus.SIGNED) {
-            throw CustomException.badRequest("현장 서명이 먼저 완료되어야 합니다");
+        // COMPLETED 또는 SIGNED 상태에서 서명 가능
+        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED &&
+            match.getStatus() != DispatchMatch.MatchStatus.SIGNED) {
+            throw CustomException.badRequest("작업 완료 후에만 서명할 수 있습니다");
         }
 
-        // 발주처 서명/확인 처리
+        // 발주처 서명 처리 (현장 담당자 서명으로 저장)
         if (request.getSignature() != null && !request.getSignature().isEmpty()) {
-            match.setCompanySignature(request.getSignature());
+            match.setClientSignature(request.getSignature());
         }
-        match.setCompanySignedBy(request.getClientName()); // 서명자 이름
+        match.setClientName(request.getClientName());
+        match.setClientSignedAt(LocalDateTime.now());
+
+        // COMPLETED 상태면 SIGNED로 변경하고 배차 요청도 완료 처리
+        if (match.getStatus() == DispatchMatch.MatchStatus.COMPLETED) {
+            match.setStatus(DispatchMatch.MatchStatus.SIGNED);
+            dispatch.setStatus(DispatchRequest.DispatchStatus.COMPLETED);
+        }
+
+        // 발주처 확인 완료 표시
+        match.setCompanySignedBy(request.getClientName());
         match.setCompanySignedAt(LocalDateTime.now());
         match.setCompanyConfirmed(true);
 
-        log.info("Company confirmed dispatch: dispatchId={}, confirmedBy={}", dispatchId, request.getClientName());
+        // 작업 확인서 PDF 재생성 (서명 포함)
+        try {
+            String pdfUrl = pdfGenerationService.generateWorkReport(match);
+            match.setWorkReportUrl(pdfUrl);
+            log.info("Work report regenerated with signature: dispatchId={}", dispatchId);
+        } catch (Exception e) {
+            log.error("Failed to regenerate work report PDF: {}", e.getMessage());
+        }
+
+        log.info("Company signed dispatch: dispatchId={}, signedBy={}", dispatchId, request.getClientName());
 
         return DispatchResponse.from(match.getRequest(), match);
     }
@@ -404,7 +594,7 @@ public class DispatchService {
     }
 
     /**
-     * 발주처 완료 배차 목록
+     * 발주처 작업 확인서 목록 (서명 대기 + 완료)
      */
     @Transactional(readOnly = true)
     public List<WorkReportResponse> getCompanyCompletedDispatches(Long userId) {
@@ -413,10 +603,15 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("소속 회사를 찾을 수 없습니다"));
 
         return dispatchRequestRepository.findByCompanyId(company.getId()).stream()
-                .filter(d -> d.getStatus() == DispatchRequest.DispatchStatus.COMPLETED)
                 .map(d -> {
                     DispatchMatch match = dispatchMatchRepository.findByRequest(d).orElse(null);
-                    return WorkReportResponse.from(d, match);
+                    if (match == null) return null;
+                    // COMPLETED(서명 대기) 또는 SIGNED(완료) 상태만 포함
+                    if (match.getStatus() == DispatchMatch.MatchStatus.COMPLETED ||
+                        match.getStatus() == DispatchMatch.MatchStatus.SIGNED) {
+                        return WorkReportResponse.from(d, match);
+                    }
+                    return null;
                 })
                 .filter(r -> r != null)
                 .toList();
@@ -428,7 +623,19 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
 
         return dispatchMatchRepository.findByDriverOrderByMatchedAtDesc(driver).stream()
-                .map(match -> DispatchResponse.from(match.getRequest(), match))
+                .map(match -> {
+                    DispatchResponse response = DispatchResponse.from(match.getRequest(), match);
+                    driverRatingRepository.findByDispatchId(match.getRequest().getId()).ifPresent(rating -> {
+                        response.setRating(DispatchResponse.RatingInfo.builder()
+                                .id(rating.getId())
+                                .rating(rating.getRating())
+                                .comment(rating.getComment())
+                                .createdAt(rating.getCreatedAt())
+                                .updatedAt(rating.getUpdatedAt())
+                                .build());
+                    });
+                    return response;
+                })
                 .toList();
     }
 
@@ -446,7 +653,17 @@ public class DispatchService {
         return dispatches.stream()
                 .map(dispatch -> {
                     DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch).orElse(null);
-                    return DispatchResponse.from(dispatch, match);
+                    DispatchResponse response = DispatchResponse.from(dispatch, match);
+                    driverRatingRepository.findByDispatchId(dispatch.getId()).ifPresent(rating -> {
+                        response.setRating(DispatchResponse.RatingInfo.builder()
+                                .id(rating.getId())
+                                .rating(rating.getRating())
+                                .comment(rating.getComment())
+                                .createdAt(rating.getCreatedAt())
+                                .updatedAt(rating.getUpdatedAt())
+                                .build());
+                    });
+                    return response;
                 })
                 .toList();
     }
@@ -457,7 +674,17 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
         DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch).orElse(null);
-        return DispatchResponse.from(dispatch, match);
+        DispatchResponse response = DispatchResponse.from(dispatch, match);
+        driverRatingRepository.findByDispatchId(dispatchId).ifPresent(rating -> {
+            response.setRating(DispatchResponse.RatingInfo.builder()
+                    .id(rating.getId())
+                    .rating(rating.getRating())
+                    .comment(rating.getComment())
+                    .createdAt(rating.getCreatedAt())
+                    .updatedAt(rating.getUpdatedAt())
+                    .build());
+        });
+        return response;
     }
 
     @Transactional
@@ -482,6 +709,9 @@ public class DispatchService {
         });
 
         log.info("Dispatch cancelled: dispatchId={}", dispatchId);
+
+        // 대기 중인 알림 취소
+        dispatchNotificationService.cancelPendingNotifications(dispatchId);
 
         // 관련자들에게 취소 알림 전송
         notificationService.notifyDispatchCancelled(dispatch);

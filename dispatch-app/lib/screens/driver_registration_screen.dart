@@ -88,6 +88,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
   // 고소작업차 전용 서류
   File? _vehicleRegistrationFile;  // 자동차 등록증
   String? _vehicleRegistrationFileKey;
+  final _productionYearController = TextEditingController(); // 차량 연식
+  final _registrationDateController = TextEditingController(); // 최초 등록일
   File? _insuranceFile;            // 보험
   String? _insuranceFileKey;
   File? _ndtFile;                  // 비파괴 검사
@@ -151,6 +153,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
     _koshaRegNumberController.dispose();
     _koshaCompletionDateController.dispose();
     _koshaInstitutionController.dispose();
+    _productionYearController.dispose();
+    _registrationDateController.dispose();
     _maskingService.dispose();
     super.dispose();
   }
@@ -691,6 +695,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
       final data = response.data;
       if (data['success'] == true && data['data'] != null) {
         final fileKey = data['data']['fileKey'] as String?;
+
         setState(() {
           switch (docType) {
             case 'REGISTRATION':
@@ -710,6 +715,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
       }
     } catch (e) {
       // 업로드 실패해도 로컬 파일은 유지
+      debugPrint('[DriverRegistration] Equipment document upload failed: $e');
     }
   }
 
@@ -771,6 +777,8 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
             model: _equipmentModelController.text,
             tonnage: double.tryParse(_equipmentTonnageController.text),
             vehicleNumber: vehicleOrSerialNumber, // 고소작업차면 차량번호, 고소작업대면 일련번호
+            productionYear: int.tryParse(_productionYearController.text),
+            registrationDate: _registrationDateController.text.isNotEmpty ? _registrationDateController.text : null,
           );
 
           if (equipmentResponse.data['success'] == true) {
@@ -1483,6 +1491,35 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
             controller: _vehicleNumberController,
             decoration: const InputDecoration(labelText: '차량번호', hintText: '예: 12가 3456', border: OutlineInputBorder()),
           ),
+          const SizedBox(height: 16),
+
+          // 차량 연식과 등록일
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _productionYearController,
+                  decoration: const InputDecoration(
+                    labelText: '차량 연식',
+                    hintText: '예: 2023',
+                    border: OutlineInputBorder(),
+                  ),
+                  keyboardType: TextInputType.number,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: _registrationDateController,
+                  decoration: const InputDecoration(
+                    labelText: '최초 등록일',
+                    hintText: '예: 2023-04-20',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 20),
 
           const Divider(),
@@ -1592,9 +1629,32 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
     required File? file,
     required String? fileKey,
     required VoidCallback onTap,
+    bool isLoading = false,
   }) {
     final hasFile = file != null;
     final isUploaded = fileKey != null;
+
+    if (isLoading) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.blue.shade300),
+          borderRadius: BorderRadius.circular(12),
+          color: Colors.blue.shade50,
+        ),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 12),
+            Text('분석 중...', style: TextStyle(color: Colors.blue.shade700)),
+          ],
+        ),
+      );
+    }
 
     return InkWell(
       onTap: onTap,

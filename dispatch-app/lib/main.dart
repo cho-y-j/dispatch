@@ -1,8 +1,12 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'providers/auth_provider.dart';
 import 'providers/dispatch_provider.dart';
 import 'providers/websocket_provider.dart';
@@ -14,11 +18,48 @@ import 'screens/home_screen.dart';
 import 'screens/company/company_login_screen.dart';
 import 'screens/company/company_home_screen.dart';
 
+/// 백그라운드 메시지 핸들러 (반드시 top-level function이어야 함)
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  debugPrint('백그라운드 메시지 수신: ${message.messageId}');
+  debugPrint('백그라운드 메시지 제목: ${message.notification?.title}');
+  debugPrint('백그라운드 메시지 내용: ${message.notification?.body}');
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ko_KR', null);
 
-  // FCM 초기화는 앱 로드 후 백그라운드에서 진행 (블로킹하지 않음)
+  // Firebase 초기화 (백그라운드 알림을 위해 runApp 전에 필수)
+  try {
+    await Firebase.initializeApp();
+
+    // 백그라운드 메시지 핸들러 등록
+    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+    // Android 알림 채널 미리 생성 (백그라운드 알림 표시를 위해 필수)
+    if (Platform.isAndroid) {
+      final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+      const channel = AndroidNotificationChannel(
+        'dispatch_channel',
+        '배차 알림',
+        description: '배차 관련 푸시 알림',
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      );
+      await flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(channel);
+    }
+
+    debugPrint('Firebase 초기화 완료 (main)');
+  } catch (e) {
+    debugPrint('Firebase 초기화 실패: $e');
+  }
+
   runApp(const DispatchApp());
 }
 

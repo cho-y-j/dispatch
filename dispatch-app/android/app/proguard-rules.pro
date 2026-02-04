@@ -31,3 +31,8 @@
 -dontwarn com.google.android.play.core.splitcompat.SplitCompatApplication
 -dontwarn com.google.android.play.core.splitinstall.**
 -dontwarn com.google.android.play.core.tasks.**
+
+# Kakao Maps SDK v2
+-keep class com.kakao.vectormap.** { *; }
+-keep interface com.kakao.vectormap.**
+-dontwarn com.kakao.vectormap.**

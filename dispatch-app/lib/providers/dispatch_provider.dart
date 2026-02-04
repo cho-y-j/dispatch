@@ -26,24 +26,26 @@ class DispatchProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      debugPrint('[DispatchProvider] loadAvailableDispatches 호출');
+      debugPrint('[DispatchProvider] loadAvailableDispatches 호출 - lat: $latitude, lng: $longitude');
       final response = await _apiService.getAvailableDispatches(
         latitude: latitude,
         longitude: longitude,
       );
-      debugPrint('[DispatchProvider] 응답: ${response.data}');
+      debugPrint('[DispatchProvider] 응답 상태: ${response.statusCode}');
+      debugPrint('[DispatchProvider] 응답 데이터: ${response.data}');
 
-      if (response.data['success']) {
-        final List<dynamic> data = response.data['data'];
+      if (response.data['success'] == true) {
+        final List<dynamic> data = response.data['data'] ?? [];
         _availableDispatches = data.map((e) => Dispatch.fromJson(e)).toList();
         debugPrint('[DispatchProvider] 로드된 배차: ${_availableDispatches.length}건');
       } else {
-        _error = response.data['message'];
-        debugPrint('[DispatchProvider] 실패: $_error');
+        _error = response.data['message'] ?? '알 수 없는 오류';
+        debugPrint('[DispatchProvider] API 실패: $_error');
       }
-    } catch (e) {
-      _error = '배차 목록을 불러오는데 실패했습니다';
+    } catch (e, stackTrace) {
+      _error = '배차 목록을 불러오는데 실패했습니다: $e';
       debugPrint('[DispatchProvider] 에러: $e');
+      debugPrint('[DispatchProvider] 스택: $stackTrace');
     }
 
     _isLoading = false;
@@ -91,6 +93,30 @@ class DispatchProvider with ChangeNotifier {
       }
     } catch (e) {
       _error = '배차 수락에 실패했습니다';
+    }
+
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
+  Future<bool> rejectPreferredDispatch(int id) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.rejectPreferredDispatch(id);
+
+      if (response.data['success']) {
+        await loadAvailableDispatches();
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = response.data['message'];
+      }
+    } catch (e) {
+      _error = '지정 배차 거절에 실패했습니다';
     }
 
     _isLoading = false;

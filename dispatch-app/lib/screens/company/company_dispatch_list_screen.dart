@@ -165,7 +165,25 @@ class _DispatchCard extends StatelessWidget {
     required this.onTap,
   });
 
-  Color _getStatusColor(String status) {
+  Color _getStatusColor(String status, String? matchStatus) {
+    // matchStatus가 있으면 더 상세한 상태 표시
+    if (matchStatus != null) {
+      switch (matchStatus) {
+        case 'COMPLETED':
+          return Colors.orange; // 서명 대기
+        case 'SIGNED':
+          return Colors.green; // 완료
+        case 'WORKING':
+          return Colors.blue; // 작업중
+        case 'ARRIVED':
+          return Colors.teal; // 도착
+        case 'EN_ROUTE':
+          return Colors.indigo; // 이동중
+        case 'ACCEPTED':
+          return Colors.purple; // 수락됨
+      }
+    }
+
     switch (status) {
       case 'OPEN':
         return Colors.blue;
@@ -182,7 +200,25 @@ class _DispatchCard extends StatelessWidget {
     }
   }
 
-  String _getStatusText(String status) {
+  String _getStatusText(String status, String? matchStatus) {
+    // matchStatus가 있으면 더 상세한 상태 표시
+    if (matchStatus != null) {
+      switch (matchStatus) {
+        case 'COMPLETED':
+          return '서명 대기'; // 기사 작업 완료, 발주처 서명 필요
+        case 'SIGNED':
+          return '서명 완료';
+        case 'WORKING':
+          return '작업중';
+        case 'ARRIVED':
+          return '현장 도착';
+        case 'EN_ROUTE':
+          return '이동중';
+        case 'ACCEPTED':
+          return '수락됨';
+      }
+    }
+
     switch (status) {
       case 'OPEN':
         return '대기중';
@@ -202,13 +238,24 @@ class _DispatchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = dispatch['status'] ?? 'OPEN';
+    // API에서 match 객체 안에 status가 있음
+    final match = dispatch['match'];
+    final matchStatus = match != null ? match['status'] as String? : null;
     final dateStr = dispatch['workDate'] ?? '';
     final timeStr = dispatch['workTime'] ?? '';
     final address = dispatch['siteAddress'] ?? '';
     final equipmentType = dispatch['equipmentType'] ?? '';
+    final needsSignature = matchStatus == 'COMPLETED'; // 서명 필요 여부
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      // 서명 필요시 테두리 강조
+      shape: needsSignature
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: Colors.orange, width: 2),
+            )
+          : null,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
@@ -222,13 +269,13 @@ class _DispatchCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: _getStatusColor(status).withOpacity(0.1),
+                      color: _getStatusColor(status, matchStatus).withOpacity(0.1),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      _getStatusText(status),
+                      _getStatusText(status, matchStatus),
                       style: TextStyle(
-                        color: _getStatusColor(status),
+                        color: _getStatusColor(status, matchStatus),
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
                       ),
@@ -294,14 +341,95 @@ class _DispatchCard extends StatelessWidget {
                   children: [
                     const Icon(Icons.person, size: 16, color: Colors.grey),
                     const SizedBox(width: 4),
-                    Text(
-                      '기사: ${dispatch['driverName']}',
-                      style: TextStyle(
-                        color: Colors.grey[600],
-                        fontSize: 14,
+                    Expanded(
+                      child: Text(
+                        '기사: ${dispatch['driverName']}',
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                          fontSize: 14,
+                        ),
                       ),
                     ),
+                    // 평가 완료 표시
+                    if (status == 'COMPLETED' && dispatch['rating'] != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.green[50],
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: Colors.green[200]!),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.check_circle, size: 14, color: Colors.green[600]),
+                            const SizedBox(width: 4),
+                            Text(
+                              '평가완료',
+                              style: TextStyle(
+                                color: Colors.green[700],
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    // 평가 필요 표시
+                    else if (status == 'COMPLETED' && matchStatus == 'SIGNED' && dispatch['rating'] == null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.amber[50],
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: Colors.amber[200]!),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.star_border, size: 14, color: Colors.amber[700]),
+                            const SizedBox(width: 4),
+                            Text(
+                              '평가하기',
+                              style: TextStyle(
+                                color: Colors.amber[800],
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
+                ),
+              ],
+              // 서명 필요시 안내 표시
+              if (needsSignature) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.orange[50],
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange[200]!),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit, size: 18, color: Colors.orange[700]),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '작업 완료! 터치하여 서명해주세요',
+                          style: TextStyle(
+                            color: Colors.orange[800],
+                            fontWeight: FontWeight.w500,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.arrow_forward_ios, size: 14, color: Colors.orange[400]),
+                    ],
+                  ),
                 ),
               ],
             ],

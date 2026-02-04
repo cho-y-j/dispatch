@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { getMyDispatches, getAllDispatches, createDispatch } from '../api/dispatch';
-import { createRating, RatingRequest } from '../api/rating';
+import { getMyDispatches, getAllDispatches, createDispatch, searchDrivers } from '../api/dispatch';
+import { createRating, updateRating, deleteRating, RatingRequest } from '../api/rating';
 import { lookupPrice, PriceLookupParams } from '../api/price';
 import {
   Dispatch,
@@ -13,8 +13,9 @@ import {
   EquipmentTypeLabels,
   SenderType,
   DurationType,
+  DriverSearchResult,
 } from '../types';
-import { Plus, X, MapPin, Clock, Loader2, Search, Star, AlertCircle, MessageCircle } from 'lucide-react';
+import { Plus, X, MapPin, Clock, Loader2, Search, Star, AlertCircle, MessageCircle, Trash2 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useKakaoAddress, AddressResult } from '../hooks/useKakaoAddress';
 import ChatPanel from '../components/ChatPanel';
@@ -77,20 +78,45 @@ export default function DispatchesPage() {
     setShowChatModal(true);
   };
 
-  const handleSubmitRating = async (rating: number, comment?: string) => {
+  const handleSubmitRating = async (rating: number, comment?: string, isEdit?: boolean) => {
     if (!selectedDispatch) return;
 
     try {
-      const response = await createRating(selectedDispatch.id, { rating, comment });
+      const response = isEdit
+        ? await updateRating(selectedDispatch.id, { rating, comment })
+        : await createRating(selectedDispatch.id, { rating, comment });
       if (response.success) {
         setShowRatingModal(false);
         setSelectedDispatch(null);
         fetchDispatches();
-        alert('평가가 등록되었습니다.');
+        alert(isEdit ? '평가가 수정되었습니다.' : '평가가 등록되었습니다.');
+      }
+    } catch (error: any) {
+      console.error('Failed to submit rating:', error);
+      if (error.response?.status === 409) {
+        alert('이미 평가한 배차입니다.');
+      } else {
+        alert('평가 등록에 실패했습니다.');
+      }
+    }
+  };
+
+  const handleDeleteRating = async () => {
+    if (!selectedDispatch) return;
+
+    if (!window.confirm('평가를 삭제하시겠습니까?')) return;
+
+    try {
+      const response = await deleteRating(selectedDispatch.id);
+      if (response.success) {
+        setShowRatingModal(false);
+        setSelectedDispatch(null);
+        fetchDispatches();
+        alert('평가가 삭제되었습니다.');
       }
     } catch (error) {
-      console.error('Failed to submit rating:', error);
-      alert('평가 등록에 실패했습니다.');
+      console.error('Failed to delete rating:', error);
+      alert('평가 삭제에 실패했습니다.');
     }
   };
 
@@ -160,11 +186,13 @@ export default function DispatchesPage() {
       {showRatingModal && selectedDispatch && (
         <RatingModal
           dispatch={selectedDispatch}
+          existingRating={selectedDispatch.rating}
           onClose={() => {
             setShowRatingModal(false);
             setSelectedDispatch(null);
           }}
           onSubmit={handleSubmitRating}
+          onDelete={handleDeleteRating}
         />
       )}
 
@@ -221,10 +249,11 @@ function DispatchCard({
   onRate: () => void;
   onChat: () => void;
 }) {
-  const canRate = dispatch.status === DispatchStatus.COMPLETED &&
-                  dispatch.match &&
-                  !dispatch.rating;
-  const canChat = dispatch.match !== null && dispatch.match !== undefined;
+  const isCompleted = dispatch.status === DispatchStatus.COMPLETED && dispatch.match;
+  const hasRating = !!dispatch.rating;
+  const canRate = isCompleted && !hasRating;
+  const canViewRating = isCompleted && hasRating;
+  const canChat = dispatch.match !== null && dispatch.match !== undefined && dispatch.status !== 'COMPLETED';
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
@@ -304,6 +333,15 @@ function DispatchCard({
               평가하기
             </button>
           )}
+          {canViewRating && (
+            <button
+              onClick={onRate}
+              className="px-3 py-2 bg-green-100 text-green-700 rounded-lg text-sm font-medium hover:bg-green-200 transition-colors flex items-center gap-1"
+            >
+              <Star size={16} fill="currentColor" />
+              평가완료
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -312,22 +350,33 @@ function DispatchCard({
 
 function RatingModal({
   dispatch,
+  existingRating,
   onClose,
   onSubmit,
+  onDelete,
 }: {
   dispatch: Dispatch;
+  existingRating?: { rating: number; comment?: string } | null;
   onClose: () => void;
-  onSubmit: (rating: number, comment?: string) => Promise<void>;
+  onSubmit: (rating: number, comment?: string, isEdit?: boolean) => Promise<void>;
+  onDelete: () => Promise<void>;
 }) {
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
+  const isEdit = !!existingRating;
+  const [rating, setRating] = useState(existingRating?.rating || 5);
+  const [comment, setComment] = useState(existingRating?.comment || '');
   const [loading, setLoading] = useState(false);
   const [hoveredStar, setHoveredStar] = useState<number | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await onSubmit(rating, comment || undefined);
+    await onSubmit(rating, comment || undefined, isEdit);
+    setLoading(false);
+  };
+
+  const handleDelete = async () => {
+    setLoading(true);
+    await onDelete();
     setLoading(false);
   };
 
@@ -335,7 +384,7 @@ function RatingModal({
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
         <div className="p-6 border-b flex items-center justify-between">
-          <h2 className="text-xl font-semibold">기사 평가</h2>
+          <h2 className="text-xl font-semibold">{isEdit ? '평가 수정' : '기사 평가'}</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <X size={24} />
           </button>
@@ -399,6 +448,17 @@ function RatingModal({
           </div>
 
           <div className="flex gap-3">
+            {isEdit && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={loading}
+                className="px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                <Trash2 size={16} />
+                삭제
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -414,12 +474,12 @@ function RatingModal({
               {loading ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
-                  등록 중...
+                  {isEdit ? '수정 중...' : '등록 중...'}
                 </>
               ) : (
                 <>
                   <Star size={16} />
-                  평가 등록
+                  {isEdit ? '평가 수정' : '평가 등록'}
                 </>
               )}
             </button>
@@ -470,6 +530,13 @@ function CreateDispatchModal({
   const [selectedHours, setSelectedHours] = useState<number | null>(null);
   const [priceLoading, setPriceLoading] = useState(false);
 
+  // 지정 기사 검색 관련 상태
+  const [driverSearchKeyword, setDriverSearchKeyword] = useState('');
+  const [driverSearchResults, setDriverSearchResults] = useState<DriverSearchResult[]>([]);
+  const [selectedDriver, setSelectedDriver] = useState<DriverSearchResult | null>(null);
+  const [driversLoading, setDriversLoading] = useState(false);
+  const [showDriverResults, setShowDriverResults] = useState(false);
+
   // 장비 타입 변경 시 하위 옵션 초기화
   useEffect(() => {
     setSelectedMeter(null);
@@ -477,6 +544,32 @@ function CreateDispatchModal({
     setSelectedHours(null);
     setFormData(prev => ({ ...prev, price: undefined }));
   }, [formData.equipmentType]);
+
+  // 기사 검색 (debounce)
+  useEffect(() => {
+    if (!driverSearchKeyword.trim()) {
+      setDriverSearchResults([]);
+      setShowDriverResults(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setDriversLoading(true);
+      try {
+        const response = await searchDrivers(driverSearchKeyword);
+        if (response.success && response.data) {
+          setDriverSearchResults(response.data);
+          setShowDriverResults(true);
+        }
+      } catch (error) {
+        console.error('Failed to search drivers:', error);
+      } finally {
+        setDriversLoading(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [driverSearchKeyword]);
 
   // 단가 조회 및 자동 입력
   const fetchPrice = useCallback(async () => {
@@ -796,6 +889,160 @@ function CreateDispatchModal({
               rows={3}
               placeholder="작업 내용을 입력해주세요"
             />
+          </div>
+
+          {/* 기사 필터 조건 */}
+          <div className="border-t pt-4">
+            <p className="text-sm font-medium text-gray-700 mb-3">기사 조건 (선택)</p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm text-gray-600 mb-1">
+                  최소 평점
+                </label>
+                <select
+                  value={formData.minDriverRating || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      minDriverRating: Number(e.target.value) || undefined,
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="">제한 없음</option>
+                  <option value="3">3점 이상</option>
+                  <option value="4">4점 이상</option>
+                  <option value="5">5점 (최고)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm text-gray-600 mb-1">
+                  최소 차량 연식
+                </label>
+                <select
+                  value={formData.minVehicleYear || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      minVehicleYear: Number(e.target.value) || undefined,
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="">제한 없음</option>
+                  <option value="2020">2020년식 이상</option>
+                  <option value="2021">2021년식 이상</option>
+                  <option value="2022">2022년식 이상</option>
+                  <option value="2023">2023년식 이상</option>
+                  <option value="2024">2024년식 이상</option>
+                  <option value="2025">2025년식 이상</option>
+                </select>
+              </div>
+            </div>
+            <p className="text-xs text-gray-500 mt-2">
+              조건을 설정하면 해당 조건을 충족하지 않는 기사에게는 배차가 노출되지 않습니다.
+            </p>
+          </div>
+
+          {/* 지정 기사 선택 */}
+          <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+            <h4 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+              <Star size={16} className="text-orange-500" />
+              지정 배차 (선택)
+            </h4>
+            <div className="relative">
+              <label className="block text-sm text-gray-600 mb-1">
+                기사 검색 (사업자명, 이름, 이메일, 전화번호)
+              </label>
+              {selectedDriver ? (
+                <div className="flex items-center justify-between p-3 bg-white border border-orange-300 rounded-lg">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{selectedDriver.name}</span>
+                      {selectedDriver.businessName && (
+                        <span className="text-sm text-gray-500">({selectedDriver.businessName})</span>
+                      )}
+                    </div>
+                    <div className="text-sm text-gray-500 flex items-center gap-3 mt-1">
+                      {selectedDriver.email && <span>{selectedDriver.email}</span>}
+                      {selectedDriver.maskedPhone && <span>{selectedDriver.maskedPhone}</span>}
+                    </div>
+                    <div className="text-xs text-orange-600 mt-1">
+                      평점: {selectedDriver.averageRating?.toFixed(1) || '0.0'} ({selectedDriver.totalRatings || 0}건)
+                      {selectedDriver.workCountWithCompany ? ` · 함께 작업: ${selectedDriver.workCountWithCompany}회` : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDriver(null);
+                      setFormData({ ...formData, preferredDriverId: undefined });
+                      setDriverSearchKeyword('');
+                    }}
+                    className="p-1 hover:bg-orange-100 rounded"
+                  >
+                    <X size={18} className="text-gray-500" />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      value={driverSearchKeyword}
+                      onChange={(e) => setDriverSearchKeyword(e.target.value)}
+                      placeholder="기사 이름, 사업자명, 이메일 또는 전화번호 검색..."
+                      className="w-full pl-9 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
+                    />
+                    {driversLoading && (
+                      <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 animate-spin" />
+                    )}
+                  </div>
+                  {showDriverResults && driverSearchResults.length > 0 && (
+                    <div className="absolute z-10 w-full mt-1 bg-white border rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                      {driverSearchResults.map((driver) => (
+                        <button
+                          key={driver.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedDriver(driver);
+                            setFormData({ ...formData, preferredDriverId: driver.id });
+                            setShowDriverResults(false);
+                            setDriverSearchKeyword('');
+                          }}
+                          className="w-full p-3 text-left hover:bg-orange-50 border-b last:border-b-0"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{driver.name}</span>
+                            {driver.businessName && (
+                              <span className="text-sm text-gray-500">({driver.businessName})</span>
+                            )}
+                          </div>
+                          <div className="text-sm text-gray-500 flex items-center gap-3 mt-1">
+                            {driver.email && <span>{driver.email}</span>}
+                            {driver.maskedPhone && <span>{driver.maskedPhone}</span>}
+                          </div>
+                          <div className="text-xs text-orange-600 mt-1">
+                            평점: {driver.averageRating?.toFixed(1) || '0.0'} ({driver.totalRatings || 0}건)
+                            {driver.workCountWithCompany ? ` · 함께 작업: ${driver.workCountWithCompany}회` : ''}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {showDriverResults && driverSearchResults.length === 0 && driverSearchKeyword && !driversLoading && (
+                    <div className="absolute z-10 w-full mt-1 bg-white border rounded-lg shadow-lg p-4 text-center text-gray-500">
+                      검색 결과가 없습니다
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+            <p className="text-xs text-gray-500 mt-2">
+              지정 기사를 선택하면 해당 기사에게 먼저 배차 요청이 전달됩니다.
+              30분 내 응답이 없거나 거절하면 자동으로 모든 기사에게 공개됩니다.
+            </p>
           </div>
 
           <div className="flex gap-3 pt-4">

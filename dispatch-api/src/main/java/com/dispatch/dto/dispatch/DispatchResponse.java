@@ -55,8 +55,20 @@ public class DispatchResponse {
     private Integer minDriverRating;
     private Integer minVehicleYear;
 
+    // 수락 가능 여부 (기사용)
+    private Boolean canAccept;
+    private String cannotAcceptReason;
+
+    // 지정 배차 정보
+    private Boolean isPreferredDispatch;
+    private DispatchRequest.PreferredDriverStatus preferredDriverStatus;
+    private LocalDateTime preferredDriverExpiresAt;
+
     // 매칭 정보
     private MatchInfo match;
+
+    // 평가 정보
+    private RatingInfo rating;
 
     private LocalDateTime createdAt;
 
@@ -89,11 +101,40 @@ public class DispatchResponse {
         private String equipmentTypeName;
     }
 
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class RatingInfo {
+        private Long id;
+        private Integer rating;
+        private String comment;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
     public static DispatchResponse from(DispatchRequest request) {
-        return from(request, null);
+        return from(request, null, null, null, null);
     }
 
     public static DispatchResponse from(DispatchRequest request, DispatchMatch match) {
+        return from(request, match, null, null, null);
+    }
+
+    /**
+     * 기사용: 수락 가능 여부를 포함한 응답 생성
+     */
+    public static DispatchResponse fromForDriver(DispatchRequest request,
+                                                  java.util.Set<Equipment.EquipmentType> driverEquipmentTypes,
+                                                  Double driverRating,
+                                                  Integer driverVehicleYear) {
+        return from(request, null, driverEquipmentTypes, driverRating, driverVehicleYear);
+    }
+
+    public static DispatchResponse from(DispatchRequest request, DispatchMatch match,
+                                         java.util.Set<Equipment.EquipmentType> driverEquipmentTypes,
+                                         Double driverRating,
+                                         Integer driverVehicleYear) {
         DispatchResponseBuilder builder = DispatchResponse.builder()
                 .id(request.getId())
                 .staff(StaffInfo.builder()
@@ -120,6 +161,9 @@ public class DispatchResponse {
                 .status(request.getStatus())
                 .minDriverRating(request.getMinDriverRating())
                 .minVehicleYear(request.getMinVehicleYear())
+                .isPreferredDispatch(request.getPreferredDriver() != null)
+                .preferredDriverStatus(request.getPreferredDriverStatus())
+                .preferredDriverExpiresAt(request.getPreferredDriverExpiresAt())
                 .createdAt(request.getCreatedAt());
 
         if (match != null) {
@@ -145,6 +189,36 @@ public class DispatchResponse {
                     });
 
             builder.match(matchBuilder.build());
+        }
+
+        // 기사용: 수락 가능 여부 계산
+        if (driverEquipmentTypes != null) {
+            boolean canAccept = true;
+            String reason = null;
+
+            // 1. 장비 타입 체크
+            if (!driverEquipmentTypes.contains(request.getEquipmentType())) {
+                canAccept = false;
+                reason = "보유한 장비가 아닙니다";
+            }
+            // 2. 최소 평점 체크
+            else if (request.getMinDriverRating() != null) {
+                double rating = driverRating != null ? driverRating : 0.0;
+                if (rating < request.getMinDriverRating()) {
+                    canAccept = false;
+                    reason = "평점 조건 미달 (최소 " + request.getMinDriverRating() + "점 필요)";
+                }
+            }
+            // 3. 최소 차량 연식 체크
+            if (canAccept && request.getMinVehicleYear() != null) {
+                if (driverVehicleYear == null || driverVehicleYear < request.getMinVehicleYear()) {
+                    canAccept = false;
+                    reason = "차량 연식 조건 미달 (" + request.getMinVehicleYear() + "년식 이상 필요)";
+                }
+            }
+
+            builder.canAccept(canAccept);
+            builder.cannotAcceptReason(reason);
         }
 
         return builder.build();

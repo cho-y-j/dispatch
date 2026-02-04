@@ -23,6 +23,12 @@ public interface DriverRepository extends JpaRepository<Driver, Long> {
     @Query("SELECT d FROM Driver d WHERE d.isActive = true AND d.verificationStatus = 'VERIFIED'")
     List<Driver> findActiveDrivers();
 
+    @Query("SELECT d FROM Driver d WHERE d.grade = :grade AND d.verificationStatus = :status AND d.isActive = :active")
+    List<Driver> findByGradeAndVerificationStatusAndIsActive(
+            @Param("grade") Driver.DriverGrade grade,
+            @Param("status") Driver.VerificationStatus status,
+            @Param("active") Boolean active);
+
     @Query(value = """
         SELECT d.* FROM drivers d
         WHERE d.is_active = true

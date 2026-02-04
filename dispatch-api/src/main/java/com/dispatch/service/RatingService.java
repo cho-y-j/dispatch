@@ -107,6 +107,137 @@ public class RatingService {
     }
 
     /**
+     * 배차별 평가 조회 (없으면 null)
+     */
+    @Transactional(readOnly = true)
+    public RatingResponse getRatingByDispatchOrNull(Long dispatchId) {
+        return ratingRepository.findByDispatchId(dispatchId)
+                .map(this::buildRatingResponse)
+                .orElse(null);
+    }
+
+    /**
+     * 평가 수정
+     */
+    @Transactional
+    public RatingResponse updateRating(Long dispatchId, RatingRequest request, Long raterUserId) {
+        DriverRating rating = ratingRepository.findByDispatchId(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("평가를 찾을 수 없습니다"));
+
+        // 본인이 작성한 평가인지 확인
+        if (!rating.getRaterUserId().equals(raterUserId)) {
+            throw CustomException.forbidden("본인이 작성한 평가만 수정할 수 있습니다");
+        }
+
+        rating.setRating(request.getRating());
+        rating.setComment(request.getComment());
+        ratingRepository.save(rating);
+
+        // 기사 평균 별점 업데이트
+        updateDriverAverageRating(rating.getDriverId());
+
+        log.info("Rating updated: dispatchId={}, rating={}", dispatchId, request.getRating());
+        return buildRatingResponse(rating);
+    }
+
+    /**
+     * 평가 삭제
+     */
+    @Transactional
+    public void deleteRating(Long dispatchId, Long raterUserId) {
+        DriverRating rating = ratingRepository.findByDispatchId(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("평가를 찾을 수 없습니다"));
+
+        // 본인이 작성한 평가인지 확인
+        if (!rating.getRaterUserId().equals(raterUserId)) {
+            throw CustomException.forbidden("본인이 작성한 평가만 삭제할 수 있습니다");
+        }
+
+        Long driverId = rating.getDriverId();
+        ratingRepository.delete(rating);
+
+        // 기사 평균 별점 업데이트
+        updateDriverAverageRating(driverId);
+
+        log.info("Rating deleted: dispatchId={}", dispatchId);
+    }
+
+    /**
+     * 내가 준 평가 목록
+     */
+    @Transactional(readOnly = true)
+    public List<RatingResponse> getMyGivenRatings(Long raterUserId) {
+        return ratingRepository.findByRaterUserIdOrderByCreatedAtDesc(raterUserId)
+                .stream()
+                .map(this::buildRatingResponse)
+                .toList();
+    }
+
+    /**
+     * 기사 평가 요약 (전체 평균, 총 개수, 특정 발주처 평균 등)
+     */
+    @Transactional(readOnly = true)
+    public DriverRatingSummary getDriverRatingSummary(Long driverId, Long companyId) {
+        Double overallAverage = ratingRepository.getAverageRatingByDriverId(driverId);
+        Integer totalCount = ratingRepository.countByDriverId(driverId);
+
+        Double companyAverage = null;
+        Integer companyCount = null;
+        if (companyId != null) {
+            companyAverage = ratingRepository.getAverageRatingByCompanyIdAndDriverId(companyId, driverId);
+            companyCount = ratingRepository.countByCompanyIdAndDriverId(companyId, driverId);
+        }
+
+        return DriverRatingSummary.builder()
+                .driverId(driverId)
+                .overallAverageRating(overallAverage != null ? overallAverage : 0.0)
+                .totalRatingCount(totalCount != null ? totalCount : 0)
+                .companyAverageRating(companyAverage)
+                .companyRatingCount(companyCount)
+                .build();
+    }
+
+    @lombok.Builder
+    @lombok.Data
+    public static class DriverRatingSummary {
+        private Long driverId;
+        private Double overallAverageRating;
+        private Integer totalRatingCount;
+        private Double companyAverageRating;
+        private Integer companyRatingCount;
+    }
+
+    /**
+     * 내 평가 목록 (로그인한 기사)
+     */
+    @Transactional(readOnly = true)
+    public List<RatingResponse> getMyRatings(Long userId) {
+        // 사용자 ID로 기사 ID 조회
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        Driver driver = driverRepository.findByUser(user)
+                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+
+        return getRatingsByDriver(driver.getId());
+    }
+
+    /**
+     * 내 평가 요약 (로그인한 기사)
+     */
+    @Transactional(readOnly = true)
+    public DriverRatingSummary getMyRatingSummary(Long userId) {
+        // 사용자 ID로 기사 ID 조회
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        Driver driver = driverRepository.findByUser(user)
+                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+
+        return getDriverRatingSummary(driver.getId(), null);
+    }
+
+    /**
      * 기사 평균 별점 업데이트
      */
     private void updateDriverAverageRating(Long driverId) {

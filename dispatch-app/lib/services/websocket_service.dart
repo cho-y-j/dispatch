@@ -146,7 +146,7 @@ class WebSocketService {
       'API_URL',
       defaultValue: 'http://10.0.2.2:8082', // Android 에뮬레이터용
     );
-    final wsUrl = '$baseUrl/ws';
+    final wsUrl = baseUrl.replaceFirst('http', 'ws') + '/ws';
 
     _client = StompClient(
       config: StompConfig(

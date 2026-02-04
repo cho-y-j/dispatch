@@ -101,6 +101,18 @@ public class DispatchRequest {
     @Column(name = "min_vehicle_year")
     private Integer minVehicleYear;
 
+    // 지정 배차 (특정 기사에게 우선 요청)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "preferred_driver_id")
+    private Driver preferredDriver;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "preferred_driver_status")
+    private PreferredDriverStatus preferredDriverStatus;
+
+    @Column(name = "preferred_driver_expires_at")
+    private LocalDateTime preferredDriverExpiresAt;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;
@@ -114,5 +126,12 @@ public class DispatchRequest {
         IN_PROGRESS,    // 작업 중
         COMPLETED,      // 완료
         CANCELLED       // 취소
+    }
+
+    public enum PreferredDriverStatus {
+        PENDING,        // 지정 기사 응답 대기 중
+        ACCEPTED,       // 지정 기사가 수락함
+        REJECTED,       // 지정 기사가 거절함
+        EXPIRED         // 응답 시간 초과 (일반 배차로 전환)
     }
 }

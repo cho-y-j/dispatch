@@ -28,4 +28,18 @@ public interface DriverRatingRepository extends JpaRepository<DriverRating, Long
 
     @Query("SELECT r FROM DriverRating r WHERE r.driverId = :driverId ORDER BY r.createdAt DESC")
     List<DriverRating> findRecentRatingsByDriverId(@Param("driverId") Long driverId);
+
+    // 평가자가 준 모든 평가
+    List<DriverRating> findByRaterUserIdOrderByCreatedAtDesc(Long raterUserId);
+
+    // 특정 발주처가 특정 기사에게 준 평가 목록
+    List<DriverRating> findByCompanyIdAndDriverIdOrderByCreatedAtDesc(Long companyId, Long driverId);
+
+    // 특정 발주처가 특정 기사에게 준 평가 수
+    @Query("SELECT COUNT(r) FROM DriverRating r WHERE r.companyId = :companyId AND r.driverId = :driverId")
+    Integer countByCompanyIdAndDriverId(@Param("companyId") Long companyId, @Param("driverId") Long driverId);
+
+    // 특정 발주처가 특정 기사에게 준 평균 별점
+    @Query("SELECT AVG(r.rating) FROM DriverRating r WHERE r.companyId = :companyId AND r.driverId = :driverId")
+    Double getAverageRatingByCompanyIdAndDriverId(@Param("companyId") Long companyId, @Param("driverId") Long driverId);
 }

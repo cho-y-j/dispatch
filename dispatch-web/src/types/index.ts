@@ -306,6 +306,19 @@ export interface DriverRating {
   rating: number;
   comment?: string;
   createdAt: string;
+  updatedAt?: string;
+}
+
+// 기사 검색 결과 타입
+export interface DriverSearchResult {
+  id: number;
+  name: string;
+  businessName?: string;
+  email?: string;
+  maskedPhone?: string;
+  averageRating?: number;
+  totalRatings?: number;
+  workCountWithCompany?: number;
 }
 
 // 채팅 관련 타입
@@ -521,6 +534,11 @@ export interface CreateDispatchRequest {
   workDescription?: string;
   contactName?: string;
   contactPhone?: string;
+  // 필터 조건
+  minDriverRating?: number;
+  minVehicleYear?: number;
+  // 지정 배차
+  preferredDriverId?: number;
 }
 
 // 작업 확인서 타입

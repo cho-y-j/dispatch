@@ -93,6 +93,31 @@ class ApiService {
     });
   }
 
+  // 발주처 등록
+  Future<Response> registerCompany({
+    required String name,
+    required String businessNumber,
+    required String representative,
+    String? address,
+    String? phone,
+    required String contactName,
+    required String contactEmail,
+    required String contactPhone,
+    required String password,
+  }) {
+    return _dio.post('/companies/register', data: {
+      'name': name,
+      'businessNumber': businessNumber,
+      'representative': representative,
+      if (address != null) 'address': address,
+      if (phone != null) 'phone': phone,
+      'contactName': contactName,
+      'contactEmail': contactEmail,
+      'contactPhone': contactPhone,
+      'password': password,
+    });
+  }
+
   Future<Response> login({required String email, required String password}) {
     return _dio.post('/auth/login', data: {
       'email': email,
@@ -148,12 +173,16 @@ class ApiService {
     String? model,
     double? tonnage,
     String? vehicleNumber,
+    int? productionYear,
+    String? registrationDate,
   }) {
     return _dio.post('/equipments', data: {
       'type': type,
       'model': model,
       'tonnage': tonnage,
       'vehicleNumber': vehicleNumber,
+      if (productionYear != null) 'productionYear': productionYear,
+      if (registrationDate != null) 'registrationDate': registrationDate,
     });
   }
 
@@ -214,6 +243,10 @@ class ApiService {
     return _dio.post('/dispatches/$id/accept');
   }
 
+  Future<Response> rejectPreferredDispatch(int id) {
+    return _dio.post('/dispatches/$id/reject-preferred');
+  }
+
   Future<Response> departForSite(int id) {
     return _dio.post('/dispatches/$id/depart');
   }
@@ -249,6 +282,11 @@ class ApiService {
     return _dio.get('/dispatches/driver/history');
   }
 
+  // 전체 배차 목록 (지도용)
+  Future<Response> getAllDispatches() {
+    return _dio.get('/dispatches');
+  }
+
   // 발주처용 배차 등록
   Future<Response> createDispatch({
     required String siteAddress,
@@ -264,6 +302,8 @@ class ApiService {
     double? price,
     bool isUrgent = false,
     int? minDriverRating,
+    int? minVehicleYear,
+    int? preferredDriverId,
   }) {
     return _dio.post('/dispatches', data: {
       'siteAddress': siteAddress,
@@ -279,7 +319,19 @@ class ApiService {
       if (price != null) 'price': price,
       'isUrgent': isUrgent,
       if (minDriverRating != null) 'minDriverRating': minDriverRating,
+      if (minVehicleYear != null) 'minVehicleYear': minVehicleYear,
+      if (preferredDriverId != null) 'preferredDriverId': preferredDriverId,
     });
+  }
+
+  // 지정 배차용 기사 목록 조회
+  Future<Response> getAvailableDrivers() {
+    return _dio.get('/drivers/available');
+  }
+
+  // 지정 배차용 기사 검색
+  Future<Response> searchDrivers(String keyword) {
+    return _dio.get('/drivers/search', queryParameters: {'keyword': keyword});
   }
 
   // 발주처용 배차 목록
@@ -298,6 +350,51 @@ class ApiService {
       'rating': rating,
       if (comment != null && comment.isNotEmpty) 'comment': comment,
     });
+  }
+
+  // 평가 수정
+  Future<Response> updateRating(int dispatchId, int rating, String? comment) {
+    return _dio.put('/dispatches/$dispatchId/rating', data: {
+      'rating': rating,
+      if (comment != null && comment.isNotEmpty) 'comment': comment,
+    });
+  }
+
+  // 평가 삭제
+  Future<Response> deleteRating(int dispatchId) {
+    return _dio.delete('/dispatches/$dispatchId/rating');
+  }
+
+  // 배차별 평가 조회
+  Future<Response> getRatingByDispatch(int dispatchId) {
+    return _dio.get('/dispatches/$dispatchId/rating');
+  }
+
+  // 기사 평가 목록
+  Future<Response> getDriverRatings(int driverId) {
+    return _dio.get('/drivers/$driverId/ratings');
+  }
+
+  // 기사 평가 요약
+  Future<Response> getDriverRatingSummary(int driverId, {int? companyId}) {
+    return _dio.get('/drivers/$driverId/rating-summary', queryParameters: {
+      if (companyId != null) 'companyId': companyId,
+    });
+  }
+
+  // 내가 준 평가 목록
+  Future<Response> getMyGivenRatings() {
+    return _dio.get('/ratings/my-given');
+  }
+
+  // 내 평가 목록 (기사 본인)
+  Future<Response> getMyRatings() {
+    return _dio.get('/drivers/me/ratings');
+  }
+
+  // 내 평가 요약 (기사 본인)
+  Future<Response> getMyRatingSummary() {
+    return _dio.get('/drivers/me/rating-summary');
   }
 
   // 채팅
@@ -561,6 +658,96 @@ class ApiService {
     return _dio.get('/admin/verifications/drivers/$driverId/history');
   }
 
+  // ==================== 작업 확인서 API ====================
+
+  // 작업확인서 생성/수정
+  Future<Response> createOrUpdateWorkConfirmation(int dispatchId, {
+    required String workDate,
+    required String companyName,
+    required String driverName,
+    required String vehicleNumber,
+    String? workContent,
+    String? morningTime,
+    double? morningHours,
+    String? afternoonTime,
+    double? afternoonHours,
+    String? overtime,
+    double? overtimeHours,
+    String? nightTime,
+    double? nightHours,
+    double? totalHours,
+    String? remarks,
+    String? siteManagerName,
+    String? siteManagerSignature,
+  }) {
+    return _dio.post('/dispatches/$dispatchId/work-confirmation', data: {
+      'workDate': workDate,
+      'companyName': companyName,
+      'driverName': driverName,
+      'vehicleNumber': vehicleNumber,
+      if (workContent != null) 'workContent': workContent,
+      if (morningTime != null) 'morningTime': morningTime,
+      if (morningHours != null) 'morningHours': morningHours,
+      if (afternoonTime != null) 'afternoonTime': afternoonTime,
+      if (afternoonHours != null) 'afternoonHours': afternoonHours,
+      if (overtime != null) 'overtime': overtime,
+      if (overtimeHours != null) 'overtimeHours': overtimeHours,
+      if (nightTime != null) 'nightTime': nightTime,
+      if (nightHours != null) 'nightHours': nightHours,
+      if (totalHours != null) 'totalHours': totalHours,
+      if (remarks != null) 'remarks': remarks,
+      if (siteManagerName != null) 'siteManagerName': siteManagerName,
+      if (siteManagerSignature != null) 'siteManagerSignature': siteManagerSignature,
+    });
+  }
+
+  // 작업확인서 조회
+  Future<Response> getWorkConfirmation(int dispatchId) {
+    return _dio.get('/dispatches/$dispatchId/work-confirmation');
+  }
+
+  // 작업확인서 존재 여부
+  Future<Response> workConfirmationExists(int dispatchId) {
+    return _dio.get('/dispatches/$dispatchId/work-confirmation/exists');
+  }
+
+  // 작업확인서 서명 (PDF 자동 생성)
+  Future<Response> signWorkConfirmation(int dispatchId, String siteManagerName, String signature) {
+    return _dio.post('/dispatches/$dispatchId/work-confirmation/sign', data: {
+      'siteManagerName': siteManagerName,
+      'signature': signature,
+    });
+  }
+
+  // PDF 재생성
+  Future<Response> regenerateWorkConfirmationPdf(int dispatchId) {
+    return _dio.post('/dispatches/$dispatchId/work-confirmation/regenerate-pdf');
+  }
+
+  // ==================== 알림 설정 API ====================
+
+  // 알림 설정 조회
+  Future<Response> getNotificationSettings() {
+    return _dio.get('/users/notification-settings');
+  }
+
+  // 알림 설정 업데이트
+  Future<Response> updateNotificationSettings({
+    bool? pushEnabled,
+    bool? newDispatchAlert,
+    bool? dispatchStatusAlert,
+    bool? chatAlert,
+    bool? marketingAlert,
+  }) {
+    return _dio.put('/users/notification-settings', data: {
+      if (pushEnabled != null) 'pushEnabled': pushEnabled,
+      if (newDispatchAlert != null) 'newDispatchAlert': newDispatchAlert,
+      if (dispatchStatusAlert != null) 'dispatchStatusAlert': dispatchStatusAlert,
+      if (chatAlert != null) 'chatAlert': chatAlert,
+      if (marketingAlert != null) 'marketingAlert': marketingAlert,
+    });
+  }
+
   // 서류 검증 제출 (OCR 없이 파일만 업로드 후 검증 요청)
   Future<Response> submitDocumentForReview({
     required String type,
@@ -593,5 +780,41 @@ class ApiService {
         'fileKey': fileKey,
       },
     );
+  }
+
+  // ==================== 배차 선호 설정 API ====================
+
+  // 내 배차 선호 설정 조회
+  Future<Response> getDriverPreferences() {
+    return _dio.get('/drivers/preferences');
+  }
+
+  // 내 배차 선호 설정 업데이트
+  Future<Response> updateDriverPreferences({
+    List<String>? preferredEquipmentTypes,
+    int? maxDistanceKm,
+    double? baseLatitude,
+    double? baseLongitude,
+    String? baseAddress,
+    List<String>? preferredRegions,
+    bool? filterEnabled,
+    bool? notifyOnlyMatching,
+    bool? notifyUrgent,
+    bool? notifyPreferred,
+  }) {
+    final data = <String, dynamic>{};
+    if (preferredEquipmentTypes != null) data['preferredEquipmentTypes'] = preferredEquipmentTypes;
+    if (maxDistanceKm != null) data['maxDistanceKm'] = maxDistanceKm;
+    if (baseLatitude != null) data['baseLatitude'] = baseLatitude;
+    if (baseLongitude != null) data['baseLongitude'] = baseLongitude;
+    if (baseAddress != null) data['baseAddress'] = baseAddress;
+    if (preferredRegions != null) data['preferredRegions'] = preferredRegions;
+    if (filterEnabled != null) data['filterEnabled'] = filterEnabled;
+    if (notifyOnlyMatching != null) data['notifyOnlyMatching'] = notifyOnlyMatching;
+    if (notifyUrgent != null) data['notifyUrgent'] = notifyUrgent;
+    if (notifyPreferred != null) data['notifyPreferred'] = notifyPreferred;
+
+    debugPrint('[API] updateDriverPreferences 요청 데이터: $data');
+    return _dio.put('/drivers/preferences', data: data);
   }
 }

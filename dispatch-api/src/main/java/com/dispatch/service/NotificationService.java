@@ -49,6 +49,36 @@ public class NotificationService {
     }
 
     /**
+     * 지정 배차 알림 - 특정 기사에게
+     */
+    public void notifyPreferredDriver(DispatchRequest dispatch, Driver driver) {
+        String title = "지정 배차 요청";
+        String body = String.format("고객이 당신을 지정하여 배차를 요청했습니다. (%s)", dispatch.getSiteAddress());
+
+        WebSocketMessage<DispatchNotification> message = WebSocketMessage.of(
+                MessageType.NEW_DISPATCH,
+                title,
+                body,
+                DispatchNotification.from(dispatch)
+        );
+
+        // WebSocket - 지정 기사에게만
+        messagingTemplate.convertAndSendToUser(
+                driver.getUser().getEmail(),
+                "/queue/notifications",
+                message
+        );
+
+        // FCM 푸시 알림 - 지정 기사에게만
+        Map<String, String> data = createDispatchData(dispatch);
+        data.put("isPreferred", "true");
+        fcmService.sendToUser(driver.getUser().getId(), title, body, data);
+
+        log.info("Preferred dispatch notification sent to driver: driverId={}, dispatchId={}",
+                driver.getId(), dispatch.getId());
+    }
+
+    /**
      * 배차 수락 알림 - 요청한 직원에게
      */
     public void notifyDispatchAccepted(DispatchRequest dispatch) {

@@ -16,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -50,9 +51,21 @@ public class EquipmentController {
         Double maxHeight = request.get("maxHeight") != null
                 ? ((Number) request.get("maxHeight")).doubleValue() : null;
         String vehicleNumber = (String) request.get("vehicleNumber");
+        Integer productionYear = request.get("productionYear") != null
+                ? ((Number) request.get("productionYear")).intValue() : null;
+        LocalDate registrationDate = null;
+        if (request.get("registrationDate") != null) {
+            String dateStr = (String) request.get("registrationDate");
+            try {
+                registrationDate = LocalDate.parse(dateStr);
+            } catch (Exception e) {
+                // 날짜 파싱 실패 시 무시
+            }
+        }
 
         DriverResponse.EquipmentInfo equipment = equipmentService.addEquipment(
-                userDetails.getUserId(), type, model, tonnage, maxHeight, vehicleNumber);
+                userDetails.getUserId(), type, model, tonnage, maxHeight, vehicleNumber,
+                productionYear, registrationDate);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("장비가 등록되었습니다", equipment));

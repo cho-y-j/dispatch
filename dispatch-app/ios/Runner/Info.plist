@@ -45,19 +45,50 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+
 	<!-- Kakao Map API Key -->
 	<key>KAKAO_APP_KEY</key>
 	<string>$(KAKAO_APP_KEY)</string>
+
 	<!-- Location Permissions -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>배차 현장 위치 확인 및 내비게이션을 위해 위치 권한이 필요합니다.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>실시간 위치 추적을 위해 백그라운드 위치 권한이 필요합니다.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>실시간 위치 추적을 위해 백그라운드 위치 권한이 필요합니다.</string>
+
+	<!-- Camera Permission (image_picker) -->
+	<key>NSCameraUsageDescription</key>
+	<string>서류 촬영 및 현장 사진 촬영을 위해 카메라 권한이 필요합니다.</string>
+
+	<!-- Photo Library Permission (image_picker) -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>서류 및 현장 사진 업로드를 위해 사진 라이브러리 접근 권한이 필요합니다.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>촬영한 사진을 저장하기 위해 사진 라이브러리 접근 권한이 필요합니다.</string>
+
+	<!-- Microphone Permission (if needed for video) -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>동영상 촬영 시 오디오 녹음을 위해 마이크 권한이 필요합니다.</string>
+
 	<!-- URL Schemes for Kakao Navi -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>kakaonavi-sdk</string>
 		<string>kakaomap</string>
+		<string>kakaolink</string>
 	</array>
+
+	<!-- Background Modes for Push Notifications -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
+
+	<!-- Firebase Cloud Messaging -->
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
 </dict>
 </plist>

@@ -13,7 +13,9 @@ import com.dispatch.dto.settings.SystemSettingRequest;
 import com.dispatch.dto.settings.SystemSettingResponse;
 import com.dispatch.dto.statistics.CompanyStatistics;
 import com.dispatch.dto.statistics.DashboardStatistics;
+import com.dispatch.dto.statistics.DriverSettlementStats;
 import com.dispatch.dto.statistics.DriverStatistics;
+import com.dispatch.dto.statistics.SettlementSummary;
 import com.dispatch.entity.Driver;
 import com.dispatch.entity.Warning;
 import com.dispatch.security.CustomUserDetails;
@@ -27,6 +29,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -278,6 +281,42 @@ public class AdminController {
     public ResponseEntity<ApiResponse<CompanyStatistics>> getCompanyStatistics(@PathVariable Long companyId) {
         CompanyStatistics statistics = statisticsService.getCompanyStatistics(companyId);
         return ResponseEntity.ok(ApiResponse.success(statistics));
+    }
+
+    // ==================== 정산 통계 (기간 기반) ====================
+
+    @GetMapping("/settlement/summary")
+    @Operation(summary = "정산 요약", description = "기간별 정산 요약 통계를 조회합니다")
+    public ResponseEntity<ApiResponse<SettlementSummary>> getSettlementSummary(
+            @RequestParam String startDate,
+            @RequestParam String endDate) {
+        LocalDate start = LocalDate.parse(startDate);
+        LocalDate end = LocalDate.parse(endDate);
+        SettlementSummary summary = statisticsService.getSettlementSummary(start, end, null);
+        return ResponseEntity.ok(ApiResponse.success(summary));
+    }
+
+    @GetMapping("/settlement/drivers")
+    @Operation(summary = "기사별 정산 통계", description = "기간별 기사 정산 통계 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<List<DriverSettlementStats>>> getDriverSettlementStats(
+            @RequestParam String startDate,
+            @RequestParam String endDate) {
+        LocalDate start = LocalDate.parse(startDate);
+        LocalDate end = LocalDate.parse(endDate);
+        List<DriverSettlementStats> stats = statisticsService.getDriverSettlementStats(start, end);
+        return ResponseEntity.ok(ApiResponse.success(stats));
+    }
+
+    @GetMapping("/settlement/drivers/{driverId}")
+    @Operation(summary = "기사 정산 상세", description = "특정 기사의 기간별 정산 상세를 조회합니다 (발주처별 breakdown 포함)")
+    public ResponseEntity<ApiResponse<DriverSettlementStats>> getDriverSettlementDetail(
+            @PathVariable Long driverId,
+            @RequestParam String startDate,
+            @RequestParam String endDate) {
+        LocalDate start = LocalDate.parse(startDate);
+        LocalDate end = LocalDate.parse(endDate);
+        DriverSettlementStats stats = statisticsService.getDriverSettlementDetail(driverId, start, end);
+        return ResponseEntity.ok(ApiResponse.success(stats));
     }
 
     // ==================== 설정 관리 ====================

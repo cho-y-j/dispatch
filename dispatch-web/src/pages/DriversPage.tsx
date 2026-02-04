@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade, getDriverVerificationSummary, manualApproveVerification, manualRejectVerification } from '../api/admin';
-import { Driver, VerificationStatus, EquipmentTypeLabels, DriverGrade, DriverGradeLabels, DriverVerificationSummary, VerificationType, VerificationTypeLabels, VerificationResult, VerificationResultLabels } from '../types';
-import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Download, ExternalLink, Shield, ShieldCheck, ShieldAlert, ShieldQuestion } from 'lucide-react';
+import { getRatingsByDriver, getDriverRatingSummary, DriverRatingSummary } from '../api/rating';
+import { Driver, DriverRating, VerificationStatus, EquipmentTypeLabels, DriverGrade, DriverGradeLabels, DriverVerificationSummary, VerificationType, VerificationTypeLabels, VerificationResult, VerificationResultLabels } from '../types';
+import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Download, ExternalLink, Shield, ShieldCheck, ShieldAlert, ShieldQuestion, MessageSquare } from 'lucide-react';
 import dayjs from 'dayjs';
 
 type TabType = 'all' | 'pending';
@@ -13,7 +14,9 @@ export default function DriversPage() {
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [showGradeModal, setShowGradeModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  const [showRatingsModal, setShowRatingsModal] = useState(false);
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
+  const [selectedDriverForRatings, setSelectedDriverForRatings] = useState<Driver | null>(null);
 
   const fetchDrivers = async () => {
     setLoading(true);
@@ -76,6 +79,11 @@ export default function DriversPage() {
   const handleViewDetail = (driver: Driver) => {
     setSelectedDriver(driver);
     setShowDetailModal(true);
+  };
+
+  const handleViewRatings = (driver: Driver) => {
+    setSelectedDriverForRatings(driver);
+    setShowRatingsModal(true);
   };
 
   const handleGradeUpdate = async (driverId: number, grade: DriverGrade, reason?: string) => {
@@ -162,6 +170,7 @@ export default function DriversPage() {
                   driver={driver}
                   onGradeChange={() => handleGradeChange(driver)}
                   onViewDetail={() => handleViewDetail(driver)}
+                  onViewRatings={() => handleViewRatings(driver)}
                 />
               ))}
             </tbody>
@@ -187,6 +196,20 @@ export default function DriversPage() {
             setShowDetailModal(false);
             setSelectedDriver(null);
           }}
+          onViewRatings={(driver) => {
+            setShowDetailModal(false);
+            handleViewRatings(driver);
+          }}
+        />
+      )}
+
+      {showRatingsModal && selectedDriverForRatings && (
+        <DriverRatingsModal
+          driver={selectedDriverForRatings}
+          onClose={() => {
+            setShowRatingsModal(false);
+            setSelectedDriverForRatings(null);
+          }}
         />
       )}
     </div>
@@ -197,10 +220,12 @@ function DriverRow({
   driver,
   onGradeChange,
   onViewDetail,
+  onViewRatings,
 }: {
   driver: Driver;
   onGradeChange: () => void;
   onViewDetail: () => void;
+  onViewRatings: () => void;
 }) {
   const getGradeStyle = (grade?: DriverGrade) => {
     switch (grade) {
@@ -234,13 +259,17 @@ function DriverRow({
         </span>
       </td>
       <td className="px-6 py-4 whitespace-nowrap">
-        <div className="flex items-center gap-1">
+        <button
+          onClick={onViewRatings}
+          className="flex items-center gap-1 hover:bg-yellow-50 px-2 py-1 rounded transition-colors"
+          title="평가 내역 보기"
+        >
           <Star size={16} className="text-yellow-500" />
           <span className="text-sm">{driver.averageRating?.toFixed(1) || '-'}</span>
           {driver.totalRatings > 0 && (
             <span className="text-xs text-gray-500">({driver.totalRatings})</span>
           )}
-        </div>
+        </button>
       </td>
       <td className="px-6 py-4">
         <div className="flex flex-wrap gap-1">
@@ -521,9 +550,11 @@ function getVerificationLabel(status: VerificationStatus) {
 function DriverDetailModal({
   driver,
   onClose,
+  onViewRatings,
 }: {
   driver: Driver;
   onClose: () => void;
+  onViewRatings: (driver: Driver) => void;
 }) {
   const [verificationSummary, setVerificationSummary] = useState<DriverVerificationSummary | null>(null);
   const [loadingVerification, setLoadingVerification] = useState(false);
@@ -676,10 +707,14 @@ function DriverDetailModal({
             </div>
             <div>
               <label className="text-sm text-gray-500">평점</label>
-              <p className="font-medium flex items-center gap-1">
+              <button
+                onClick={() => onViewRatings(driver)}
+                className="font-medium flex items-center gap-1 hover:bg-yellow-50 px-2 py-1 rounded transition-colors -ml-2"
+              >
                 <Star size={16} className="text-yellow-500" />
                 {driver.averageRating?.toFixed(1) || '0.0'} ({driver.totalRatings}건)
-              </p>
+                <Eye size={14} className="text-gray-400 ml-1" />
+              </button>
             </div>
             <div>
               <label className="text-sm text-gray-500">완료 건수</label>
@@ -953,6 +988,176 @@ function DriverDetailModal({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// 기사 평가 내역 모달
+function DriverRatingsModal({
+  driver,
+  onClose,
+}: {
+  driver: Driver;
+  onClose: () => void;
+}) {
+  const [ratings, setRatings] = useState<DriverRating[]>([]);
+  const [summary, setSummary] = useState<DriverRatingSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchRatings = async () => {
+      setLoading(true);
+      try {
+        const [ratingsRes, summaryRes] = await Promise.all([
+          getRatingsByDriver(driver.id),
+          getDriverRatingSummary(driver.id),
+        ]);
+        if (ratingsRes.success && ratingsRes.data) {
+          setRatings(ratingsRes.data);
+        }
+        if (summaryRes.success && summaryRes.data) {
+          setSummary(summaryRes.data);
+        }
+      } catch (error) {
+        console.error('Failed to fetch ratings:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchRatings();
+  }, [driver.id]);
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden">
+        {/* 헤더 */}
+        <div className="px-6 py-4 border-b flex items-center justify-between bg-gradient-to-r from-yellow-50 to-orange-50">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+              <Star size={20} className="text-yellow-600" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">{driver.name} 기사 평가</h2>
+              <p className="text-sm text-gray-500">{driver.phone}</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 p-1"
+          >
+            <X size={24} />
+          </button>
+        </div>
+
+        {/* 내용 */}
+        <div className="overflow-y-auto max-h-[calc(90vh-140px)]">
+          {loading ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 size={32} className="animate-spin text-gray-400" />
+            </div>
+          ) : (
+            <>
+              {/* 요약 정보 */}
+              {summary && (
+                <div className="p-6 bg-gradient-to-r from-yellow-500 to-orange-400 text-white">
+                  <div className="flex items-center justify-center gap-4">
+                    <div className="text-center">
+                      <div className="flex items-center justify-center gap-2">
+                        <Star size={32} className="fill-white" />
+                        <span className="text-4xl font-bold">
+                          {summary.overallAverageRating.toFixed(1)}
+                        </span>
+                      </div>
+                      <p className="text-sm text-white/80 mt-1">
+                        총 {summary.totalRatingCount}개의 평가
+                      </p>
+                    </div>
+                  </div>
+                  {/* 별점 분포 표시 */}
+                  <div className="flex justify-center gap-1 mt-3">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        size={24}
+                        className={
+                          star <= Math.round(summary.overallAverageRating)
+                            ? 'fill-white text-white'
+                            : 'text-white/50'
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 평가 목록 */}
+              <div className="p-6">
+                <h3 className="text-sm font-medium text-gray-500 mb-4">평가 내역</h3>
+                {ratings.length === 0 ? (
+                  <div className="text-center py-10 text-gray-500">
+                    <Star size={48} className="mx-auto text-gray-300 mb-3" />
+                    <p>아직 받은 평가가 없습니다</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {ratings.map((rating) => (
+                      <div
+                        key={rating.id}
+                        className="border rounded-lg p-4 hover:bg-gray-50 transition-colors"
+                      >
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <div className="flex items-center gap-2 mb-2">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <Star
+                                  key={star}
+                                  size={18}
+                                  className={
+                                    star <= rating.rating
+                                      ? 'fill-yellow-400 text-yellow-400'
+                                      : 'text-gray-300'
+                                  }
+                                />
+                              ))}
+                              <span className="text-lg font-semibold ml-1">
+                                {rating.rating}점
+                              </span>
+                            </div>
+                            {rating.comment && (
+                              <p className="text-gray-700 mb-2 flex items-start gap-2">
+                                <MessageSquare size={16} className="text-gray-400 mt-0.5 flex-shrink-0" />
+                                {rating.comment}
+                              </p>
+                            )}
+                            <div className="text-xs text-gray-500 flex items-center gap-3">
+                              <span>{rating.companyName || '알 수 없음'}</span>
+                              <span>|</span>
+                              <span>{rating.raterName || '알 수 없음'}</span>
+                            </div>
+                          </div>
+                          <div className="text-xs text-gray-400">
+                            {dayjs(rating.createdAt).format('YYYY.MM.DD')}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* 푸터 */}
+        <div className="px-6 py-4 border-t bg-gray-50 flex justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+          >
+            닫기
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

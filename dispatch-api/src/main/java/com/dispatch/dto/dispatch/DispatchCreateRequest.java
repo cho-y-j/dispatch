@@ -59,4 +59,7 @@ public class DispatchCreateRequest {
 
     // 필터 조건: 최소 차량 연식 (예: 2020)
     private Integer minVehicleYear;
+
+    // 지정 배차: 우선 요청할 기사 ID
+    private Long preferredDriverId;
 }

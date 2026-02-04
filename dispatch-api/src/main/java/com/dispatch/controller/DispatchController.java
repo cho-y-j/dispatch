@@ -89,6 +89,17 @@ public class DispatchController {
         return ResponseEntity.ok(ApiResponse.success("배차를 수락했습니다", response));
     }
 
+    @PostMapping("/{id}/reject-preferred")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "지정 배차 거절", description = "지정 배차를 거절합니다 (지정 기사)")
+    public ResponseEntity<ApiResponse<DispatchResponse>> rejectPreferredDispatch(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id) {
+
+        DispatchResponse response = dispatchService.rejectPreferredDispatch(userDetails.getUserId(), id);
+        return ResponseEntity.ok(ApiResponse.success("지정 배차를 거절했습니다. 다른 기사들에게 공개됩니다.", response));
+    }
+
     @PostMapping("/{id}/depart")
     @PreAuthorize("hasRole('DRIVER')")
     @Operation(summary = "출발", description = "현장으로 출발 처리합니다 (기사)")

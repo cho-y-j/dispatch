@@ -27,8 +27,16 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
   int? _estimatedHours;
   double? _minHeight;
   int? _minDriverRating;
+  int? _minVehicleYear;
   bool _isUrgent = false;
   bool _isLoading = false;
+
+  // 지정 배차
+  bool _isPreferredDispatch = false;
+  final _driverSearchController = TextEditingController();
+  List<Map<String, dynamic>> _driverSearchResults = [];
+  Map<String, dynamic>? _selectedDriver;
+  bool _isSearchingDrivers = false;
 
   final List<Map<String, String>> _equipmentTypes = [
     {'value': 'AERIAL_PLATFORM', 'label': '고소작업대'},
@@ -61,6 +69,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
     _contactPhoneController.dispose();
     _descriptionController.dispose();
     _priceController.dispose();
+    _driverSearchController.dispose();
     super.dispose();
   }
 
@@ -111,6 +120,40 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
     }
   }
 
+  // 지정 배차용 기사 검색
+  Future<void> _searchDrivers(String keyword) async {
+    if (keyword.trim().isEmpty) {
+      setState(() => _driverSearchResults = []);
+      return;
+    }
+
+    setState(() => _isSearchingDrivers = true);
+    try {
+      final response = await _apiService.searchDrivers(keyword);
+      if (response.data['success'] == true && mounted) {
+        final List<dynamic> drivers = response.data['data'] ?? [];
+        setState(() {
+          _driverSearchResults = drivers.map((d) => {
+            'id': d['id'],
+            'name': d['name'] ?? '이름없음',
+            'businessName': d['businessName'],
+            'email': d['email'],
+            'maskedPhone': d['maskedPhone'],
+            'averageRating': d['averageRating'] ?? 0.0,
+            'totalRatings': d['totalRatings'] ?? 0,
+            'workCountWithCompany': d['workCountWithCompany'] ?? 0,
+          }).toList();
+        });
+      }
+    } catch (e) {
+      debugPrint('기사 검색 실패: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isSearchingDrivers = false);
+      }
+    }
+  }
+
   Future<void> _selectDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -157,6 +200,8 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
         price: _priceController.text.isNotEmpty ? double.tryParse(_priceController.text) : null,
         isUrgent: _isUrgent,
         minDriverRating: _minDriverRating,
+        minVehicleYear: _minVehicleYear,
+        preferredDriverId: _isPreferredDispatch && _selectedDriver != null ? _selectedDriver!['id'] as int : null,
       );
 
       if (response.data['success'] && mounted) {
@@ -196,6 +241,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
       _contactNameController.clear();
       _contactPhoneController.clear();
     }
+    _driverSearchController.clear();
     setState(() {
       _selectedDate = DateTime.now().add(const Duration(days: 1));
       _selectedTime = const TimeOfDay(hour: 9, minute: 0);
@@ -203,7 +249,11 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
       _estimatedHours = null;
       _minHeight = null;
       _minDriverRating = null;
+      _minVehicleYear = null;
       _isUrgent = false;
+      _isPreferredDispatch = false;
+      _selectedDriver = null;
+      _driverSearchResults = [];
       _selectedMeter = null;
       _selectedTonnage = null;
       _selectedHours = null;
@@ -267,12 +317,255 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
                 ),
                 subtitle: const Text('모든 기사에게 즉시 노출됩니다'),
                 value: _isUrgent,
-                onChanged: (value) {
+                onChanged: _isPreferredDispatch ? null : (value) {
                   setState(() => _isUrgent = value);
                 },
                 activeColor: Colors.red,
               ),
             ),
+            const SizedBox(height: 8),
+
+            // 지정 배차 토글
+            Card(
+              color: _isPreferredDispatch ? Colors.blue[50] : null,
+              child: SwitchListTile(
+                title: Row(
+                  children: [
+                    Icon(
+                      Icons.person_pin,
+                      color: _isPreferredDispatch ? Colors.blue : Colors.grey,
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('지정 배차'),
+                  ],
+                ),
+                subtitle: const Text('특정 기사를 지정하여 배차합니다'),
+                value: _isPreferredDispatch,
+                onChanged: (value) {
+                  setState(() {
+                    _isPreferredDispatch = value;
+                    if (value) {
+                      _isUrgent = false; // 지정 배차 시 긴급 배차 해제
+                    } else {
+                      _selectedDriver = null;
+                      _driverSearchResults = [];
+                      _driverSearchController.clear();
+                    }
+                  });
+                },
+                activeColor: Colors.blue,
+              ),
+            ),
+
+            // 지정 기사 검색
+            if (_isPreferredDispatch) ...[
+              const SizedBox(height: 12),
+              if (_selectedDriver != null) ...[
+                // 선택된 기사 표시
+                Card(
+                  color: Colors.blue[50],
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    _selectedDriver!['name'] ?? '',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  ),
+                                  if (_selectedDriver!['businessName'] != null) ...[
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '(${_selectedDriver!['businessName']})',
+                                      style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  if (_selectedDriver!['email'] != null)
+                                    Text(
+                                      _selectedDriver!['email'],
+                                      style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                                    ),
+                                  if (_selectedDriver!['maskedPhone'] != null) ...[
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      _selectedDriver!['maskedPhone'],
+                                      style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Icon(Icons.star, size: 14, color: Colors.amber[700]),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${(_selectedDriver!['averageRating'] ?? 0.0).toStringAsFixed(1)} (${_selectedDriver!['totalRatings'] ?? 0}건)',
+                                    style: TextStyle(color: Colors.blue[700], fontSize: 12),
+                                  ),
+                                  if ((_selectedDriver!['workCountWithCompany'] ?? 0) > 0) ...[
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      '함께 작업: ${_selectedDriver!['workCountWithCompany']}회',
+                                      style: TextStyle(color: Colors.blue[700], fontSize: 12),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            setState(() {
+                              _selectedDriver = null;
+                              _driverSearchController.clear();
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ] else ...[
+                // 검색 입력
+                TextFormField(
+                  controller: _driverSearchController,
+                  decoration: InputDecoration(
+                    labelText: '기사 검색',
+                    hintText: '이름, 사업자명, 이메일, 전화번호',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _isSearchingDrivers
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : null,
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (value) {
+                    _searchDrivers(value);
+                  },
+                  validator: (value) {
+                    if (_isPreferredDispatch && _selectedDriver == null) {
+                      return '기사를 검색하여 선택해주세요';
+                    }
+                    return null;
+                  },
+                ),
+                // 검색 결과
+                if (_driverSearchResults.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    constraints: const BoxConstraints(maxHeight: 200),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey[300]!),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _driverSearchResults.length,
+                      itemBuilder: (context, index) {
+                        final driver = _driverSearchResults[index];
+                        return InkWell(
+                          onTap: () {
+                            setState(() {
+                              _selectedDriver = driver;
+                              _driverSearchResults = [];
+                              _driverSearchController.clear();
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: index < _driverSearchResults.length - 1
+                                    ? BorderSide(color: Colors.grey[200]!)
+                                    : BorderSide.none,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      driver['name'] ?? '',
+                                      style: const TextStyle(fontWeight: FontWeight.w600),
+                                    ),
+                                    if (driver['businessName'] != null) ...[
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '(${driver['businessName']})',
+                                        style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    if (driver['email'] != null)
+                                      Text(
+                                        driver['email'],
+                                        style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                                      ),
+                                    if (driver['maskedPhone'] != null) ...[
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        driver['maskedPhone'],
+                                        style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(Icons.star, size: 12, color: Colors.amber[700]),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${(driver['averageRating'] ?? 0.0).toStringAsFixed(1)} (${driver['totalRatings'] ?? 0}건)',
+                                      style: TextStyle(color: Colors.blue[700], fontSize: 11),
+                                    ),
+                                    if ((driver['workCountWithCompany'] ?? 0) > 0) ...[
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '함께 작업: ${driver['workCountWithCompany']}회',
+                                        style: TextStyle(color: Colors.green[700], fontSize: 11),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                '지정 기사를 선택하면 해당 기사에게 먼저 배차 요청이 전달됩니다.',
+                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              ),
+            ],
             const SizedBox(height: 16),
 
             // 현장 주소
@@ -550,6 +843,35 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
               onChanged: (value) {
                 setState(() {
                   _minDriverRating = value;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+
+            // 최소 차량 연식
+            DropdownButtonFormField<int>(
+              value: _minVehicleYear,
+              decoration: const InputDecoration(
+                labelText: '최소 차량 연식',
+                prefixIcon: Icon(Icons.directions_car),
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem(
+                  value: null,
+                  child: Text('제한 없음'),
+                ),
+                ...List.generate(6, (index) {
+                  final year = 2020 + index;
+                  return DropdownMenuItem(
+                    value: year,
+                    child: Text('$year년식 이상'),
+                  );
+                }),
+              ],
+              onChanged: (value) {
+                setState(() {
+                  _minVehicleYear = value;
                 });
               },
             ),

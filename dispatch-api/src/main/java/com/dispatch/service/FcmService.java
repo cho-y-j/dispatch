@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
@@ -40,16 +41,20 @@ public class FcmService {
      */
     @Async
     public void sendToUser(Long userId, String title, String body, Map<String, String> data) {
+        log.info("sendToUser called: userId={}, title={}, firebaseEnabled={}, firebaseMessaging={}",
+                 userId, title, firebaseEnabled, firebaseMessaging != null);
+
         if (!firebaseEnabled || firebaseMessaging == null) {
-            log.debug("Firebase is disabled, skipping push notification");
+            log.warn("Firebase is disabled or not initialized, skipping push notification");
             return;
         }
 
         List<DeviceToken> tokens = deviceTokenRepository.findByUserIdAndActiveTrue(userId);
         if (tokens.isEmpty()) {
-            log.debug("No active device tokens for user: {}", userId);
+            log.warn("No active device tokens for user: {}", userId);
             return;
         }
+        log.info("Found {} tokens for user {}", tokens.size(), userId);
 
         List<String> tokenStrings = tokens.stream()
                 .map(DeviceToken::getToken)
@@ -63,14 +68,19 @@ public class FcmService {
      */
     @Async
     public void sendToUsers(List<Long> userIds, String title, String body, Map<String, String> data) {
+        log.info("sendToUsers called: userIds={}, title={}", userIds.size(), title);
+
         if (!firebaseEnabled || firebaseMessaging == null) {
+            log.warn("Firebase is disabled or not initialized");
             return;
         }
 
         List<DeviceToken> tokens = deviceTokenRepository.findByUserIdInAndActiveTrue(userIds);
         if (tokens.isEmpty()) {
+            log.warn("No active device tokens for {} users", userIds.size());
             return;
         }
+        log.info("Found {} tokens for {} users", tokens.size(), userIds.size());
 
         List<String> tokenStrings = tokens.stream()
                 .map(DeviceToken::getToken)
@@ -84,14 +94,19 @@ public class FcmService {
      */
     @Async
     public void sendToRole(User.UserRole role, String title, String body, Map<String, String> data) {
+        log.info("sendToRole called: role={}, title={}", role, title);
+
         if (!firebaseEnabled || firebaseMessaging == null) {
+            log.warn("Firebase is disabled or not initialized");
             return;
         }
 
         List<DeviceToken> tokens = deviceTokenRepository.findByUserRoleAndActiveTrue(role);
         if (tokens.isEmpty()) {
+            log.warn("No active device tokens for role: {}", role);
             return;
         }
+        log.info("Found {} tokens for role {}", tokens.size(), role);
 
         List<String> tokenStrings = tokens.stream()
                 .map(DeviceToken::getToken)
@@ -116,7 +131,6 @@ public class FcmService {
                 .setNotification(AndroidNotification.builder()
                         .setTitle(title)
                         .setBody(body)
-                        .setIcon("ic_notification")
                         .setColor("#2563EB")
                         .setSound("default")
                         .setChannelId("dispatch_channel")
@@ -188,9 +202,11 @@ public class FcmService {
                 }
             }
 
-            // 실패한 토큰 비활성화
+            // 실패한 토큰은 로그만 남김 (비활성화는 별도 스케줄러에서 처리)
+            // 참고: self-invocation으로 인해 @Transactional이 동작하지 않아 read-only 트랜잭션 에러 발생
             if (!failedTokens.isEmpty()) {
-                deactivateTokens(failedTokens);
+                log.warn("Found {} invalid FCM tokens (will be cleaned up later): {}",
+                    failedTokens.size(), failedTokens);
             }
 
         } catch (FirebaseMessagingException e) {
@@ -246,9 +262,9 @@ public class FcmService {
     }
 
     /**
-     * 여러 토큰 비활성화
+     * 여러 토큰 비활성화 (새 트랜잭션에서 실행 - readOnly 트랜잭션에서 호출될 수 있음)
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void deactivateTokens(List<String> tokens) {
         deviceTokenRepository.deactivateByTokens(tokens);
         log.info("Deactivated {} invalid FCM tokens", tokens.size());

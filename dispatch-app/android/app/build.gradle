@@ -41,7 +41,7 @@ android {
                 : System.getenv('GOOGLE_MAPS_API_KEY') ?: '',
             KAKAO_APP_KEY: project.hasProperty('KAKAO_APP_KEY')
                 ? project.property('KAKAO_APP_KEY')
-                : System.getenv('KAKAO_APP_KEY') ?: ''
+                : System.getenv('KAKAO_APP_KEY') ?: '2dfa15b6216a2a7c853bf193675afa73'
         ]
     }
 
@@ -63,4 +63,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
+    // Kakao Maps SDK v2
+    implementation 'com.kakao.maps.open:android:2.13.0'
 }

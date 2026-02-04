@@ -1,7 +1,9 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../models/chat_message.dart';
 import '../chat_screen.dart';
+import '../driver_ratings_screen.dart';
 
 class CompanyDispatchDetailScreen extends StatefulWidget {
   final int dispatchId;
@@ -101,22 +103,47 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
     );
   }
 
-  Future<void> _rateDriver() async {
-    final rating = await showDialog<int>(
+  Future<void> _rateDriver({Map<String, dynamic>? existingRating}) async {
+    final result = await showDialog<Map<String, dynamic>?>(
       context: context,
-      builder: (context) => _RatingDialog(),
+      builder: (context) => _RatingDialog(
+        existingRating: existingRating,
+        onDelete: existingRating != null ? () async {
+          try {
+            final response = await _apiService.deleteRating(widget.dispatchId);
+            if (response.data['success']) {
+              return true;
+            }
+          } catch (e) {
+            // ignore
+          }
+          return false;
+        } : null,
+      ),
     );
 
-    if (rating != null) {
+    if (result != null) {
+      if (result['deleted'] == true) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('평가가 삭제되었습니다')),
+          );
+          _loadDispatch();
+        }
+        return;
+      }
+
+      final rating = result['rating'] as int;
+      final comment = result['comment'] as String?;
+      final isEdit = existingRating != null;
+
       try {
-        final response = await _apiService.rateDriver(
-          widget.dispatchId,
-          rating,
-          '',
-        );
+        final response = isEdit
+            ? await _apiService.updateRating(widget.dispatchId, rating, comment)
+            : await _apiService.rateDriver(widget.dispatchId, rating, comment);
         if (response.data['success'] && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('평가가 완료되었습니다')),
+            SnackBar(content: Text(isEdit ? '평가가 수정되었습니다' : '평가가 완료되었습니다')),
           );
           _loadDispatch();
         }
@@ -130,15 +157,32 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
     }
   }
 
+  Future<void> _showSignDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => _CompanySignDialog(
+        dispatchId: widget.dispatchId,
+        dispatch: _dispatch!,
+        apiService: _apiService,
+      ),
+    );
+
+    if (result == true) {
+      _loadDispatch();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasMatch = _dispatch != null && _dispatch!['driverName'] != null;
+    final status = _dispatch?['status'] ?? 'OPEN';
+    final canChat = hasMatch && status != 'COMPLETED';
 
     return Scaffold(
       appBar: AppBar(
         title: Text('배차 #${widget.dispatchId}'),
         actions: [
-          if (hasMatch)
+          if (canChat)
             IconButton(
               icon: const Icon(Icons.chat_bubble_outline),
               tooltip: '채팅',
@@ -185,7 +229,9 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
     }
 
     final status = _dispatch!['status'] ?? 'OPEN';
-    final matchStatus = _dispatch!['matchStatus'];
+    // API에서 match 객체 안에 status가 있음
+    final match = _dispatch!['match'];
+    final matchStatus = match != null ? match['status'] as String? : null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -272,19 +318,38 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        if (_dispatch!['match']?['driverId'] != null)
+                        if (_dispatch!['match']?['driverId'] != null) ...[
                           TextButton.icon(
                             onPressed: () => _showDriverDocuments(
                               _dispatch!['match']['driverId'],
                               _dispatch!['driverName'],
                             ),
                             icon: const Icon(Icons.folder_shared, size: 18),
-                            label: const Text('서류 확인'),
+                            label: const Text('서류'),
                             style: TextButton.styleFrom(
                               foregroundColor: Colors.blue,
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
                             ),
                           ),
+                          TextButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => DriverRatingsScreen(
+                                    driverId: _dispatch!['match']['driverId'],
+                                    driverName: _dispatch!['driverName'],
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.star, size: 18),
+                            label: const Text('평가'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.amber[700],
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     const Divider(),
@@ -292,16 +357,34 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                     if (_dispatch!['driverPhone'] != null)
                       _InfoRow(icon: Icons.phone, label: '연락처', value: _dispatch!['driverPhone']),
                     if (_dispatch!['driverRating'] != null)
-                      Row(
-                        children: [
-                          const Icon(Icons.star, size: 20, color: Colors.amber),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${_dispatch!['driverRating']}',
-                            style: const TextStyle(fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
+                      InkWell(
+                        onTap: _dispatch!['match']?['driverId'] != null
+                            ? () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => DriverRatingsScreen(
+                                      driverId: _dispatch!['match']['driverId'],
+                                      driverName: _dispatch!['driverName'],
+                                    ),
+                                  ),
+                                );
+                              }
+                            : null,
+                        child: Row(
+                          children: [
+                            const Icon(Icons.star, size: 20, color: Colors.amber),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${_dispatch!['driverRating']}',
+                              style: const TextStyle(fontWeight: FontWeight.w500),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(Icons.chevron_right, size: 16, color: Colors.grey[400]),
+                          ],
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
                     if (_dispatch!['match']?['equipmentTypeName'] != null)
                       _InfoRow(
                         icon: Icons.local_shipping,
@@ -334,16 +417,40 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
               child: const Text('배차 취소'),
             ),
 
-          if (status == 'COMPLETED' && matchStatus == 'SIGNED' && _dispatch!['rated'] != true)
-            ElevatedButton(
-              onPressed: _rateDriver,
+          // 서명 버튼 (작업 완료 후, 발주처 서명 전)
+          if (matchStatus == 'COMPLETED')
+            ElevatedButton.icon(
+              onPressed: _showSignDialog,
+              icon: const Icon(Icons.edit),
+              label: const Text('발주처 확인/서명'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.orange[600],
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-              child: const Text('기사 평가하기'),
             ),
+
+          // 완료 후 평가 버튼 또는 기존 평가 표시
+          if (status == 'COMPLETED' && matchStatus == 'SIGNED') ...[
+            if (_dispatch!['rating'] != null) ...[
+              // 기존 평가 표시
+              _ExistingRatingCard(
+                rating: _dispatch!['rating'],
+                onEdit: () => _rateDriver(existingRating: _dispatch!['rating']),
+              ),
+            ] else ...[
+              // 평가하기 버튼
+              ElevatedButton(
+                onPressed: () => _rateDriver(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.orange[600],
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+                child: const Text('기사 평가하기'),
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -495,61 +602,246 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _RatingDialog extends StatefulWidget {
+  final Map<String, dynamic>? existingRating;
+  final Future<bool> Function()? onDelete;
+
+  const _RatingDialog({this.existingRating, this.onDelete});
+
   @override
   State<_RatingDialog> createState() => _RatingDialogState();
 }
 
 class _RatingDialogState extends State<_RatingDialog> {
-  int _rating = 5;
+  late int _rating;
+  late TextEditingController _commentController;
+  bool _isDeleting = false;
+
+  bool get _isEdit => widget.existingRating != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _rating = widget.existingRating?['rating'] ?? 5;
+    _commentController = TextEditingController(
+      text: widget.existingRating?['comment'] ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleDelete() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('평가 삭제'),
+        content: const Text('이 평가를 삭제하시겠습니까?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && widget.onDelete != null) {
+      setState(() => _isDeleting = true);
+      final success = await widget.onDelete!();
+      if (success && mounted) {
+        Navigator.pop(context, {'deleted': true});
+      } else {
+        setState(() => _isDeleting = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('기사 평가'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('기사의 서비스를 평가해주세요'),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(5, (index) {
-              return IconButton(
-                icon: Icon(
-                  index < _rating ? Icons.star : Icons.star_border,
-                  color: Colors.amber,
-                  size: 36,
-                ),
-                onPressed: () {
-                  setState(() {
-                    _rating = index + 1;
-                  });
-                },
-              );
-            }),
-          ),
-          Text(
-            '$_rating점',
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+      title: Text(_isEdit ? '평가 수정' : '기사 평가'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('기사의 서비스를 평가해주세요'),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(5, (index) {
+                return IconButton(
+                  icon: Icon(
+                    index < _rating ? Icons.star : Icons.star_border,
+                    color: Colors.amber,
+                    size: 36,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _rating = index + 1;
+                    });
+                  },
+                );
+              }),
             ),
-          ),
-        ],
+            Text(
+              '$_rating점',
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _commentController,
+              decoration: const InputDecoration(
+                labelText: '코멘트 (선택)',
+                hintText: '작업에 대한 평가를 남겨주세요',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 3,
+            ),
+          ],
+        ),
       ),
       actions: [
+        if (_isEdit)
+          TextButton(
+            onPressed: _isDeleting ? null : _handleDelete,
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: _isDeleting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('삭제'),
+          ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('취소'),
         ),
         ElevatedButton(
-          onPressed: () => Navigator.pop(context, _rating),
+          onPressed: () => Navigator.pop(context, {
+            'rating': _rating,
+            'comment': _commentController.text.trim().isEmpty
+                ? null
+                : _commentController.text.trim(),
+          }),
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.orange[600],
           ),
-          child: const Text('평가하기'),
+          child: Text(_isEdit ? '수정하기' : '평가하기'),
         ),
       ],
+    );
+  }
+}
+
+class _ExistingRatingCard extends StatelessWidget {
+  final Map<String, dynamic> rating;
+  final VoidCallback onEdit;
+
+  const _ExistingRatingCard({
+    required this.rating,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ratingValue = rating['rating'] ?? 0;
+    final comment = rating['comment'] as String?;
+
+    return Card(
+      color: Colors.green[50],
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                const SizedBox(width: 8),
+                const Text(
+                  '평가완료',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Colors.green,
+                  ),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit, size: 16),
+                  label: const Text('수정'),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 0),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // 별점
+            Row(
+              children: [
+                ...List.generate(5, (index) {
+                  return Icon(
+                    index < ratingValue ? Icons.star : Icons.star_border,
+                    color: Colors.amber,
+                    size: 28,
+                  );
+                }),
+                const SizedBox(width: 8),
+                Text(
+                  '$ratingValue점',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+              ],
+            ),
+            // 코멘트
+            if (comment != null && comment.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.format_quote, size: 16, color: Colors.grey[400]),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        comment,
+                        style: TextStyle(
+                          color: Colors.grey[800],
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -915,4 +1207,264 @@ class _DriverDocumentsSheetState extends State<_DriverDocumentsSheet> {
       ),
     );
   }
+}
+
+class _CompanySignDialog extends StatefulWidget {
+  final int dispatchId;
+  final Map<String, dynamic> dispatch;
+  final ApiService apiService;
+
+  const _CompanySignDialog({
+    required this.dispatchId,
+    required this.dispatch,
+    required this.apiService,
+  });
+
+  @override
+  State<_CompanySignDialog> createState() => _CompanySignDialogState();
+}
+
+class _CompanySignDialogState extends State<_CompanySignDialog> {
+  final TextEditingController _nameController = TextEditingController();
+  List<Offset?> _points = [];
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('발주처 확인/서명'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Summary
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${widget.dispatch['workDate'] ?? ''} ${widget.dispatch['workTime'] ?? ''}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.dispatch['siteAddress'] ?? '',
+                    style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  ),
+                  if (widget.dispatch['driverName'] != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '기사: ${widget.dispatch['driverName']}',
+                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Name input
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(
+                labelText: '확인자 이름 *',
+                hintText: '이름을 입력하세요',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Signature
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  '서명 (선택)',
+                  style: TextStyle(fontWeight: FontWeight.w500),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _points = []),
+                  child: const Text('지우기'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              height: 120,
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey[300]!),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: GestureDetector(
+                onPanStart: (details) {
+                  setState(() {
+                    _points.add(details.localPosition);
+                  });
+                },
+                onPanUpdate: (details) {
+                  setState(() {
+                    _points.add(details.localPosition);
+                  });
+                },
+                onPanEnd: (details) {
+                  setState(() {
+                    _points.add(null);
+                  });
+                },
+                child: CustomPaint(
+                  size: const Size(double.infinity, 120),
+                  painter: _SignaturePainter(points: _points),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '서명은 선택사항입니다.',
+              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isLoading ? null : () => Navigator.pop(context, false),
+          child: const Text('취소'),
+        ),
+        ElevatedButton(
+          onPressed: _isLoading ? null : _submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.orange[600],
+            foregroundColor: Colors.white,
+          ),
+          child: _isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              : const Text('확인 완료'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _submit() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('확인자 이름을 입력해주세요.')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      String? signatureData;
+
+      // Get signature if drawn
+      if (_points.isNotEmpty && _points.any((p) => p != null)) {
+        signatureData = await _getSignatureDataUrl();
+      }
+
+      await widget.apiService.signByCompany(
+        widget.dispatchId,
+        name,
+        signature: signatureData,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('발주처 확인이 완료되었습니다.')),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('확인 처리 실패: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<String?> _getSignatureDataUrl() async {
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      const size = Size(300, 120);
+
+      // Draw white background
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, size.width, size.height),
+        Paint()..color = Colors.white,
+      );
+
+      // Draw signature
+      final paint = Paint()
+        ..color = Colors.black
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.0;
+
+      for (int i = 0; i < _points.length - 1; i++) {
+        if (_points[i] != null && _points[i + 1] != null) {
+          canvas.drawLine(_points[i]!, _points[i + 1]!, paint);
+        }
+      }
+
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(size.width.toInt(), size.height.toInt());
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+
+      if (byteData == null) return null;
+
+      final bytes = byteData.buffer.asUint8List();
+      final base64 = Uri.dataFromBytes(bytes, mimeType: 'image/png').toString();
+
+      return base64;
+    } catch (e) {
+      debugPrint('Error generating signature: $e');
+      return null;
+    }
+  }
+}
+
+class _SignaturePainter extends CustomPainter {
+  final List<Offset?> points;
+
+  _SignaturePainter({required this.points});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.black
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.0;
+
+    for (int i = 0; i < points.length - 1; i++) {
+      if (points[i] != null && points[i + 1] != null) {
+        canvas.drawLine(points[i]!, points[i + 1]!, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SignaturePainter oldDelegate) => true;
 }

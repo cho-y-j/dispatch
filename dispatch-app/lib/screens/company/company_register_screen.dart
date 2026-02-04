@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../providers/auth_provider.dart';
-import 'company_home_screen.dart';
+import '../../services/api_service.dart';
+import 'company_login_screen.dart';
 
 class CompanyRegisterScreen extends StatefulWidget {
   const CompanyRegisterScreen({super.key});
@@ -12,275 +11,563 @@ class CompanyRegisterScreen extends StatefulWidget {
 
 class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
-  final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
+  final ApiService _apiService = ApiService();
+
+  int _currentStep = 0;
+  bool _isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
+  // Step 1: 회사 정보
+  final _companyNameController = TextEditingController();
+  final _businessNumberController = TextEditingController();
+  final _representativeController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _companyPhoneController = TextEditingController();
+
+  // Step 2: 담당자 정보
+  final _contactNameController = TextEditingController();
+  final _contactEmailController = TextEditingController();
+  final _contactPhoneController = TextEditingController();
+
+  // Step 3: 계정 정보
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+
   @override
   void dispose() {
-    _emailController.dispose();
+    _companyNameController.dispose();
+    _businessNumberController.dispose();
+    _representativeController.dispose();
+    _addressController.dispose();
+    _companyPhoneController.dispose();
+    _contactNameController.dispose();
+    _contactEmailController.dispose();
+    _contactPhoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
-    _nameController.dispose();
-    _phoneController.dispose();
     super.dispose();
   }
 
-  Future<void> _register() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final authProvider = context.read<AuthProvider>();
-    final success = await authProvider.registerWithRole(
-      email: _emailController.text.trim(),
-      password: _passwordController.text,
-      name: _nameController.text.trim(),
-      phone: _phoneController.text.trim(),
-      role: 'COMPANY',
-    );
-
-    if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('회원가입이 완료되었습니다. 관리자 승인 후 이용 가능합니다.')),
-      );
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const CompanyHomeScreen()),
-      );
-    } else if (mounted && authProvider.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(authProvider.error!)),
-      );
+  bool _validateStep1() {
+    if (_companyNameController.text.trim().isEmpty) {
+      _showError('회사명을 입력해주세요.');
+      return false;
     }
+    if (_businessNumberController.text.trim().length != 10) {
+      _showError('사업자번호 10자리를 입력해주세요.');
+      return false;
+    }
+    if (_representativeController.text.trim().isEmpty) {
+      _showError('대표자명을 입력해주세요.');
+      return false;
+    }
+    return true;
+  }
+
+  bool _validateStep2() {
+    if (_contactNameController.text.trim().isEmpty) {
+      _showError('담당자 이름을 입력해주세요.');
+      return false;
+    }
+    if (_contactEmailController.text.trim().isEmpty) {
+      _showError('담당자 이메일을 입력해주세요.');
+      return false;
+    }
+    if (!_contactEmailController.text.contains('@')) {
+      _showError('올바른 이메일 형식이 아닙니다.');
+      return false;
+    }
+    if (_contactPhoneController.text.trim().isEmpty) {
+      _showError('담당자 전화번호를 입력해주세요.');
+      return false;
+    }
+    return true;
+  }
+
+  bool _validateStep3() {
+    if (_passwordController.text.length < 6) {
+      _showError('비밀번호는 6자 이상이어야 합니다.');
+      return false;
+    }
+    if (_passwordController.text != _confirmPasswordController.text) {
+      _showError('비밀번호가 일치하지 않습니다.');
+      return false;
+    }
+    return true;
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
+  void _nextStep() {
+    bool isValid = false;
+    switch (_currentStep) {
+      case 0:
+        isValid = _validateStep1();
+        break;
+      case 1:
+        isValid = _validateStep2();
+        break;
+      case 2:
+        isValid = _validateStep3();
+        if (isValid) {
+          _submit();
+          return;
+        }
+        break;
+    }
+    if (isValid) {
+      setState(() => _currentStep++);
+    }
+  }
+
+  void _previousStep() {
+    if (_currentStep > 0) {
+      setState(() => _currentStep--);
+    }
+  }
+
+  Future<void> _submit() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final response = await _apiService.registerCompany(
+        name: _companyNameController.text.trim(),
+        businessNumber: _businessNumberController.text.trim(),
+        representative: _representativeController.text.trim(),
+        address: _addressController.text.trim().isNotEmpty
+            ? _addressController.text.trim()
+            : null,
+        phone: _companyPhoneController.text.trim().isNotEmpty
+            ? _companyPhoneController.text.trim()
+            : null,
+        contactName: _contactNameController.text.trim(),
+        contactEmail: _contactEmailController.text.trim(),
+        contactPhone: _contactPhoneController.text.trim(),
+        password: _passwordController.text,
+      );
+
+      if (response.data['success'] && mounted) {
+        _showSuccessDialog();
+      } else if (mounted) {
+        _showError(response.data['message'] ?? '회원가입에 실패했습니다.');
+      }
+    } catch (e) {
+      if (mounted) {
+        _showError('회원가입 중 오류가 발생했습니다: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  void _showSuccessDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle, size: 64, color: Colors.green[600]),
+            const SizedBox(height: 16),
+            const Text(
+              '가입 신청 완료',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '관리자 승인 후 로그인이 가능합니다.\n승인 완료 시 알림을 보내드립니다.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const CompanyLoginScreen()),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange[600],
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: const Text('로그인 페이지로 이동'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('발주처 등록'),
+        title: const Text('발주처 회원가입'),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 20),
-                Icon(
-                  Icons.business,
-                  size: 60,
-                  color: Colors.orange[600],
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  '발주처 회원가입',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '담당자 정보를 입력해주세요',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.grey[600],
-                  ),
-                ),
-                const SizedBox(height: 30),
+        child: Column(
+          children: [
+            // Progress indicator
+            _buildProgressIndicator(),
 
-                // 담당자 이름
-                TextFormField(
-                  controller: _nameController,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: '담당자 이름',
-                    hintText: '홍길동',
-                    prefixIcon: Icon(Icons.person),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return '이름을 입력해주세요';
-                    }
-                    if (value.length < 2) {
-                      return '이름은 2자 이상이어야 합니다';
-                    }
-                    return null;
-                  },
+            // Form content
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Form(
+                  key: _formKey,
+                  child: _buildStepContent(),
                 ),
-                const SizedBox(height: 16),
+              ),
+            ),
 
-                // 이메일
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: '이메일',
-                    hintText: 'example@company.com',
-                    prefixIcon: Icon(Icons.email),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return '이메일을 입력해주세요';
-                    }
-                    if (!value.contains('@')) {
-                      return '올바른 이메일 형식이 아닙니다';
-                    }
-                    return null;
-                  },
+            // Navigation buttons
+            _buildNavigationButtons(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProgressIndicator() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List.generate(3, (index) {
+          final isActive = index <= _currentStep;
+          final isCompleted = index < _currentStep;
+          return Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isActive ? Colors.orange[600] : Colors.grey[300],
                 ),
-                const SizedBox(height: 16),
-
-                // 전화번호
-                TextFormField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: '전화번호',
-                    hintText: '010-1234-5678',
-                    prefixIcon: Icon(Icons.phone),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return '전화번호를 입력해주세요';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // 비밀번호
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(
-                    labelText: '비밀번호',
-                    hintText: '8자 이상 입력',
-                    prefixIcon: const Icon(Icons.lock),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword ? Icons.visibility : Icons.visibility_off,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
-                    ),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return '비밀번호를 입력해주세요';
-                    }
-                    if (value.length < 8) {
-                      return '비밀번호는 8자 이상이어야 합니다';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // 비밀번호 확인
-                TextFormField(
-                  controller: _confirmPasswordController,
-                  obscureText: _obscureConfirmPassword,
-                  decoration: InputDecoration(
-                    labelText: '비밀번호 확인',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureConfirmPassword ? Icons.visibility : Icons.visibility_off,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscureConfirmPassword = !_obscureConfirmPassword;
-                        });
-                      },
-                    ),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return '비밀번호를 다시 입력해주세요';
-                    }
-                    if (value != _passwordController.text) {
-                      return '비밀번호가 일치하지 않습니다';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 24),
-
-                // 안내 문구
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.orange[50],
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.orange[200]!),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.info_outline, color: Colors.orange[700]),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          '회원가입 후 관리자 승인이 필요합니다.\n승인 완료 후 배차 등록이 가능합니다.',
+                child: Center(
+                  child: isCompleted
+                      ? const Icon(Icons.check, color: Colors.white, size: 20)
+                      : Text(
+                          '${index + 1}',
                           style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.orange[800],
+                            color: isActive ? Colors.white : Colors.grey[600],
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
                 ),
-                const SizedBox(height: 24),
+              ),
+              if (index < 2)
+                Container(
+                  width: 40,
+                  height: 3,
+                  color: index < _currentStep ? Colors.orange[600] : Colors.grey[300],
+                ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
 
-                // 가입 버튼
-                Consumer<AuthProvider>(
-                  builder: (context, auth, child) {
-                    return ElevatedButton(
-                      onPressed: auth.isLoading ? null : _register,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange[600],
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: auth.isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              '회원가입',
-                              style: TextStyle(fontSize: 16),
-                            ),
-                    );
-                  },
-                ),
-              ],
+  Widget _buildStepContent() {
+    switch (_currentStep) {
+      case 0:
+        return _buildStep1();
+      case 1:
+        return _buildStep2();
+      case 2:
+        return _buildStep3();
+      default:
+        return const SizedBox();
+    }
+  }
+
+  Widget _buildStep1() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '회사 정보',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '회사 정보를 입력해주세요.',
+          style: TextStyle(color: Colors.grey[600]),
+        ),
+        const SizedBox(height: 24),
+
+        TextFormField(
+          controller: _companyNameController,
+          decoration: const InputDecoration(
+            labelText: '회사명 *',
+            hintText: '(주)회사명',
+            prefixIcon: Icon(Icons.business),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        TextFormField(
+          controller: _businessNumberController,
+          keyboardType: TextInputType.number,
+          maxLength: 10,
+          decoration: const InputDecoration(
+            labelText: '사업자번호 *',
+            hintText: '1234567890 (10자리)',
+            prefixIcon: Icon(Icons.badge),
+            border: OutlineInputBorder(),
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        TextFormField(
+          controller: _representativeController,
+          decoration: const InputDecoration(
+            labelText: '대표자명 *',
+            hintText: '홍길동',
+            prefixIcon: Icon(Icons.person),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        TextFormField(
+          controller: _addressController,
+          decoration: const InputDecoration(
+            labelText: '회사 주소',
+            hintText: '서울시 강남구...',
+            prefixIcon: Icon(Icons.location_on),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        TextFormField(
+          controller: _companyPhoneController,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: '회사 전화번호',
+            hintText: '02-1234-5678',
+            prefixIcon: Icon(Icons.phone),
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep2() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '담당자 정보',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '배차 담당자 정보를 입력해주세요.',
+          style: TextStyle(color: Colors.grey[600]),
+        ),
+        const SizedBox(height: 24),
+
+        TextFormField(
+          controller: _contactNameController,
+          decoration: const InputDecoration(
+            labelText: '담당자 이름 *',
+            hintText: '김담당',
+            prefixIcon: Icon(Icons.person_outline),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        TextFormField(
+          controller: _contactEmailController,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: '담당자 이메일 *',
+            hintText: 'contact@company.com',
+            prefixIcon: Icon(Icons.email),
+            border: OutlineInputBorder(),
+            helperText: '로그인 ID로 사용됩니다',
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        TextFormField(
+          controller: _contactPhoneController,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: '담당자 전화번호 *',
+            hintText: '010-1234-5678',
+            prefixIcon: Icon(Icons.phone_android),
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep3() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '계정 정보',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '로그인에 사용할 비밀번호를 설정해주세요.',
+          style: TextStyle(color: Colors.grey[600]),
+        ),
+        const SizedBox(height: 24),
+
+        // 이메일 표시 (읽기 전용)
+        TextFormField(
+          initialValue: _contactEmailController.text,
+          enabled: false,
+          decoration: InputDecoration(
+            labelText: '이메일 (로그인 ID)',
+            prefixIcon: const Icon(Icons.email),
+            border: const OutlineInputBorder(),
+            filled: true,
+            fillColor: Colors.grey[100],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        TextFormField(
+          controller: _passwordController,
+          obscureText: _obscurePassword,
+          decoration: InputDecoration(
+            labelText: '비밀번호 *',
+            hintText: '6자 이상',
+            prefixIcon: const Icon(Icons.lock),
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
+              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
             ),
           ),
         ),
+        const SizedBox(height: 16),
+
+        TextFormField(
+          controller: _confirmPasswordController,
+          obscureText: _obscureConfirmPassword,
+          decoration: InputDecoration(
+            labelText: '비밀번호 확인 *',
+            hintText: '비밀번호 재입력',
+            prefixIcon: const Icon(Icons.lock_outline),
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              icon: Icon(_obscureConfirmPassword ? Icons.visibility : Icons.visibility_off),
+              onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // 안내 문구
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.orange[50],
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.orange[200]!),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline, color: Colors.orange[700]),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '회원가입 후 관리자 승인이 필요합니다.\n승인 완료 후 배차 등록이 가능합니다.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.orange[800],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNavigationButtons() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.2),
+            blurRadius: 4,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          if (_currentStep > 0)
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _isLoading ? null : _previousStep,
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('이전'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+            ),
+          if (_currentStep > 0) const SizedBox(width: 12),
+          Expanded(
+            flex: _currentStep > 0 ? 1 : 2,
+            child: ElevatedButton(
+              onPressed: _isLoading ? null : _nextStep,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange[600],
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: _isLoading
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  : Text(
+                      _currentStep < 2 ? '다음' : '가입 신청',
+                      style: const TextStyle(fontSize: 16),
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }

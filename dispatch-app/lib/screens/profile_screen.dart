@@ -7,6 +7,8 @@ import 'statistics_screen.dart';
 import 'verification_screen.dart';
 import 'my_vehicle_screen.dart';
 import 'my_documents_screen.dart';
+import 'notification_settings_screen.dart';
+import 'my_ratings_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -103,6 +105,20 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  leading: const Icon(Icons.star),
+                  title: const Text('내 평가'),
+                  subtitle: const Text('받은 평가 내역 확인'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MyRatingsScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.description),
                   title: const Text('기사 등록 / 서류 관리'),
                   trailing: const Icon(Icons.chevron_right),
@@ -156,12 +172,14 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.settings),
-                  title: const Text('설정'),
+                  leading: const Icon(Icons.notifications),
+                  title: const Text('알림 설정'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('설정 화면 (개발 예정)')),
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const NotificationSettingsScreen(),
+                      ),
                     );
                   },
                 ),

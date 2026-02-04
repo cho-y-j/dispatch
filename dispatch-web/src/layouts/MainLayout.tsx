@@ -48,7 +48,9 @@ export default function MainLayout() {
       { path: '/statistics', label: '통계', icon: BarChart3 },
       { path: '/pricing', label: '단가 관리', icon: CircleDollarSign },
       { path: '/settings', label: '설정', icon: Settings },
-    ] : []),
+    ] : [
+      { path: '/company-statistics', label: '통계', icon: BarChart3 },
+    ]),
   ];
 
   const isActive = (path: string) => location.pathname === path;

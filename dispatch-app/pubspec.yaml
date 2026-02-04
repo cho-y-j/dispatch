@@ -24,8 +24,7 @@ dependencies:
   # 위치
   geolocator: ^13.0.2
 
-  # 지도 - 카카오맵 (웹뷰 방식)
-  webview_flutter: ^4.4.0
+  # 지도 - 카카오맵 네이티브 SDK (Android PlatformView로 직접 구현)
 
   # 카카오내비 연동
   url_launcher: ^6.2.2

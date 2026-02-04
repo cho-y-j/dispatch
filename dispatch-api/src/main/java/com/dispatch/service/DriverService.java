@@ -3,13 +3,16 @@ package com.dispatch.service;
 import com.dispatch.dto.admin.GradeUpdateRequest;
 import com.dispatch.dto.driver.DriverRegisterRequest;
 import com.dispatch.dto.driver.DriverResponse;
+import com.dispatch.dto.driver.DriverSearchResponse;
 import com.dispatch.dto.driver.LocationUpdateRequest;
 import com.dispatch.entity.Driver;
 import com.dispatch.entity.DriverGradeHistory;
 import com.dispatch.entity.Equipment;
 import com.dispatch.entity.User;
 import com.dispatch.exception.CustomException;
+import com.dispatch.repository.DispatchMatchRepository;
 import com.dispatch.repository.DriverGradeHistoryRepository;
+import com.dispatch.repository.DriverRatingRepository;
 import com.dispatch.repository.DriverRepository;
 import com.dispatch.repository.EquipmentRepository;
 import com.dispatch.repository.UserRepository;
@@ -23,6 +26,7 @@ import com.dispatch.dto.verify.VerifyResponse;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Slf4j
@@ -34,6 +38,8 @@ public class DriverService {
     private final UserRepository userRepository;
     private final EquipmentRepository equipmentRepository;
     private final DriverGradeHistoryRepository gradeHistoryRepository;
+    private final DispatchMatchRepository dispatchMatchRepository;
+    private final DriverRatingRepository driverRatingRepository;
     private final StorageService storageService;
     private final NotificationService notificationService;
     private final VerifyService verifyService;
@@ -300,5 +306,73 @@ public class DriverService {
                 storageService.getFileUrl(driver.getDriverLicenseImage()));
 
         return response;
+    }
+
+    /**
+     * 기사 검색 (지정배차용)
+     * 사업자명, 이름, 전화번호, 이메일로 검색
+     */
+    @Transactional(readOnly = true)
+    public List<DriverSearchResponse> searchDrivers(String keyword, Long companyId) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        String searchKeyword = keyword.trim().toLowerCase();
+
+        // 승인된 기사만 검색
+        List<Driver> allDrivers = driverRepository.findByVerificationStatus(Driver.VerificationStatus.VERIFIED);
+
+        List<DriverSearchResponse> results = new ArrayList<>();
+
+        for (Driver driver : allDrivers) {
+            User user = driver.getUser();
+            boolean matches = false;
+
+            // 이름 검색
+            if (user.getName() != null && user.getName().toLowerCase().contains(searchKeyword)) {
+                matches = true;
+            }
+            // 이메일 검색
+            if (!matches && user.getEmail() != null && user.getEmail().toLowerCase().contains(searchKeyword)) {
+                matches = true;
+            }
+            // 전화번호 검색
+            if (!matches && user.getPhone() != null && user.getPhone().contains(searchKeyword)) {
+                matches = true;
+            }
+            // 사업자명 검색
+            if (!matches && driver.getBusinessName() != null && driver.getBusinessName().toLowerCase().contains(searchKeyword)) {
+                matches = true;
+            }
+
+            if (matches) {
+                // 해당 발주처와 함께 작업한 횟수 계산
+                Integer workCount = 0;
+                if (companyId != null) {
+                    workCount = dispatchMatchRepository.countCompletedByDriverIdAndCompanyId(driver.getId(), companyId);
+                }
+
+                // 평균 평점과 총 평가 수 조회
+                Double avgRating = driverRatingRepository.getAverageRatingByDriverId(driver.getId());
+                Integer totalRatings = driverRatingRepository.countByDriverId(driver.getId());
+
+                results.add(DriverSearchResponse.builder()
+                        .id(driver.getId())
+                        .name(user.getName())
+                        .businessName(driver.getBusinessName())
+                        .email(user.getEmail())
+                        .maskedPhone(DriverSearchResponse.maskPhone(user.getPhone()))
+                        .averageRating(avgRating != null ? avgRating : 0.0)
+                        .totalRatings(totalRatings != null ? totalRatings : 0)
+                        .workCountWithCompany(workCount != null ? workCount : 0)
+                        .build());
+            }
+        }
+
+        // 함께 작업한 횟수가 많은 순으로 정렬
+        results.sort((a, b) -> b.getWorkCountWithCompany().compareTo(a.getWorkCountWithCompany()));
+
+        return results;
     }
 }

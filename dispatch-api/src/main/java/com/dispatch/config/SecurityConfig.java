@@ -67,6 +67,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/dispatches/create").hasAnyRole("STAFF", "ADMIN", "COMPANY")
                         // 기사 전용 (검증 포함)
                         .requestMatchers("/api/drivers/verifications/**").hasAnyRole("DRIVER", "ADMIN")
+                        .requestMatchers("/api/drivers/available").hasAnyRole("COMPANY", "STAFF", "ADMIN")  // 지정 배차용 기사 목록
+                        .requestMatchers("/api/drivers/search").hasAnyRole("COMPANY", "STAFF", "ADMIN")  // 지정 배차용 기사 검색
                         .requestMatchers("/api/drivers/**").hasAnyRole("DRIVER", "ADMIN")
                         // 발주처 전용
                         .requestMatchers("/api/companies/my/**").hasAnyRole("COMPANY", "STAFF")

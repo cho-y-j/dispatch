@@ -252,7 +252,7 @@ export default function WorkReportsPage() {
                       >
                         상세
                       </button>
-                      {!isAdmin && !report.companyConfirmed && report.clientSignature && (
+                      {!isAdmin && !report.companyConfirmed && (
                         <button
                           onClick={() => handleOpenSign(report)}
                           className="text-green-600 hover:text-green-900"
@@ -296,28 +296,16 @@ export default function WorkReportsPage() {
 }
 
 function SignatureStatus({ report }: { report: WorkReport }) {
-  const hasDriver = !!report.driverSignature;
-  const hasClient = !!report.clientSignature;
+  const hasSigned = !!report.clientSignature || report.companyConfirmed;
 
   return (
-    <div className="flex items-center gap-1">
-      <span
-        className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
-          hasDriver ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-        }`}
-        title="기사 서명"
-      >
-        기사 {hasDriver ? '완료' : '-'}
-      </span>
-      <span
-        className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
-          hasClient ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-        }`}
-        title="현장 서명"
-      >
-        현장 {hasClient ? '완료' : '-'}
-      </span>
-    </div>
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
+        hasSigned ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+      }`}
+    >
+      {hasSigned ? '서명 완료' : '서명 대기'}
+    </span>
   );
 }
 
@@ -456,27 +444,13 @@ function WorkReportDetailModal({
             expanded={expanded.signatures}
             onToggle={() => setExpanded({ ...expanded, signatures: !expanded.signatures })}
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Driver Signature */}
+            <div className="flex justify-center">
+              {/* 발주처 서명 */}
               <SignatureCard
-                label="기사 서명"
-                signature={report.driverSignature}
-                signedAt={report.driverSignedAt}
-                signerName={report.driverName}
-              />
-              {/* Client Signature */}
-              <SignatureCard
-                label="현장 담당자 서명"
+                label="발주처 서명"
                 signature={report.clientSignature}
                 signedAt={report.clientSignedAt}
                 signerName={report.clientName}
-              />
-              {/* Company Signature */}
-              <SignatureCard
-                label="발주처 확인"
-                signature={report.companySignature}
-                signedAt={report.companySignedAt}
-                signerName={report.companySignedBy}
                 confirmed={report.companyConfirmed}
               />
             </div>
@@ -583,12 +557,20 @@ function SignatureCard({
 }) {
   const hasSignature = !!signature || confirmed;
 
+  // 서명 데이터를 data URL 형식으로 변환 (모바일에서 접두사 없이 base64만 보내는 경우 처리)
+  const getSignatureDataUrl = (sig: string): string => {
+    if (sig.startsWith('data:')) {
+      return sig;
+    }
+    return `data:image/png;base64,${sig}`;
+  };
+
   return (
     <div className={`border rounded-lg p-4 ${hasSignature ? 'bg-green-50 border-green-200' : 'bg-gray-50'}`}>
       <div className="text-sm font-medium text-gray-700 mb-2">{label}</div>
       {signature ? (
         <div className="bg-white rounded border p-2 mb-2">
-          <img src={signature} alt={label} className="max-h-24 mx-auto" />
+          <img src={getSignatureDataUrl(signature)} alt={label} className="max-h-24 mx-auto" />
         </div>
       ) : confirmed ? (
         <div className="flex items-center justify-center py-4 text-green-600">

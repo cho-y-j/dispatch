@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -40,7 +41,8 @@ public class EquipmentService {
     @Transactional
     public DriverResponse.EquipmentInfo addEquipment(Long userId, Equipment.EquipmentType type,
                                                       String model, String tonnage,
-                                                      Double maxHeight, String vehicleNumber) {
+                                                      Double maxHeight, String vehicleNumber,
+                                                      Integer productionYear, LocalDate registrationDate) {
         Driver driver = driverRepository.findByUserId(userId)
                 .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
 
@@ -51,11 +53,14 @@ public class EquipmentService {
                 .tonnage(tonnage)
                 .maxHeight(maxHeight)
                 .vehicleNumber(vehicleNumber)
+                .productionYear(productionYear)
+                .registrationDate(registrationDate)
                 .status(Equipment.EquipmentStatus.ACTIVE)
                 .build();
 
         Equipment saved = equipmentRepository.save(equipment);
-        log.info("Equipment added: equipmentId={}, driverId={}, type={}", saved.getId(), driver.getId(), type);
+        log.info("Equipment added: equipmentId={}, driverId={}, type={}, productionYear={}",
+                saved.getId(), driver.getId(), type, productionYear);
 
         return toEquipmentInfo(saved);
     }
@@ -153,6 +158,8 @@ public class EquipmentService {
                 .tonnage(e.getTonnage())
                 .maxHeight(e.getMaxHeight())
                 .vehicleNumber(e.getVehicleNumber())
+                .productionYear(e.getProductionYear())
+                .registrationDate(e.getRegistrationDate())
                 .status(e.getStatus())
                 .images(images)
                 .build();

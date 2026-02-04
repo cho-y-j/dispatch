@@ -45,6 +45,27 @@ public class User {
     @JoinColumn(name = "company_id")
     private Company company;
 
+    // 알림 설정
+    @Column(name = "push_enabled")
+    @Builder.Default
+    private Boolean pushEnabled = true;
+
+    @Column(name = "new_dispatch_alert")
+    @Builder.Default
+    private Boolean newDispatchAlert = true;
+
+    @Column(name = "dispatch_status_alert")
+    @Builder.Default
+    private Boolean dispatchStatusAlert = true;
+
+    @Column(name = "chat_alert")
+    @Builder.Default
+    private Boolean chatAlert = true;
+
+    @Column(name = "marketing_alert")
+    @Builder.Default
+    private Boolean marketingAlert = false;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;
