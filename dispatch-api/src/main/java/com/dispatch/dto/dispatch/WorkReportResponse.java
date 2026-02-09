@@ -93,12 +93,12 @@ public class WorkReportResponse {
                 // 발주처 정보
                 .companyId(dispatch.getCompany() != null ? dispatch.getCompany().getId() : null)
                 .companyName(dispatch.getCompany() != null ? dispatch.getCompany().getName() : null)
-                .staffName(dispatch.getStaff().getName())
-                .staffPhone(dispatch.getStaff().getPhone())
+                .staffName(dispatch.getRequester().getName())
+                .staffPhone(dispatch.getRequester().getPhone())
                 // 기사 정보
-                .driverId(match.getDriver().getId())
-                .driverName(match.getDriver().getUser().getName())
-                .driverPhone(match.getDriver().getUser().getPhone())
+                .driverId(match.getExecutor().getId())
+                .driverName(match.getExecutor().getName())
+                .driverPhone(match.getExecutor().getPhone())
                 // 요금
                 .originalPrice(dispatch.getPrice())
                 .finalPrice(match.getFinalPrice())

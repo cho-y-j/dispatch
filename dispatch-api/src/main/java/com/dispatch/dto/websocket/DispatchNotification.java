@@ -68,14 +68,14 @@ public class DispatchNotification {
                 .status(dispatch.getStatus().name());
 
         // 매칭된 기사 정보가 있으면 추가
-        if (match != null && match.getDriver() != null) {
-            var driver = match.getDriver();
-            builder.driverId(driver.getId())
-                   .driverName(driver.getUser().getName())
-                   .driverPhone(driver.getUser().getPhone());
+        if (match != null && match.getExecutor() != null) {
+            var executor = match.getExecutor();
+            builder.driverId(executor.getId())
+                   .driverName(executor.getName())
+                   .driverPhone(executor.getPhone());
 
-            if (driver.getEquipments() != null && !driver.getEquipments().isEmpty()) {
-                builder.vehicleNumber(driver.getEquipments().get(0).getVehicleNumber());
+            if (match.getEquipment() != null) {
+                builder.vehicleNumber(match.getEquipment().getVehicleNumber());
             }
         }
 

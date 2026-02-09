@@ -68,16 +68,16 @@ public class NotificationService {
 
         // WebSocket
         messagingTemplate.convertAndSendToUser(
-                dispatch.getStaff().getEmail(),
+                dispatch.getRequester().getEmail(),
                 "/queue/notifications",
                 message
         );
 
         // FCM 푸시 알림 - 직원에게
         Map<String, String> data = createDispatchData(dispatch);
-        fcmService.sendToUser(dispatch.getStaff().getId(), title, body, data);
+        fcmService.sendToUser(dispatch.getRequester().getId(), title, body, data);
 
-        log.info("Dispatch accepted notification sent to staff: {}", dispatch.getStaff().getEmail());
+        log.info("Dispatch accepted notification sent to staff: {}", dispatch.getRequester().getEmail());
     }
 
     /**
@@ -100,16 +100,16 @@ public class NotificationService {
 
         // WebSocket
         messagingTemplate.convertAndSendToUser(
-                dispatch.getStaff().getEmail(),
+                dispatch.getRequester().getEmail(),
                 "/queue/notifications",
                 message
         );
 
         // FCM 푸시 알림 - 직원에게
         Map<String, String> data = createDispatchData(dispatch);
-        fcmService.sendToUser(dispatch.getStaff().getId(), title, body, data);
+        fcmService.sendToUser(dispatch.getRequester().getId(), title, body, data);
 
-        log.info("Driver arrived notification sent to staff: {}", dispatch.getStaff().getEmail());
+        log.info("Driver arrived notification sent to staff: {}", dispatch.getRequester().getEmail());
     }
 
     /**
@@ -132,16 +132,16 @@ public class NotificationService {
 
         // WebSocket
         messagingTemplate.convertAndSendToUser(
-                dispatch.getStaff().getEmail(),
+                dispatch.getRequester().getEmail(),
                 "/queue/notifications",
                 message
         );
 
         // FCM 푸시 알림 - 직원에게
         Map<String, String> data = createDispatchData(dispatch);
-        fcmService.sendToUser(dispatch.getStaff().getId(), title, body, data);
+        fcmService.sendToUser(dispatch.getRequester().getId(), title, body, data);
 
-        log.info("Dispatch completed notification sent to staff: {}", dispatch.getStaff().getEmail());
+        log.info("Dispatch completed notification sent to staff: {}", dispatch.getRequester().getEmail());
     }
 
     /**
@@ -166,20 +166,20 @@ public class NotificationService {
 
         // 직원에게 (WebSocket + FCM)
         messagingTemplate.convertAndSendToUser(
-                dispatch.getStaff().getEmail(),
+                dispatch.getRequester().getEmail(),
                 "/queue/notifications",
                 message
         );
-        fcmService.sendToUser(dispatch.getStaff().getId(), title, body, data);
+        fcmService.sendToUser(dispatch.getRequester().getId(), title, body, data);
 
         // 매칭된 기사가 있으면 기사에게도 (WebSocket + FCM)
-        if (match != null && match.getDriver() != null) {
+        if (match != null && match.getExecutor() != null) {
             messagingTemplate.convertAndSendToUser(
-                    match.getDriver().getUser().getEmail(),
+                    match.getExecutor().getEmail(),
                     "/queue/notifications",
                     message
             );
-            fcmService.sendToUser(match.getDriver().getUser().getId(), title, body, data);
+            fcmService.sendToUser(match.getExecutor().getId(), title, body, data);
         }
 
         log.info("Dispatch cancelled notification sent: dispatchId={}", dispatch.getId());
@@ -258,7 +258,7 @@ public class NotificationService {
         );
 
         messagingTemplate.convertAndSendToUser(
-                dispatch.getStaff().getEmail(),
+                dispatch.getRequester().getEmail(),
                 "/queue/location",
                 message
         );

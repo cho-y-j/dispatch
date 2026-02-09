@@ -1,9 +1,6 @@
 package com.dispatch.service;
 
-import com.dispatch.entity.DispatchMatch;
-import com.dispatch.entity.DispatchRequest;
-import com.dispatch.entity.Driver;
-import com.dispatch.entity.Equipment;
+import com.dispatch.entity.*;
 import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.kernel.colors.ColorConstants;
@@ -58,7 +55,8 @@ public class PdfGenerationService {
      */
     public String generateWorkReport(DispatchMatch match) throws IOException {
         DispatchRequest request = match.getRequest();
-        Driver driver = match.getDriver();
+        User executor = match.getExecutor();
+        DriverGroup driverGroup = match.getDriverGroup();
         Equipment equipment = match.getEquipment();
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -81,7 +79,7 @@ public class PdfGenerationService {
             addDispatchInfo(document, font, request);
 
             // 4. 장비 정보
-            addEquipmentInfo(document, font, equipment, driver);
+            addEquipmentInfo(document, font, equipment, executor, driverGroup);
 
             // 5. 작업 내용
             addWorkDetails(document, font, request, match);
@@ -187,23 +185,23 @@ public class PdfGenerationService {
         document.add(table);
     }
 
-    private void addEquipmentInfo(Document document, PdfFont font, Equipment equipment, Driver driver) {
+    private void addEquipmentInfo(Document document, PdfFont font, Equipment equipment, User executor, DriverGroup driverGroup) {
         document.add(createSectionTitle("장비 및 기사 정보", font));
 
         Table table = new Table(UnitValue.createPercentArray(new float[]{1, 2, 1, 2}))
                 .useAllAvailableWidth()
                 .setMarginBottom(20);
 
-        addTableRow(table, font, "기사명", driver.getUser().getName());
-        addTableRow(table, font, "연락처", driver.getUser().getPhone());
+        addTableRow(table, font, "기사명", executor.getName());
+        addTableRow(table, font, "연락처", executor.getPhone());
         addTableRow(table, font, "장비종류", getEquipmentTypeName(equipment.getType()));
         addTableRow(table, font, "차량번호", equipment.getVehicleNumber());
         if (equipment.getModel() != null) {
             addTableRow(table, font, "모델명", equipment.getModel());
             addTableRow(table, font, "최대높이", equipment.getMaxHeight() != null ? equipment.getMaxHeight() + "m" : "-");
         }
-        addTableRow(table, font, "사업자명", driver.getBusinessName() != null ? driver.getBusinessName() : "-");
-        addTableRow(table, font, "사업자번호", driver.getBusinessRegistrationNumber() != null ? driver.getBusinessRegistrationNumber() : "-");
+        addTableRow(table, font, "사업자명", driverGroup != null && driverGroup.getBusinessName() != null ? driverGroup.getBusinessName() : "-");
+        addTableRow(table, font, "사업자번호", driverGroup != null && driverGroup.getBusinessRegistrationNumber() != null ? driverGroup.getBusinessRegistrationNumber() : "-");
 
         document.add(table);
     }
@@ -286,7 +284,7 @@ public class PdfGenerationService {
                 driverCell.add(new Paragraph("[서명 이미지]").setFont(font).setTextAlignment(TextAlignment.CENTER));
             }
         }
-        driverCell.add(new Paragraph(match.getDriver().getUser().getName())
+        driverCell.add(new Paragraph(match.getExecutor().getName())
                 .setFont(font)
                 .setTextAlignment(TextAlignment.CENTER)
                 .setMarginTop(5));

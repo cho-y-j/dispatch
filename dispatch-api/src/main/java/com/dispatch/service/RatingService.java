@@ -56,7 +56,7 @@ public class RatingService {
 
         DriverRating rating = DriverRating.builder()
                 .dispatchId(dispatchId)
-                .driverId(match.getDriver().getId())
+                .driverId(match.getExecutor().getId())
                 .companyId(companyId)
                 .raterUserId(raterUserId)
                 .rating(request.getRating())
@@ -66,10 +66,10 @@ public class RatingService {
         ratingRepository.save(rating);
 
         // 기사 평균 별점 업데이트
-        updateDriverAverageRating(match.getDriver().getId());
+        updateDriverAverageRating(match.getExecutor().getId());
 
         log.info("Rating created: dispatchId={}, driverId={}, rating={}",
-                dispatchId, match.getDriver().getId(), request.getRating());
+                dispatchId, match.getExecutor().getId(), request.getRating());
 
         return buildRatingResponse(rating);
     }

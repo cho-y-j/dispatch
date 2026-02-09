@@ -20,9 +20,10 @@ public class Equipment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // 장비는 조직(DriverGroup) 소유
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "driver_id", nullable = false)
-    private Driver driver;
+    @JoinColumn(name = "driver_group_id", nullable = false)
+    private DriverGroup driverGroup;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

@@ -23,10 +23,10 @@ public class DispatchRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 배차 요청자 (직원)
+    // 배차 요청자 (Master 또는 Sub 모두 가능)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "staff_id", nullable = false)
-    private User staff;
+    @JoinColumn(name = "requester_id", nullable = false)
+    private User requester;
 
     // 발주처 (업체)
     @ManyToOne(fetch = FetchType.LAZY)

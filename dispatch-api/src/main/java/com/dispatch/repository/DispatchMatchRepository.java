@@ -2,7 +2,8 @@ package com.dispatch.repository;
 
 import com.dispatch.entity.DispatchMatch;
 import com.dispatch.entity.DispatchRequest;
-import com.dispatch.entity.Driver;
+import com.dispatch.entity.DriverGroup;
+import com.dispatch.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,25 +17,36 @@ public interface DispatchMatchRepository extends JpaRepository<DispatchMatch, Lo
 
     Optional<DispatchMatch> findByRequest(DispatchRequest request);
 
-    List<DispatchMatch> findByDriver(Driver driver);
+    // 조직(DriverGroup) 기준 조회
+    List<DispatchMatch> findByDriverGroup(DriverGroup driverGroup);
 
-    List<DispatchMatch> findByDriverAndStatus(Driver driver, DispatchMatch.MatchStatus status);
+    List<DispatchMatch> findByDriverGroupAndStatus(DriverGroup driverGroup, DispatchMatch.MatchStatus status);
 
-    @Query("SELECT m FROM DispatchMatch m WHERE m.driver = :driver ORDER BY m.matchedAt DESC")
-    List<DispatchMatch> findByDriverOrderByMatchedAtDesc(@Param("driver") Driver driver);
+    @Query("SELECT m FROM DispatchMatch m WHERE m.driverGroup = :driverGroup ORDER BY m.matchedAt DESC")
+    List<DispatchMatch> findByDriverGroupOrderByMatchedAtDesc(@Param("driverGroup") DriverGroup driverGroup);
 
-    @Query("SELECT m FROM DispatchMatch m WHERE m.driver = :driver AND m.status NOT IN ('COMPLETED', 'SIGNED', 'CANCELLED')")
-    List<DispatchMatch> findActiveMatchesByDriver(@Param("driver") Driver driver);
+    @Query("SELECT m FROM DispatchMatch m WHERE m.driverGroup.id = :driverGroupId ORDER BY m.matchedAt DESC")
+    List<DispatchMatch> findByDriverGroupId(@Param("driverGroupId") Long driverGroupId);
 
-    @Query("SELECT m FROM DispatchMatch m WHERE m.driver = :driver AND m.status IN ('EN_ROUTE', 'ARRIVED', 'WORKING') ORDER BY m.matchedAt DESC")
-    Optional<DispatchMatch> findActiveMatchByDriver(@Param("driver") Driver driver);
+    // 실제 수행자(executor) 기준 조회
+    List<DispatchMatch> findByExecutor(User executor);
 
+    List<DispatchMatch> findByExecutorAndStatus(User executor, DispatchMatch.MatchStatus status);
+
+    @Query("SELECT m FROM DispatchMatch m WHERE m.executor = :executor AND m.status NOT IN ('COMPLETED', 'SIGNED', 'CANCELLED')")
+    List<DispatchMatch> findActiveMatchesByExecutor(@Param("executor") User executor);
+
+    @Query("SELECT m FROM DispatchMatch m WHERE m.executor = :executor AND m.status IN ('EN_ROUTE', 'ARRIVED', 'WORKING') ORDER BY m.matchedAt DESC")
+    Optional<DispatchMatch> findActiveMatchByExecutor(@Param("executor") User executor);
+
+    @Query("SELECT m FROM DispatchMatch m WHERE m.executor.id = :executorId ORDER BY m.matchedAt DESC")
+    List<DispatchMatch> findByExecutorId(@Param("executorId") Long executorId);
+
+    // 배차 요청 기준 조회
     @Query("SELECT m FROM DispatchMatch m WHERE m.request.id = :dispatchId")
     Optional<DispatchMatch> findByDispatchRequestId(@Param("dispatchId") Long dispatchId);
 
-    @Query("SELECT m FROM DispatchMatch m WHERE m.driver.id = :driverId ORDER BY m.matchedAt DESC")
-    List<DispatchMatch> findByDriverId(@Param("driverId") Long driverId);
-
+    // 상태 기준 조회
     List<DispatchMatch> findByStatusIn(List<DispatchMatch.MatchStatus> statuses);
 
     @Query("SELECT m FROM DispatchMatch m WHERE m.status IN :statuses ORDER BY m.completedAt DESC")

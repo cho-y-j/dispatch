@@ -40,10 +40,20 @@ public class User {
     @Column(nullable = false)
     private UserStatus status;
 
+    // 조직 내 역할 (MASTER: 관리자+작업자, SUB: 작업자만)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "org_role")
+    private OrgRole orgRole;
+
     // 발주처 직원인 경우 소속 회사
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id")
     private Company company;
+
+    // 기사인 경우 소속 운송사/팀
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "driver_group_id")
+    private DriverGroup driverGroup;
 
     @CreationTimestamp
     @Column(updatable = false)
@@ -64,5 +74,10 @@ public class User {
         APPROVED,   // 승인됨
         REJECTED,   // 거절됨
         SUSPENDED   // 정지됨
+    }
+
+    public enum OrgRole {
+        MASTER,     // 조직 관리자 (관리 + 현장 작업 가능)
+        SUB         // 조직 멤버 (현장 작업만 가능)
     }
 }

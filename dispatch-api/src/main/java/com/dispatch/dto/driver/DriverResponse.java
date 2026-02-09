@@ -1,6 +1,7 @@
 package com.dispatch.dto.driver;
 
 import com.dispatch.entity.Driver;
+import com.dispatch.entity.DriverGroup;
 import com.dispatch.entity.Equipment;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -64,18 +65,23 @@ public class DriverResponse {
     }
 
     public static DriverResponse from(Driver driver) {
-        List<EquipmentInfo> equipmentInfos = driver.getEquipments().stream()
-                .map(e -> EquipmentInfo.builder()
-                        .id(e.getId())
-                        .type(e.getType())
-                        .typeName(e.getType().getDisplayName())
-                        .model(e.getModel())
-                        .tonnage(e.getTonnage())
-                        .maxHeight(e.getMaxHeight())
-                        .vehicleNumber(e.getVehicleNumber())
-                        .status(e.getStatus())
-                        .build())
-                .toList();
+        DriverGroup driverGroup = driver.getUser() != null ? driver.getUser().getDriverGroup() : null;
+
+        List<EquipmentInfo> equipmentInfos = List.of();
+        if (driverGroup != null && driverGroup.getEquipments() != null) {
+            equipmentInfos = driverGroup.getEquipments().stream()
+                    .map(e -> EquipmentInfo.builder()
+                            .id(e.getId())
+                            .type(e.getType())
+                            .typeName(e.getType().getDisplayName())
+                            .model(e.getModel())
+                            .tonnage(e.getTonnage())
+                            .maxHeight(e.getMaxHeight())
+                            .vehicleNumber(e.getVehicleNumber())
+                            .status(e.getStatus())
+                            .build())
+                    .toList();
+        }
 
         return DriverResponse.builder()
                 .id(driver.getId())
@@ -83,9 +89,9 @@ public class DriverResponse {
                 .name(driver.getUser().getName())
                 .email(driver.getUser().getEmail())
                 .phone(driver.getUser().getPhone())
-                .businessRegistrationNumber(driver.getBusinessRegistrationNumber())
-                .businessName(driver.getBusinessName())
-                .businessRegistrationImage(driver.getBusinessRegistrationImage())
+                .businessRegistrationNumber(driverGroup != null ? driverGroup.getBusinessRegistrationNumber() : null)
+                .businessName(driverGroup != null ? driverGroup.getBusinessName() : null)
+                .businessRegistrationImage(driverGroup != null ? driverGroup.getBusinessRegistrationImage() : null)
                 .driverLicenseNumber(driver.getDriverLicenseNumber())
                 .driverLicenseImage(driver.getDriverLicenseImage())
                 .verificationStatus(driver.getVerificationStatus())

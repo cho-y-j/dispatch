@@ -38,7 +38,7 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
         DispatchRequest dispatch = DispatchRequest.builder()
-                .staff(staff)
+                .requester(staff)
                 .siteAddress(request.getSiteAddress())
                 .siteDetail(request.getSiteDetail())
                 .latitude(request.getLatitude())
@@ -72,7 +72,7 @@ public class DispatchService {
         User staff = userRepository.findById(staffId)
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
-        return dispatchRequestRepository.findByStaff(staff).stream()
+        return dispatchRequestRepository.findByRequester(staff).stream()
                 .map(request -> {
                     DispatchMatch match = dispatchMatchRepository.findByRequest(request).orElse(null);
                     return DispatchResponse.from(request, match);
@@ -109,11 +109,19 @@ public class DispatchService {
 
     @Transactional
     public DispatchResponse acceptDispatch(Long userId, Long dispatchId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
         Driver driver = driverRepository.findByUserId(userId)
                 .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
 
         if (driver.getVerificationStatus() != Driver.VerificationStatus.VERIFIED) {
             throw CustomException.forbidden("검증이 완료되지 않아 배차를 수락할 수 없습니다");
+        }
+
+        DriverGroup driverGroup = user.getDriverGroup();
+        if (driverGroup == null) {
+            throw CustomException.badRequest("소속 운송사/팀이 없습니다");
         }
 
         DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
@@ -123,17 +131,18 @@ public class DispatchService {
             throw CustomException.conflict("이미 처리된 배차입니다");
         }
 
-        // 기사의 장비 중 매칭되는 장비 찾기
-        Equipment equipment = driver.getEquipments().stream()
+        // 소속 조직의 장비 중 매칭되는 장비 찾기
+        Equipment equipment = driverGroup.getEquipments().stream()
                 .filter(e -> e.getType() == dispatch.getEquipmentType())
                 .filter(e -> e.getStatus() == Equipment.EquipmentStatus.ACTIVE)
                 .findFirst()
                 .orElseThrow(() -> CustomException.badRequest("해당 장비 타입을 보유하고 있지 않습니다"));
 
-        // 매칭 생성
+        // 매칭 생성 - 조직(driverGroup) + 수행자(user)
         DispatchMatch match = DispatchMatch.builder()
                 .request(dispatch)
-                .driver(driver)
+                .driverGroup(driverGroup)
+                .executor(user)
                 .equipment(equipment)
                 .matchedAt(LocalDateTime.now())
                 .status(DispatchMatch.MatchStatus.ACCEPTED)
@@ -286,7 +295,7 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
         // 권한 확인 - 해당 발주처 소속 직원인지
-        if (!dispatch.getStaff().getId().equals(userId) &&
+        if (!dispatch.getRequester().getId().equals(userId) &&
             !dispatch.getCompany().getEmployees().stream()
                 .anyMatch(e -> e.getId().equals(userId))) {
             throw CustomException.forbidden("이 배차를 확인할 권한이 없습니다");
@@ -362,7 +371,7 @@ public class DispatchService {
         Driver driver = driverRepository.findByUserId(userId)
                 .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
 
-        return dispatchMatchRepository.findByDriverOrderByMatchedAtDesc(driver).stream()
+        return dispatchMatchRepository.findByExecutorId(driver.getUser().getId()).stream()
                 .map(match -> DispatchResponse.from(match.getRequest(), match))
                 .toList();
     }
@@ -382,7 +391,7 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
         // 권한 확인 (직원 본인 또는 관리자)
-        if (!dispatch.getStaff().getId().equals(userId)) {
+        if (!dispatch.getRequester().getId().equals(userId)) {
             throw CustomException.forbidden("배차를 취소할 권한이 없습니다");
         }
 
@@ -406,16 +415,13 @@ public class DispatchService {
     }
 
     private DispatchMatch getMatchForDriver(Long userId, Long dispatchId) {
-        Driver driver = driverRepository.findByUserId(userId)
-                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
-
         DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
         DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
                 .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
 
-        if (!match.getDriver().getId().equals(driver.getId())) {
+        if (!match.getExecutor().getId().equals(userId)) {
             throw CustomException.forbidden("해당 배차에 대한 권한이 없습니다");
         }
 

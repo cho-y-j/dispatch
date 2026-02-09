@@ -4,12 +4,10 @@ import com.dispatch.dto.admin.GradeUpdateRequest;
 import com.dispatch.dto.driver.DriverRegisterRequest;
 import com.dispatch.dto.driver.DriverResponse;
 import com.dispatch.dto.driver.LocationUpdateRequest;
-import com.dispatch.entity.Driver;
-import com.dispatch.entity.DriverGradeHistory;
-import com.dispatch.entity.Equipment;
-import com.dispatch.entity.User;
+import com.dispatch.entity.*;
 import com.dispatch.exception.CustomException;
 import com.dispatch.repository.DriverGradeHistoryRepository;
+import com.dispatch.repository.DriverGroupRepository;
 import com.dispatch.repository.DriverRepository;
 import com.dispatch.repository.EquipmentRepository;
 import com.dispatch.repository.UserRepository;
@@ -30,6 +28,7 @@ import java.util.List;
 public class DriverService {
 
     private final DriverRepository driverRepository;
+    private final DriverGroupRepository driverGroupRepository;
     private final UserRepository userRepository;
     private final EquipmentRepository equipmentRepository;
     private final DriverGradeHistoryRepository gradeHistoryRepository;
@@ -64,10 +63,38 @@ public class DriverService {
             }
         }
 
+        // DriverGroup 생성/조회 (소속 운송사/팀)
+        DriverGroup driverGroup = user.getDriverGroup();
+        if (driverGroup == null) {
+            // 1인 차주: 본인이 Master인 DriverGroup 자동 생성
+            driverGroup = DriverGroup.builder()
+                    .name(request.getBusinessName() != null ? request.getBusinessName() : user.getName() + " 운송")
+                    .businessRegistrationNumber(request.getBusinessRegistrationNumber())
+                    .businessName(request.getBusinessName())
+                    .verificationStatus(DriverGroup.VerificationStatus.PENDING)
+                    .verificationMessage(verificationMessage)
+                    .status(DriverGroup.DriverGroupStatus.PENDING)
+                    .build();
+            driverGroupRepository.save(driverGroup);
+
+            user.setDriverGroup(driverGroup);
+            user.setOrgRole(User.OrgRole.MASTER);
+            userRepository.save(user);
+
+            log.info("DriverGroup created: userId={}, groupId={}", userId, driverGroup.getId());
+        } else {
+            // 기존 DriverGroup 정보 업데이트
+            if (request.getBusinessRegistrationNumber() != null) {
+                driverGroup.setBusinessRegistrationNumber(request.getBusinessRegistrationNumber());
+            }
+            if (request.getBusinessName() != null) {
+                driverGroup.setBusinessName(request.getBusinessName());
+            }
+            driverGroup.setVerificationMessage(verificationMessage);
+        }
+
         if (isUpdate) {
             // 기존 기사 정보 업데이트
-            driver.setBusinessRegistrationNumber(request.getBusinessRegistrationNumber());
-            driver.setBusinessName(request.getBusinessName());
             driver.setDriverLicenseNumber(request.getDriverLicenseNumber());
             driver.setVerificationMessage(verificationMessage);
             log.info("Driver updated: userId={}, driverId={}", userId, driver.getId());
@@ -75,8 +102,6 @@ public class DriverService {
             // 기사 정보 생성
             driver = Driver.builder()
                     .user(user)
-                    .businessRegistrationNumber(request.getBusinessRegistrationNumber())
-                    .businessName(request.getBusinessName())
                     .driverLicenseNumber(request.getDriverLicenseNumber())
                     .verificationStatus(Driver.VerificationStatus.PENDING)
                     .verificationMessage(verificationMessage)
@@ -86,10 +111,10 @@ public class DriverService {
             log.info("Driver registered: userId={}, driverId={}", userId, driver.getId());
         }
 
-        // 장비 정보 생성 (기존에 없는 경우)
-        if (request.getEquipmentType() != null && driver.getEquipments().isEmpty()) {
+        // 장비 정보 생성 (기존에 없는 경우) - 장비는 DriverGroup 소유
+        if (request.getEquipmentType() != null && driverGroup.getEquipments().isEmpty()) {
             Equipment equipment = Equipment.builder()
-                    .driver(driver)
+                    .driverGroup(driverGroup)
                     .type(request.getEquipmentType())
                     .model(request.getEquipmentModel())
                     .tonnage(request.getTonnage())
@@ -99,7 +124,7 @@ public class DriverService {
                     .build();
 
             equipmentRepository.save(equipment);
-            driver.getEquipments().add(equipment);
+            driverGroup.getEquipments().add(equipment);
         }
 
         return DriverResponse.from(driver);
@@ -108,9 +133,12 @@ public class DriverService {
     @Transactional
     public DriverResponse uploadBusinessRegistration(Long userId, MultipartFile file) {
         Driver driver = getDriverByUserId(userId);
+        DriverGroup driverGroup = driver.getUser().getDriverGroup();
 
         String filePath = fileStorageService.storeFile(file, "business-registration");
-        driver.setBusinessRegistrationImage(filePath);
+        if (driverGroup != null) {
+            driverGroup.setBusinessRegistrationImage(filePath);
+        }
 
         // 검증 상태 업데이트
         updateVerificationStatus(driver);
@@ -268,8 +296,11 @@ public class DriverService {
     }
 
     private void updateVerificationStatus(Driver driver) {
-        // 사업자등록증과 운전면허증 모두 업로드 완료 시 검증 대기 상태로 변경
-        if (driver.getBusinessRegistrationImage() != null &&
+        // 사업자등록증(DriverGroup)과 운전면허증(Driver) 모두 업로드 완료 시 검증 대기 상태로 변경
+        DriverGroup driverGroup = driver.getUser().getDriverGroup();
+        boolean hasBusinessImage = driverGroup != null && driverGroup.getBusinessRegistrationImage() != null;
+
+        if (hasBusinessImage &&
             driver.getDriverLicenseImage() != null &&
             driver.getVerificationStatus() == Driver.VerificationStatus.PENDING) {
 

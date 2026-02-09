@@ -52,7 +52,7 @@ public class WebSocketController {
             driverRepository.save(driver);
 
             // 현재 진행 중인 배차가 있으면 직원에게 위치 알림
-            dispatchMatchRepository.findActiveMatchByDriver(driver).ifPresent(match -> {
+            dispatchMatchRepository.findActiveMatchByExecutor(driver.getUser()).ifPresent(match -> {
                 DispatchRequest dispatch = match.getRequest();
                 LocationUpdate update = LocationUpdate.of(
                         driver.getId(),

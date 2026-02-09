@@ -178,7 +178,7 @@ public class StatisticsService {
     }
 
     private DriverStatistics buildDriverStatistics(Driver driver) {
-        List<DispatchMatch> matches = dispatchMatchRepository.findByDriverId(driver.getId());
+        List<DispatchMatch> matches = dispatchMatchRepository.findByExecutorId(driver.getUser().getId());
 
         int completed = (int) matches.stream()
                 .filter(m -> m.getStatus() == DispatchMatch.MatchStatus.COMPLETED ||

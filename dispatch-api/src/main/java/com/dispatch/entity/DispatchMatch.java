@@ -25,9 +25,15 @@ public class DispatchMatch {
     @JoinColumn(name = "request_id", nullable = false)
     private DispatchRequest request;
 
+    // 할당된 조직 (운송사/팀)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "driver_id", nullable = false)
-    private Driver driver;
+    @JoinColumn(name = "driver_group_id", nullable = false)
+    private DriverGroup driverGroup;
+
+    // 실제 수행자 (Master 또는 Sub 기사)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "executor_id", nullable = false)
+    private User executor;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "equipment_id")
