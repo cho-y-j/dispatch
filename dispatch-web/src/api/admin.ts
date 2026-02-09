@@ -179,8 +179,11 @@ export const getDashboardStatistics = async (): Promise<ApiResponse<DashboardSta
   return response.data;
 };
 
-export const getDriverStatistics = async (): Promise<ApiResponse<DriverStatistics[]>> => {
-  const response = await client.get('/admin/statistics/drivers');
+export const getDriverStatistics = async (startDate?: string, endDate?: string): Promise<ApiResponse<DriverStatistics[]>> => {
+  const params: Record<string, string> = {};
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  const response = await client.get('/admin/statistics/drivers', { params });
   return response.data;
 };
 

@@ -52,6 +52,7 @@ const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
 const STATUS_COLORS: Record<string, string> = {
   OPEN: '#10B981',
   MATCHED: '#3B82F6',
+  DEPARTED: '#8B5CF6',
   IN_PROGRESS: '#F59E0B',
   COMPLETED: '#6B7280',
   CANCELLED: '#EF4444',
@@ -59,6 +60,7 @@ const STATUS_COLORS: Record<string, string> = {
 const STATUS_LABELS: Record<string, string> = {
   OPEN: '배차 대기',
   MATCHED: '매칭 완료',
+  DEPARTED: '출발함',
   IN_PROGRESS: '작업 중',
   COMPLETED: '완료',
   CANCELLED: '취소',
@@ -121,7 +123,10 @@ export default function StatisticsPage() {
           setDashboardStats(response.data);
         }
       } else if (activeTab === 'drivers') {
-        const response = await getDriverStatistics();
+        const { startDate, endDate } = dateRange === 'custom'
+          ? { startDate: customStartDate, endDate: customEndDate }
+          : getDateRange(dateRange);
+        const response = await getDriverStatistics(startDate, endDate);
         if (response.success && response.data) {
           setDriverStats(response.data);
         }
@@ -294,7 +299,11 @@ export default function StatisticsPage() {
             <OverviewTab stats={dashboardStats} />
           )}
           {activeTab === 'drivers' && (
-            <DriversTab stats={driverStats} />
+            <DriversTab
+              stats={driverStats}
+              dateRange={dateRange}
+              dateRangeLabel={getCurrentDateRangeLabel()}
+            />
           )}
           {activeTab === 'companies' && (
             <CompaniesTab stats={companyStats} />
@@ -507,7 +516,7 @@ function OverviewTab({ stats }: { stats: DashboardStatistics }) {
   );
 }
 
-function DriversTab({ stats }: { stats: DriverStatistics[] }) {
+function DriversTab({ stats, dateRangeLabel }: { stats: DriverStatistics[]; dateRange: DateRangeType; dateRangeLabel: string }) {
   const getGradeBadgeColor = (grade: DriverGrade) => {
     switch (grade) {
       case DriverGrade.GRADE_1:
@@ -546,6 +555,15 @@ function DriversTab({ stats }: { stats: DriverStatistics[] }) {
 
   return (
     <div className="space-y-6">
+      {/* Date Range Info */}
+      <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 flex items-center gap-2">
+        <CalendarDays className="w-4 h-4 text-blue-600" />
+        <span className="text-sm text-blue-800">
+          조회 기간: <span className="font-semibold">{dateRangeLabel}</span>
+        </span>
+        <span className="text-xs text-blue-600 ml-2">(상단 기간 필터로 변경 가능)</span>
+      </div>
+
       {/* Summary */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl shadow-sm border p-4">

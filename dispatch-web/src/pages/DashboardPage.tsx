@@ -49,16 +49,28 @@ export default function DashboardPage() {
     fetchData();
   }, [isAdmin]);
 
+  // 오늘~미래, 진행 중인 배차만 필터링
+  const today = dayjs().format('YYYY-MM-DD');
+  const activeStatuses = [
+    DispatchStatus.OPEN,
+    DispatchStatus.MATCHED,
+    DispatchStatus.DEPARTED,
+    DispatchStatus.IN_PROGRESS,
+  ];
+  const activeDispatches = dispatches.filter(
+    (d) => d.workDate >= today && activeStatuses.includes(d.status)
+  );
+
   const stats = {
-    total: dispatches.length,
-    open: dispatches.filter((d) => d.status === DispatchStatus.OPEN).length,
-    inProgress: dispatches.filter((d) => d.status === DispatchStatus.IN_PROGRESS).length,
-    completed: dispatches.filter((d) => d.status === DispatchStatus.COMPLETED).length,
+    total: activeDispatches.length,
+    open: activeDispatches.filter((d) => d.status === DispatchStatus.OPEN).length,
+    matched: activeDispatches.filter((d) => d.status === DispatchStatus.MATCHED || d.status === DispatchStatus.DEPARTED).length,
+    inProgress: activeDispatches.filter((d) => d.status === DispatchStatus.IN_PROGRESS).length,
   };
 
-  const recentDispatches = dispatches
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 5);
+  const recentDispatches = activeDispatches
+    .sort((a, b) => new Date(a.workDate).getTime() - new Date(b.workDate).getTime())
+    .slice(0, 10);
 
   if (loading) {
     return (
@@ -75,7 +87,7 @@ export default function DashboardPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          title="전체 배차"
+          title="진행 건수"
           value={stats.total}
           icon={FileText}
           color="blue"
@@ -87,16 +99,16 @@ export default function DashboardPage() {
           color="yellow"
         />
         <StatCard
-          title="진행 중"
+          title="매칭/출발"
+          value={stats.matched}
+          icon={CheckCircle}
+          color="green"
+        />
+        <StatCard
+          title="작업 중"
           value={stats.inProgress}
           icon={AlertCircle}
           color="orange"
-        />
-        <StatCard
-          title="완료"
-          value={stats.completed}
-          icon={CheckCircle}
-          color="green"
         />
       </div>
 
@@ -128,7 +140,7 @@ export default function DashboardPage() {
       {/* Recent Dispatches */}
       <div className="bg-white rounded-lg shadow">
         <div className="p-4 border-b flex items-center justify-between">
-          <h2 className="font-semibold text-gray-900">최근 배차</h2>
+          <h2 className="font-semibold text-gray-900">진행 중인 배차</h2>
           <Link
             to="/dispatches"
             className="text-blue-600 hover:text-blue-700 text-sm font-medium flex items-center gap-1"
@@ -139,7 +151,7 @@ export default function DashboardPage() {
         <div className="divide-y">
           {recentDispatches.length === 0 ? (
             <div className="p-8 text-center text-gray-500">
-              등록된 배차가 없습니다.
+              진행 중인 배차가 없습니다.
             </div>
           ) : (
             recentDispatches.map((dispatch) => (
@@ -213,6 +225,8 @@ function getStatusStyle(status: DispatchStatus) {
       return 'bg-green-100 text-green-800';
     case DispatchStatus.MATCHED:
       return 'bg-blue-100 text-blue-800';
+    case DispatchStatus.DEPARTED:
+      return 'bg-purple-100 text-purple-800';
     case DispatchStatus.IN_PROGRESS:
       return 'bg-orange-100 text-orange-800';
     case DispatchStatus.COMPLETED:

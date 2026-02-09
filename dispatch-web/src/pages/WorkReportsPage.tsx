@@ -335,7 +335,7 @@ function WorkReportDetailModal({
   });
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
@@ -626,6 +626,13 @@ function CompanySignModal({
   const [signerName, setSignerName] = useState(user?.name || '');
   const [loading, setLoading] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
+  const [workStartTime, setWorkStartTime] = useState(
+    report.workStartedAt ? dayjs(report.workStartedAt).format('HH:mm') : ''
+  );
+  const [workEndTime, setWorkEndTime] = useState(
+    report.completedAt ? dayjs(report.completedAt).format('HH:mm') : ''
+  );
+  const [breakMinutes, setBreakMinutes] = useState('0');
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -716,6 +723,9 @@ function CompanySignModal({
       await signByCompany(report.dispatchId, {
         signature,
         clientName: signerName,
+        workStartTime: workStartTime || undefined,
+        workEndTime: workEndTime || undefined,
+        breakMinutes: breakMinutes ? parseInt(breakMinutes) : undefined,
       });
 
       alert('발주처 확인이 완료되었습니다.');
@@ -729,7 +739,7 @@ function CompanySignModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-lg">
         {/* Header */}
         <div className="border-b px-6 py-4 flex items-center justify-between">
@@ -763,6 +773,41 @@ function CompanySignModal({
                 <span className="font-medium text-blue-600">
                   {(report.finalPrice || report.originalPrice)?.toLocaleString()}원
                 </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Work Time Edit */}
+          <div className="bg-blue-50 rounded-lg p-4">
+            <h3 className="text-sm font-semibold text-blue-900 mb-3">작업 시간 확인/수정</h3>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs text-blue-700 mb-1">작업 시작</label>
+                <input
+                  type="time"
+                  value={workStartTime}
+                  onChange={(e) => setWorkStartTime(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-blue-700 mb-1">작업 종료</label>
+                <input
+                  type="time"
+                  value={workEndTime}
+                  onChange={(e) => setWorkEndTime(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-blue-700 mb-1">휴게 시간(분)</label>
+                <input
+                  type="number"
+                  value={breakMinutes}
+                  onChange={(e) => setBreakMinutes(e.target.value)}
+                  min="0"
+                  className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
               </div>
             </div>
           </div>

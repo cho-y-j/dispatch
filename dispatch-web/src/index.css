@@ -9,3 +9,36 @@ body {
 #root {
   min-height: 100vh;
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-size: 11px;
+  }
+
+  /* 사이드바, 헤더, 불필요 요소 숨김 */
+  nav, header, aside, .no-print, button {
+    display: none !important;
+  }
+
+  /* 본문 전체 너비 사용 */
+  main, #root > div > div {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* 모달 인쇄 시 전체 화면 */
+  .fixed {
+    position: static !important;
+    background: none !important;
+    overflow: visible !important;
+  }
+}

@@ -20,6 +20,7 @@ export interface User {
   phone: string;
   role: UserRole;
   status: UserStatus;
+  orgRole?: 'MASTER' | 'SUB';
   createdAt: string;
 }
 
@@ -63,6 +64,14 @@ export interface Driver {
   totalRatings: number;
   totalCompletedDispatches?: number;
   warningCount: number;
+  // DriverGroup 정보
+  driverGroupId?: number;
+  driverGroupName?: string;
+  driverGroupStatus?: string;
+  orgRole?: 'MASTER' | 'SUB';
+  representative?: string;
+  driverGroupAddress?: string;
+  driverGroupPhone?: string;
 }
 
 // 장비 타입
@@ -102,6 +111,7 @@ export interface Equipment {
 export enum DispatchStatus {
   OPEN = 'OPEN',
   MATCHED = 'MATCHED',
+  DEPARTED = 'DEPARTED',
   IN_PROGRESS = 'IN_PROGRESS',
   COMPLETED = 'COMPLETED',
   CANCELLED = 'CANCELLED',
@@ -120,6 +130,7 @@ export enum MatchStatus {
 export const DispatchStatusLabels: Record<DispatchStatus, string> = {
   [DispatchStatus.OPEN]: '대기 중',
   [DispatchStatus.MATCHED]: '매칭됨',
+  [DispatchStatus.DEPARTED]: '출발함',
   [DispatchStatus.IN_PROGRESS]: '진행 중',
   [DispatchStatus.COMPLETED]: '완료',
   [DispatchStatus.CANCELLED]: '취소됨',
@@ -137,15 +148,20 @@ export const MatchStatusLabels: Record<MatchStatus, string> = {
 
 export interface DispatchMatch {
   id: number;
-  driver: Driver;
+  driverId?: number;
+  driverName?: string;
+  driverPhone?: string;
+  driver?: Driver;
   matchedAt: string;
   arrivedAt?: string;
   completedAt?: string;
   signedAt?: string;
   status: MatchStatus;
+  finalPrice?: number;
   driverSignature?: string;
   clientSignature?: string;
   clientName?: string;
+  workReportUrl?: string;
 }
 
 export interface Dispatch {
@@ -166,6 +182,9 @@ export interface Dispatch {
   workDescription?: string;
   contactName?: string;
   contactPhone?: string;
+  codeNumber?: string;
+  companyId?: number;
+  companyName?: string;
   status: DispatchStatus;
   match?: DispatchMatch;
   rating?: DriverRating;
@@ -405,6 +424,8 @@ export interface CreateDispatchRequest {
   workDescription?: string;
   contactName?: string;
   contactPhone?: string;
+  codeNumber?: string;
+  companyId?: number;
 }
 
 // 작업 확인서 타입

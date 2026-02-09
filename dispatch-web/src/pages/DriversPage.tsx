@@ -42,10 +42,12 @@ export default function DriversPage() {
     try {
       const response = await approveDriver(id);
       if (response.success) {
+        alert('승인이 완료되었습니다.');
         fetchDrivers();
       }
     } catch (error) {
       console.error('Failed to approve driver:', error);
+      alert('승인 처리에 실패했습니다.');
     } finally {
       setProcessingId(null);
     }
@@ -59,10 +61,12 @@ export default function DriversPage() {
     try {
       const response = await rejectDriver(id, reason);
       if (response.success) {
+        alert('거절 처리가 완료되었습니다.');
         fetchDrivers();
       }
     } catch (error) {
       console.error('Failed to reject driver:', error);
+      alert('거절 처리에 실패했습니다.');
     } finally {
       setProcessingId(null);
     }
@@ -216,7 +220,7 @@ function DriverRow({
   };
 
   return (
-    <tr className="hover:bg-gray-50">
+    <tr className="hover:bg-gray-50 cursor-pointer" onClick={onViewDetail}>
       <td className="px-6 py-4 whitespace-nowrap">
         <div className="flex items-center">
           <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
@@ -269,7 +273,7 @@ function DriverRow({
       <td className="px-6 py-4 whitespace-nowrap text-right">
         <div className="flex items-center gap-2 justify-end">
           <button
-            onClick={onViewDetail}
+            onClick={(e) => { e.stopPropagation(); onViewDetail(); }}
             className="text-gray-600 hover:text-gray-900 text-sm font-medium flex items-center gap-1"
           >
             <Eye size={16} />
@@ -277,7 +281,7 @@ function DriverRow({
           </button>
           {driver.verificationStatus === VerificationStatus.VERIFIED && (
             <button
-              onClick={onGradeChange}
+              onClick={(e) => { e.stopPropagation(); onGradeChange(); }}
               className="text-blue-600 hover:text-blue-900 text-sm font-medium flex items-center gap-1"
             >
               <Award size={16} />
@@ -414,7 +418,7 @@ function GradeChangeModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
         <h2 className="text-xl font-bold mb-4">기사 등급 변경</h2>
         <div className="mb-4 p-3 bg-gray-50 rounded-lg">
@@ -526,7 +530,7 @@ function DriverDetailModal({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold">기사 상세 정보</h2>
@@ -611,6 +615,45 @@ function DriverDetailModal({
             </div>
           </div>
         </div>
+
+        {/* 운송사/팀 정보 */}
+        {driver.driverGroupName && (
+          <div className="mb-6">
+            <h3 className="text-lg font-semibold mb-3 pb-2 border-b">운송사/팀 정보</h3>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm text-gray-500">그룹명</label>
+                <p className="font-medium">{driver.driverGroupName}</p>
+              </div>
+              <div>
+                <label className="text-sm text-gray-500">역할</label>
+                <p className="font-medium">{driver.orgRole === 'MASTER' ? '대표' : driver.orgRole === 'SUB' ? '소속 기사' : '-'}</p>
+              </div>
+              {driver.representative && (
+                <div>
+                  <label className="text-sm text-gray-500">대표자</label>
+                  <p className="font-medium">{driver.representative}</p>
+                </div>
+              )}
+              {driver.driverGroupAddress && (
+                <div>
+                  <label className="text-sm text-gray-500">주소</label>
+                  <p className="font-medium">{driver.driverGroupAddress}</p>
+                </div>
+              )}
+              {driver.driverGroupPhone && (
+                <div>
+                  <label className="text-sm text-gray-500">전화번호</label>
+                  <p className="font-medium">{driver.driverGroupPhone}</p>
+                </div>
+              )}
+              <div>
+                <label className="text-sm text-gray-500">상태</label>
+                <p className="font-medium">{driver.driverGroupStatus || '-'}</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* 장비 정보 */}
         <div className="mb-6">

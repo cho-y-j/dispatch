@@ -17,6 +17,9 @@ export const getCompanyWorkReports = async (): Promise<ApiResponse<WorkReport[]>
 export interface CompanySignatureRequest {
   signature?: string;
   clientName: string;
+  workStartTime?: string;
+  workEndTime?: string;
+  breakMinutes?: number;
 }
 
 export const signByCompany = async (
