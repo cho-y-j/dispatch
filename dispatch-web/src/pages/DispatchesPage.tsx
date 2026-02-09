@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { getMyDispatches, getAllDispatches, createDispatch } from '../api/dispatch';
-import { searchCompanies, getApprovedDrivers } from '../api/admin';
+import { getMyDispatches, getAllDispatches, createDispatch, getApprovedDriversForDispatch } from '../api/dispatch';
+import { searchCompanies } from '../api/admin';
 import { createRating } from '../api/rating';
 import { lookupPrice, PriceLookupParams } from '../api/price';
 import {
@@ -794,7 +794,7 @@ function CreateDispatchModal({
     if (driverList.length > 0) return;
     setDriverLoading(true);
     try {
-      const response = await getApprovedDrivers();
+      const response = await getApprovedDriversForDispatch();
       if (response.success && response.data) {
         setDriverList(response.data);
       }
@@ -1148,7 +1148,7 @@ function CreateDispatchModal({
           </div>
 
           {/* 고급 필터 토글 */}
-          {isAdmin && (
+          {(isAdmin || user?.role === UserRole.COMPANY || user?.role === UserRole.STAFF) && (
             <div className="border rounded-lg">
               <button
                 type="button"
@@ -1216,7 +1216,7 @@ function CreateDispatchModal({
           )}
 
           {/* 지정배차 토글 */}
-          {isAdmin && (
+          {(isAdmin || user?.role === UserRole.COMPANY || user?.role === UserRole.STAFF) && (
             <div className="border rounded-lg">
               <button
                 type="button"

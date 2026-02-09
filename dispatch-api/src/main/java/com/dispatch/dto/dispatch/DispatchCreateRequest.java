@@ -57,4 +57,6 @@ public class DispatchCreateRequest {
     private String codeNumber;
 
     private Long companyId;  // 어드민 대리등록 시 발주처 ID
+
+    private Long designatedDriverId;  // 지정배차 시 기사 ID
 }

@@ -65,12 +65,49 @@ public class DispatchService {
                 .price(request.getPrice())
                 .priceNegotiable(request.getPriceNegotiable() != null ? request.getPriceNegotiable() : false)
                 .codeNumber(request.getCodeNumber())
+                .designatedDriverId(request.getDesignatedDriverId())
                 .status(DispatchRequest.DispatchStatus.OPEN)
                 .build();
 
         dispatchRequestRepository.save(dispatch);
 
         log.info("Dispatch created: id={}, staffId={}", dispatch.getId(), staffId);
+
+        // 지정배차: 기사가 지정된 경우 자동 매칭
+        if (request.getDesignatedDriverId() != null) {
+            Driver designatedDriver = driverRepository.findById(request.getDesignatedDriverId())
+                    .orElse(null);
+
+            if (designatedDriver != null && designatedDriver.getUser() != null) {
+                User driverUser = designatedDriver.getUser();
+                DriverGroup driverGroup = driverUser.getDriverGroup();
+
+                if (driverGroup != null) {
+                    Equipment equipment = driverGroup.getEquipments().stream()
+                            .filter(e -> e.getType() == dispatch.getEquipmentType())
+                            .filter(e -> e.getStatus() == Equipment.EquipmentStatus.ACTIVE)
+                            .findFirst()
+                            .orElse(null);
+
+                    DispatchMatch match = DispatchMatch.builder()
+                            .request(dispatch)
+                            .driverGroup(driverGroup)
+                            .executor(driverUser)
+                            .equipment(equipment)
+                            .matchedAt(LocalDateTime.now())
+                            .status(DispatchMatch.MatchStatus.ACCEPTED)
+                            .build();
+
+                    dispatchMatchRepository.save(match);
+                    dispatch.setStatus(DispatchRequest.DispatchStatus.MATCHED);
+
+                    log.info("Designated dispatch auto-matched: dispatchId={}, driverId={}", dispatch.getId(), designatedDriver.getId());
+
+                    notificationService.notifyDispatchAccepted(dispatch);
+                    return DispatchResponse.from(dispatch, match);
+                }
+            }
+        }
 
         // 주변 기사들에게 실시간 알림 전송
         notificationService.notifyNewDispatch(dispatch);

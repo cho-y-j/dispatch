@@ -26,9 +26,15 @@ export const cancelDispatch = async (id: number): Promise<ApiResponse<void>> => 
   return response.data;
 };
 
-// 지정 배차용 기사 목록 조회
+// 지정 배차용 기사 목록 조회 (레거시)
 export const getAvailableDrivers = async (): Promise<ApiResponse<Driver[]>> => {
   const response = await client.get('/drivers/available');
+  return response.data;
+};
+
+// 지정배차용 승인된 기사 목록
+export const getApprovedDriversForDispatch = async (): Promise<ApiResponse<Driver[]>> => {
+  const response = await client.get('/dispatches/approved-drivers');
   return response.data;
 };
 

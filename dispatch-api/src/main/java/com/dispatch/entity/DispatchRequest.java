@@ -101,6 +101,10 @@ public class DispatchRequest {
     @Column(name = "min_driver_rating")
     private Integer minDriverRating;
 
+    // 지정배차 기사 ID
+    @Column(name = "designated_driver_id")
+    private Long designatedDriverId;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

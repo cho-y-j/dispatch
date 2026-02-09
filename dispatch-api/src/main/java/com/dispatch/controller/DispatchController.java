@@ -5,8 +5,10 @@ import com.dispatch.dto.dispatch.DispatchCreateRequest;
 import com.dispatch.dto.dispatch.DispatchResponse;
 import com.dispatch.dto.dispatch.SignatureRequest;
 import com.dispatch.dto.dispatch.WorkReportResponse;
+import com.dispatch.dto.driver.DriverResponse;
 import com.dispatch.security.CustomUserDetails;
 import com.dispatch.service.DispatchService;
+import com.dispatch.service.DriverService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,6 +28,7 @@ import java.util.List;
 public class DispatchController {
 
     private final DispatchService dispatchService;
+    private final DriverService driverService;
 
     // ========== 직원용 API ==========
 
@@ -204,6 +207,16 @@ public class DispatchController {
 
         DispatchResponse response = dispatchService.signByCompany(userDetails.getUserId(), id, request);
         return ResponseEntity.ok(ApiResponse.success("발주처 확인이 완료되었습니다", response));
+    }
+
+    // ========== 기사 목록 (지정배차용) ==========
+
+    @GetMapping("/approved-drivers")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY')")
+    @Operation(summary = "승인된 기사 목록", description = "지정배차를 위한 승인된 기사 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<List<DriverResponse>>> getApprovedDrivers() {
+        List<DriverResponse> drivers = driverService.getApprovedDrivers();
+        return ResponseEntity.ok(ApiResponse.success(drivers));
     }
 
     // ========== 작업 확인서 API ==========
