@@ -14,8 +14,15 @@ import DriversPage from './pages/DriversPage';
 import CompaniesPage from './pages/CompaniesPage';
 import WarningsPage from './pages/WarningsPage';
 import StatisticsPage from './pages/StatisticsPage';
+import CompanyStatisticsPage from './pages/CompanyStatisticsPage';
 import SettingsPage from './pages/SettingsPage';
 import WorkReportsPage from './pages/WorkReportsPage';
+import PersonnelPage from './pages/PersonnelPage';
+import DriverVerificationPage from './pages/DriverVerificationPage';
+import CompanyStatisticsDetailPage from './pages/CompanyStatisticsDetailPage';
+import PricingPage from './pages/PricingPage';
+import DriverSettlementDetailPage from './pages/DriverSettlementDetailPage';
+import WorkConfirmationModal from './components/WorkConfirmationModal';
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
   const { isAuthenticated, user, isLoading } = useAuthStore();
@@ -79,6 +86,9 @@ function App() {
 
   return (
     <BrowserRouter>
+      {/* 전역 모달: 작업확인서 */}
+      <WorkConfirmationModal />
+
       <Routes>
         {/* Public Routes */}
         <Route
@@ -98,6 +108,32 @@ function App() {
           }
         />
 
+        {/* Popup Window Routes (독립 페이지) */}
+        <Route
+          path="/drivers/:driverId/verification"
+          element={
+            <ProtectedRoute adminOnly>
+              <DriverVerificationPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/companies/:companyId/statistics"
+          element={
+            <ProtectedRoute adminOnly>
+              <CompanyStatisticsDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/settlement/drivers/:driverId"
+          element={
+            <ProtectedRoute>
+              <DriverSettlementDetailPage />
+            </ProtectedRoute>
+          }
+        />
+
         {/* Protected Routes */}
         <Route
           path="/"
@@ -110,6 +146,7 @@ function App() {
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="dispatches" element={<DispatchesPage />} />
+          <Route path="personnel" element={<PersonnelPage />} />
           <Route path="work-reports" element={<WorkReportsPage />} />
           <Route
             path="drivers"
@@ -143,11 +180,20 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="company-statistics" element={<CompanyStatisticsPage />} />
           <Route
             path="settings"
             element={
               <ProtectedRoute adminOnly>
                 <SettingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="pricing"
+            element={
+              <ProtectedRoute adminOnly>
+                <PricingPage />
               </ProtectedRoute>
             }
           />

@@ -1,0 +1,191 @@
+import { ExtendedDriverStatistics, ExtendedCompanyStatistics } from '../types/statistics.types';
+import { DashboardStatistics, DriverGradeLabels } from '../../../types';
+import { ScopedDriverStatistics } from '../../../api/statistics';
+
+type ExportFormat = 'csv' | 'excel';
+
+function escapeCSVValue(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  const str = String(value);
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function downloadFile(content: string, filename: string, mimeType: string): void {
+  const BOM = '\uFEFF';
+  const blob = new Blob([BOM + content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function arrayToCSV(headers: string[], rows: string[][]): string {
+  const headerLine = headers.map(escapeCSVValue).join(',');
+  const dataLines = rows.map((row) => row.map(escapeCSVValue).join(','));
+  return [headerLine, ...dataLines].join('\n');
+}
+
+function getDateString(): string {
+  const now = new Date();
+  return `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+}
+
+export function exportDriversToCSV(drivers: ExtendedDriverStatistics[]): void {
+  const headers = [
+    '기사ID',
+    '기사명',
+    '연락처',
+    '등급',
+    '평균평점',
+    '총평가수',
+    '총배차',
+    '완료',
+    '취소',
+    '완료율(%)',
+    '경고횟수',
+    '활성상태',
+    '인증상태',
+  ];
+
+  const rows = drivers.map((d) => [
+    String(d.driverId),
+    d.driverName,
+    d.phone,
+    DriverGradeLabels[d.grade as keyof typeof DriverGradeLabels] || d.grade,
+    d.averageRating?.toFixed(1) || '0',
+    String(d.totalRatings || 0),
+    String(d.totalDispatches),
+    String(d.completedDispatches),
+    String(d.cancelledDispatches),
+    d.completionRate?.toFixed(1) || '0',
+    String(d.warningCount),
+    d.isActive ? '활성' : '비활성',
+    d.verificationStatus,
+  ]);
+
+  const csv = arrayToCSV(headers, rows);
+  downloadFile(csv, `기사통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
+}
+
+export function exportCompaniesToCSV(companies: ExtendedCompanyStatistics[]): void {
+  const headers = [
+    '발주처ID',
+    '발주처명',
+    '사업자번호',
+    '상태',
+    '총배차',
+    '완료',
+    '취소',
+    '완료율(%)',
+    '총이용금액',
+    '경고횟수',
+    '직원수',
+  ];
+
+  const rows = companies.map((c) => [
+    String(c.companyId),
+    c.companyName,
+    c.businessNumber,
+    c.status,
+    String(c.totalDispatches),
+    String(c.completedDispatches),
+    String(c.cancelledDispatches),
+    c.completionRate?.toFixed(1) || '0',
+    String(c.totalAmount),
+    String(c.warningCount),
+    String(c.employeeCount),
+  ]);
+
+  const csv = arrayToCSV(headers, rows);
+  downloadFile(csv, `발주처통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
+}
+
+export function exportScopedDriversToCSV(drivers: ScopedDriverStatistics[]): void {
+  const headers = [
+    '기사ID',
+    '기사명',
+    '연락처',
+    '등급',
+    '이용배차',
+    '완료',
+    '취소',
+    '완료율(%)',
+    '이용금액',
+    '전체평점',
+    '전체평가수',
+    '전체배차',
+    '전체완료율(%)',
+    '전체경고',
+  ];
+
+  const rows = drivers.map((d) => [
+    String(d.driverId),
+    d.driverName,
+    d.phone,
+    d.grade,
+    String(d.scopedTotalDispatches),
+    String(d.scopedCompletedDispatches),
+    String(d.scopedCancelledDispatches),
+    d.scopedCompletionRate?.toFixed(1) || '0',
+    String(d.scopedTotalAmount),
+    d.globalAverageRating?.toFixed(1) || '0',
+    String(d.globalTotalRatings || 0),
+    String(d.globalTotalDispatches),
+    d.globalCompletionRate?.toFixed(1) || '0',
+    String(d.globalWarningCount || 0),
+  ]);
+
+  const csv = arrayToCSV(headers, rows);
+  downloadFile(csv, `이용기사통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
+}
+
+export function exportDashboardToCSV(stats: DashboardStatistics): void {
+  const summaryHeaders = ['항목', '값'];
+  const summaryRows = [
+    ['총 배차', String(stats.totalDispatches)],
+    ['총 기사', String(stats.totalDrivers)],
+    ['총 발주처', String(stats.totalCompanies)],
+    ['완료율(%)', String(stats.completionRate)],
+    ['오늘 배차', String(stats.todayDispatches)],
+    ['오늘 완료', String(stats.todayCompleted)],
+    ['오늘 취소', String(stats.todayCancelled)],
+    ['승인대기 기사', String(stats.pendingDrivers)],
+    ['승인대기 발주처', String(stats.pendingCompanies)],
+  ];
+
+  let csv = '=== 대시보드 요약 ===\n';
+  csv += arrayToCSV(summaryHeaders, summaryRows);
+  csv += '\n\n=== 상태별 배차 분포 ===\n';
+
+  const statusHeaders = ['상태', '건수'];
+  const statusRows = Object.entries(stats.dispatchesByStatus).map(([status, count]) => [
+    status,
+    String(count),
+  ]);
+  csv += arrayToCSV(statusHeaders, statusRows);
+
+  if (stats.dailyStats && stats.dailyStats.length > 0) {
+    csv += '\n\n=== 일별 통계 ===\n';
+    const dailyHeaders = ['날짜', '배차', '완료', '취소'];
+    const dailyRows = stats.dailyStats.map((d) => [
+      d.date,
+      String(d.dispatches),
+      String(d.completed),
+      String(d.cancelled),
+    ]);
+    csv += arrayToCSV(dailyHeaders, dailyRows);
+  }
+
+  downloadFile(csv, `대시보드통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
+}
+
+export type { ExportFormat };

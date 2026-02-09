@@ -345,7 +345,7 @@ function CreateWarningModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
         <h2 className="text-xl font-bold mb-4">경고 부여</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -443,7 +443,7 @@ function CreateSuspensionModal({ onClose, onSuccess }: { onClose: () => void; on
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
         <h2 className="text-xl font-bold mb-4">정지 처리</h2>
         <form onSubmit={handleSubmit} className="space-y-4">

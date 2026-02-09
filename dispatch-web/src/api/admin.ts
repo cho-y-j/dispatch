@@ -13,6 +13,11 @@ import {
   WarningUserType,
   WarningType,
   SuspensionType,
+  DriverVerificationSummary,
+  DriverVerificationHistory,
+  PriceTable,
+  CreatePriceRequest,
+  UpdatePriceRequest,
 } from '../types';
 
 // ==================== 기사 관리 ====================
@@ -226,5 +231,70 @@ export const updateSetting = async (key: string, data: UpdateSettingRequest): Pr
 
 export const getGradeSettings = async (): Promise<ApiResponse<Record<string, number>>> => {
   const response = await client.get('/admin/grade-settings');
+  return response.data;
+};
+
+// ==================== 서류 검증 관리 ====================
+
+export const getDriverVerificationSummary = async (driverId: number): Promise<ApiResponse<DriverVerificationSummary>> => {
+  const response = await client.get(`/admin/verifications/drivers/${driverId}`);
+  return response.data;
+};
+
+export const getDriverVerificationHistory = async (driverId: number): Promise<ApiResponse<DriverVerificationHistory[]>> => {
+  const response = await client.get(`/admin/verifications/drivers/${driverId}/history`);
+  return response.data;
+};
+
+export const getAllVerificationSummaries = async (): Promise<ApiResponse<DriverVerificationSummary[]>> => {
+  const response = await client.get('/admin/verifications/drivers');
+  return response.data;
+};
+
+export const adminApproveVerification = async (driverId: number, type: string): Promise<ApiResponse<DriverVerificationHistory>> => {
+  const response = await client.post(`/admin/verifications/drivers/${driverId}/verify/${type}`, {
+    fields: {},
+  });
+  return response.data;
+};
+
+export const manualApproveVerification = async (driverId: number, type: string, message?: string): Promise<ApiResponse<void>> => {
+  const response = await client.post(`/admin/verifications/drivers/${driverId}/approve/${type}`, null, {
+    params: { message },
+  });
+  return response.data;
+};
+
+export const manualRejectVerification = async (driverId: number, type: string, message?: string): Promise<ApiResponse<void>> => {
+  const response = await client.post(`/admin/verifications/drivers/${driverId}/reject/${type}`, null, {
+    params: { message },
+  });
+  return response.data;
+};
+
+// ==================== 단가표 관리 ====================
+
+export const getAllPrices = async (): Promise<ApiResponse<PriceTable[]>> => {
+  const response = await client.get('/admin/prices');
+  return response.data;
+};
+
+export const getPrice = async (id: number): Promise<ApiResponse<PriceTable>> => {
+  const response = await client.get(`/admin/prices/${id}`);
+  return response.data;
+};
+
+export const createPrice = async (data: CreatePriceRequest): Promise<ApiResponse<PriceTable>> => {
+  const response = await client.post('/admin/prices', data);
+  return response.data;
+};
+
+export const updatePrice = async (id: number, data: UpdatePriceRequest): Promise<ApiResponse<PriceTable>> => {
+  const response = await client.put(`/admin/prices/${id}`, data);
+  return response.data;
+};
+
+export const deletePrice = async (id: number): Promise<ApiResponse<void>> => {
+  const response = await client.delete(`/admin/prices/${id}`);
   return response.data;
 };
