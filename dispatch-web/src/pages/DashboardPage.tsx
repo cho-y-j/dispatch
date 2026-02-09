@@ -32,6 +32,10 @@ export default function DashboardPage() {
   const [dateFilter, setDateFilter] = useState<DateFilter>('today');
   const [customDate, setCustomDate] = useState(dayjs().format('YYYY-MM-DD'));
 
+  // Status filter (clicking stat cards)
+  type StatusFilter = 'all' | 'open' | 'matched' | 'inProgress' | 'completed';
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+
   const isAdmin = user?.role === UserRole.ADMIN;
 
   useEffect(() => {
@@ -63,7 +67,9 @@ export default function DashboardPage() {
 
   const today = dayjs().format('YYYY-MM-DD');
   const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
-  const weekEnd = dayjs().add(6, 'day').format('YYYY-MM-DD');
+  // 이번 주: 월~일 기준
+  const weekStart = dayjs().startOf('week').add(1, 'day').format('YYYY-MM-DD'); // 월요일 (dayjs startOf('week') = 일요일)
+  const weekEnd = dayjs().startOf('week').add(7, 'day').format('YYYY-MM-DD'); // 일요일
 
   // Get date range based on filter
   const getDateRange = (): { start: string; end: string; label: string } => {
@@ -73,7 +79,7 @@ export default function DashboardPage() {
       case 'tomorrow':
         return { start: tomorrow, end: tomorrow, label: '내일' };
       case 'week':
-        return { start: today, end: weekEnd, label: '이번 주' };
+        return { start: weekStart, end: weekEnd, label: '이번 주' };
       case 'custom':
         return { start: customDate, end: customDate, label: dayjs(customDate).format('MM/DD (ddd)') };
     }
@@ -104,8 +110,24 @@ export default function DashboardPage() {
     (d) => d.workDate >= today && d.status !== DispatchStatus.CANCELLED
   );
 
+  // Apply status filter
+  const statusFilteredDispatches = filteredDispatches.filter((d) => {
+    switch (statusFilter) {
+      case 'open':
+        return d.status === DispatchStatus.OPEN;
+      case 'matched':
+        return d.status === DispatchStatus.MATCHED || d.status === DispatchStatus.DEPARTED;
+      case 'inProgress':
+        return d.status === DispatchStatus.IN_PROGRESS;
+      case 'completed':
+        return d.status === DispatchStatus.COMPLETED;
+      default:
+        return true;
+    }
+  });
+
   // Sort by workDate then workTime
-  const sortedDispatches = [...filteredDispatches].sort((a, b) => {
+  const sortedDispatches = [...statusFilteredDispatches].sort((a, b) => {
     const dateCompare = a.workDate.localeCompare(b.workDate);
     if (dateCompare !== 0) return dateCompare;
     return (a.workTime || '').localeCompare(b.workTime || '');
@@ -146,7 +168,7 @@ export default function DashboardPage() {
           active={dateFilter === 'week'}
           onClick={() => setDateFilter('week')}
           label="이번 주"
-          sub={`${dayjs().format('MM/DD')}~${dayjs().add(6, 'day').format('MM/DD')}`}
+          sub={`${dayjs().startOf('week').add(1, 'day').format('MM/DD')}~${dayjs().startOf('week').add(7, 'day').format('MM/DD')}`}
         />
         <div className="relative flex items-center">
           <button
@@ -173,11 +195,16 @@ export default function DashboardPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <StatCard title="전체" value={stats.total} icon={FileText} color="blue" />
-        <StatCard title="대기 중" value={stats.open} icon={Clock} color="yellow" />
-        <StatCard title="매칭/출발" value={stats.matched} icon={CheckCircle} color="green" />
-        <StatCard title="작업 중" value={stats.inProgress} icon={AlertCircle} color="orange" />
-        <StatCard title="완료" value={stats.completed} icon={CheckCircle} color="gray" />
+        <StatCard title="전체" value={stats.total} icon={FileText} color="blue"
+          active={statusFilter === 'all'} onClick={() => setStatusFilter('all')} />
+        <StatCard title="대기 중" value={stats.open} icon={Clock} color="yellow"
+          active={statusFilter === 'open'} onClick={() => setStatusFilter('open')} />
+        <StatCard title="매칭/출발" value={stats.matched} icon={CheckCircle} color="green"
+          active={statusFilter === 'matched'} onClick={() => setStatusFilter('matched')} />
+        <StatCard title="작업 중" value={stats.inProgress} icon={AlertCircle} color="orange"
+          active={statusFilter === 'inProgress'} onClick={() => setStatusFilter('inProgress')} />
+        <StatCard title="완료" value={stats.completed} icon={CheckCircle} color="gray"
+          active={statusFilter === 'completed'} onClick={() => setStatusFilter('completed')} />
       </div>
 
       {/* Admin: Pending Drivers Alert */}
@@ -210,6 +237,11 @@ export default function DashboardPage() {
         <div className="p-4 border-b flex items-center justify-between">
           <h2 className="font-semibold text-gray-900">
             {dateRange.label} 배차
+            {statusFilter !== 'all' && (
+              <span className="ml-1 text-blue-600">
+                ({statusFilter === 'open' ? '대기 중' : statusFilter === 'matched' ? '매칭/출발' : statusFilter === 'inProgress' ? '작업 중' : '완료'})
+              </span>
+            )}
             <span className="ml-2 text-sm font-normal text-gray-500">
               {sortedDispatches.length}건
             </span>
@@ -347,11 +379,15 @@ function StatCard({
   value,
   icon: Icon,
   color,
+  active,
+  onClick,
 }: {
   title: string;
   value: number;
   icon: typeof FileText;
   color: 'blue' | 'yellow' | 'orange' | 'green' | 'gray';
+  active?: boolean;
+  onClick?: () => void;
 }) {
   const colors = {
     blue: 'bg-blue-50 text-blue-600',
@@ -362,14 +398,19 @@ function StatCard({
   };
 
   return (
-    <div className="bg-white rounded-lg shadow p-3">
+    <div
+      onClick={onClick}
+      className={`rounded-lg shadow p-3 cursor-pointer transition-all min-h-[44px] ${
+        active ? 'bg-blue-600 ring-2 ring-blue-600' : 'bg-white hover:shadow-md'
+      }`}
+    >
       <div className="flex items-center gap-3">
-        <div className={`p-2 rounded-lg ${colors[color]}`}>
-          <Icon size={18} />
+        <div className={`p-2 rounded-lg ${active ? 'bg-white/20' : colors[color]}`}>
+          <Icon size={18} className={active ? 'text-white' : ''} />
         </div>
         <div>
-          <p className="text-xs text-gray-500">{title}</p>
-          <p className="text-xl font-bold text-gray-900">{value}</p>
+          <p className={`text-xs ${active ? 'text-blue-200' : 'text-gray-500'}`}>{title}</p>
+          <p className={`text-xl font-bold ${active ? 'text-white' : 'text-gray-900'}`}>{value}</p>
         </div>
       </div>
     </div>

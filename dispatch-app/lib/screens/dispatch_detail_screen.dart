@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/dispatch_provider.dart';
 import '../models/dispatch.dart';
 import '../models/chat_message.dart';
-import 'signature_screen.dart';
 import 'chat_screen.dart';
 
 class DispatchDetailScreen extends StatelessWidget {
@@ -338,13 +337,33 @@ class DispatchDetailScreen extends StatelessWidget {
             child: const Text('작업 완료', style: TextStyle(fontSize: 16, color: Colors.white)),
           );
         case MatchStatus.COMPLETED:
-          return ElevatedButton(
-            onPressed: () => _goToSignature(context, dispatch),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              backgroundColor: Colors.purple,
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.orange.shade200),
             ),
-            child: const Text('서명하기', style: TextStyle(fontSize: 16, color: Colors.white)),
+            child: Column(
+              children: [
+                Icon(Icons.hourglass_empty, color: Colors.orange.shade700, size: 40),
+                const SizedBox(height: 8),
+                Text(
+                  '사인 대기중',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.orange.shade700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '발주처에서 서명 후 작업확인서가 생성됩니다',
+                  style: TextStyle(fontSize: 13, color: Colors.orange.shade600),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
           );
         case MatchStatus.SIGNED:
           return Container(
@@ -432,11 +451,4 @@ class DispatchDetailScreen extends StatelessWidget {
     await provider.updateStatus(id, action);
   }
 
-  void _goToSignature(BuildContext context, Dispatch dispatch) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SignatureScreen(dispatch: dispatch),
-      ),
-    );
-  }
 }

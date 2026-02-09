@@ -118,7 +118,7 @@ class Dispatch {
       case MatchStatus.WORKING:
         return '작업 중';
       case MatchStatus.COMPLETED:
-        return '작업 완료';
+        return '사인 대기중';
       case MatchStatus.SIGNED:
         return '서명 완료';
       case MatchStatus.CANCELLED:

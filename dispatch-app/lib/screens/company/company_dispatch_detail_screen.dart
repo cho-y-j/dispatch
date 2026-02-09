@@ -1,4 +1,6 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
 import '../../models/chat_message.dart';
 import '../chat_screen.dart';
@@ -85,6 +87,21 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
           );
         }
       }
+    }
+  }
+
+  Future<void> _showCompanySignDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => _CompanyDispatchSignDialog(
+        dispatchId: widget.dispatchId,
+        dispatch: _dispatch!,
+        apiService: _apiService,
+      ),
+    );
+
+    if (result == true && mounted) {
+      _loadDispatch();
     }
   }
 
@@ -312,6 +329,19 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
               ),
             ),
 
+          // 작업 완료 → 발주처 서명 버튼
+          if (status == 'COMPLETED' && matchStatus == 'COMPLETED')
+            ElevatedButton.icon(
+              onPressed: () => _showCompanySignDialog(),
+              icon: const Icon(Icons.draw),
+              label: const Text('서명하기', style: TextStyle(fontSize: 16)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange[600],
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+            ),
+
           if (status == 'COMPLETED' && matchStatus == 'SIGNED' && _dispatch!['rated'] != true)
             ElevatedButton(
               onPressed: _rateDriver,
@@ -367,10 +397,12 @@ class _StatusCard extends StatelessWidget {
         description = _getMatchStatusDescription(matchStatus);
         break;
       case 'COMPLETED':
-        color = Colors.grey;
-        icon = Icons.check_circle;
-        text = '완료';
-        description = '작업이 완료되었습니다';
+        color = matchStatus == 'SIGNED' ? Colors.grey : Colors.orange;
+        icon = matchStatus == 'SIGNED' ? Icons.check_circle : Icons.draw;
+        text = matchStatus == 'SIGNED' ? '서명 완료' : '서명 대기';
+        description = matchStatus == 'SIGNED'
+            ? '서명이 완료되었습니다'
+            : '작업이 완료되었습니다. 서명해주세요.';
         break;
       case 'CANCELLED':
         color = Colors.red;
@@ -536,4 +568,232 @@ class _RatingDialogState extends State<_RatingDialog> {
       ],
     );
   }
+}
+
+class _CompanyDispatchSignDialog extends StatefulWidget {
+  final int dispatchId;
+  final Map<String, dynamic> dispatch;
+  final ApiService apiService;
+
+  const _CompanyDispatchSignDialog({
+    required this.dispatchId,
+    required this.dispatch,
+    required this.apiService,
+  });
+
+  @override
+  State<_CompanyDispatchSignDialog> createState() => _CompanyDispatchSignDialogState();
+}
+
+class _CompanyDispatchSignDialogState extends State<_CompanyDispatchSignDialog> {
+  final TextEditingController _nameController = TextEditingController();
+  List<Offset?> _points = [];
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('발주처 확인/서명'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${widget.dispatch['workDate'] ?? '-'} ${widget.dispatch['workTime'] ?? ''}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.dispatch['siteAddress'] ?? '-',
+                    style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  ),
+                  if (widget.dispatch['driverName'] != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '기사: ${widget.dispatch['driverName']}',
+                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(
+                labelText: '확인자 이름 *',
+                hintText: '이름을 입력하세요',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('서명 (선택)', style: TextStyle(fontWeight: FontWeight.w500)),
+                TextButton(
+                  onPressed: () => setState(() => _points = []),
+                  child: const Text('지우기'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              height: 120,
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey[300]!),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: GestureDetector(
+                onPanStart: (d) => setState(() => _points.add(d.localPosition)),
+                onPanUpdate: (d) => setState(() => _points.add(d.localPosition)),
+                onPanEnd: (_) => setState(() => _points.add(null)),
+                child: CustomPaint(
+                  size: const Size(double.infinity, 120),
+                  painter: _DispatchSignPainter(points: _points),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '서명은 선택사항입니다. 이름만 입력해도 확인 처리됩니다.',
+              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isLoading ? null : () => Navigator.pop(context, false),
+          child: const Text('취소'),
+        ),
+        ElevatedButton(
+          onPressed: _isLoading ? null : _submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.orange[600],
+            foregroundColor: Colors.white,
+          ),
+          child: _isLoading
+              ? const SizedBox(
+                  width: 20, height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)),
+                )
+              : const Text('확인 완료'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _submit() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('확인자 이름을 입력해주세요.')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      String? signatureData;
+      if (_points.isNotEmpty && _points.any((p) => p != null)) {
+        signatureData = await _getSignatureDataUrl();
+      }
+
+      await widget.apiService.signByCompany(
+        widget.dispatchId,
+        name,
+        signature: signatureData,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('발주처 확인이 완료되었습니다.')),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('확인 처리 실패: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<String?> _getSignatureDataUrl() async {
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      final size = const Size(300, 120);
+
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, size.width, size.height),
+        Paint()..color = Colors.white,
+      );
+
+      final paint = Paint()
+        ..color = Colors.black
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.0;
+
+      for (int i = 0; i < _points.length - 1; i++) {
+        if (_points[i] != null && _points[i + 1] != null) {
+          canvas.drawLine(_points[i]!, _points[i + 1]!, paint);
+        }
+      }
+
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(size.width.toInt(), size.height.toInt());
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return null;
+
+      final bytes = byteData.buffer.asUint8List();
+      return Uri.dataFromBytes(bytes, mimeType: 'image/png').toString();
+    } catch (e) {
+      debugPrint('Error generating signature: $e');
+      return null;
+    }
+  }
+}
+
+class _DispatchSignPainter extends CustomPainter {
+  final List<Offset?> points;
+  _DispatchSignPainter({required this.points});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.black
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.0;
+
+    for (int i = 0; i < points.length - 1; i++) {
+      if (points[i] != null && points[i + 1] != null) {
+        canvas.drawLine(points[i]!, points[i + 1]!, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DispatchSignPainter oldDelegate) => true;
 }
