@@ -477,3 +477,60 @@ export interface WorkReport {
   status: string;
   dispatchStatus: string;
 }
+
+// 단가표 관련 타입
+export enum DurationType {
+  HOUR = 'HOUR',
+  DAY = 'DAY',
+}
+
+export interface PriceTable {
+  id: number;
+  equipmentType: EquipmentType;
+  equipmentTypeName: string;
+  meter?: number;
+  tonnage?: string;
+  durationType: DurationType;
+  durationValue: number;
+  basePrice: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PriceLookupResult {
+  basePrice: number;
+  equipmentTypeName: string;
+  meter?: number;
+  tonnage?: string;
+  durationType: string;
+  durationValue: number;
+}
+
+export interface PriceOptions {
+  aerialPlatform: {
+    meters: number[];
+    durations: {
+      type: string;
+      values: number[];
+    };
+  };
+  highLiftTruck: {
+    tonnages: string[];
+    durations: {
+      type: string;
+      values: number[];
+    };
+  };
+}
+
+export interface CreatePriceRequest {
+  equipmentType: EquipmentType;
+  meter?: number;
+  tonnage?: string;
+  durationType: DurationType;
+  durationValue: number;
+  basePrice: number;
+}
+
+export interface UpdatePriceRequest extends CreatePriceRequest {}

@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { getMyDispatches, getAllDispatches, createDispatch } from '../api/dispatch';
 import { searchCompanies, getApprovedDrivers } from '../api/admin';
 import { createRating } from '../api/rating';
+import { lookupPrice, PriceLookupParams } from '../api/price';
 import {
   Dispatch,
   CreateDispatchRequest,
@@ -13,6 +14,7 @@ import {
   EquipmentTypeLabels,
   MatchStatus,
   SenderType,
+  DurationType,
   Company,
   Driver,
 } from '../types';
@@ -651,6 +653,21 @@ function RatingModal({
   );
 }
 
+// 허용된 장비 타입 (고소작업대, 고소작업차만)
+const ALLOWED_EQUIPMENT_TYPES = [
+  EquipmentType.AERIAL_PLATFORM,
+  EquipmentType.HIGH_LIFT_TRUCK,
+];
+
+// 고소작업대 미터 옵션
+const AERIAL_PLATFORM_METERS = [7, 10, 12, 15];
+
+// 고소작업차 톤수 옵션
+const HIGH_LIFT_TRUCK_TONNAGES = ['1~3.5톤', '5톤', '16톤이상'];
+
+// 고소작업차 시간 옵션
+const HIGH_LIFT_TRUCK_HOURS = [1, 2, 3, 4, 5, 6, 7, 8];
+
 function CreateDispatchModal({
   onClose,
   onSubmit,
@@ -665,10 +682,17 @@ function CreateDispatchModal({
     siteAddress: '',
     workDate: dayjs().add(1, 'day').format('YYYY-MM-DD'),
     workTime: '09:00',
-    equipmentType: EquipmentType.HIGH_LIFT_TRUCK,
-    priceNegotiable: true,
+    equipmentType: EquipmentType.AERIAL_PLATFORM,
+    contactName: user?.name || '',
+    contactPhone: user?.phone || '',
   });
   const { openAddressSearch } = useKakaoAddress();
+
+  // 하위 옵션 상태
+  const [selectedMeter, setSelectedMeter] = useState<number | null>(null);
+  const [selectedTonnage, setSelectedTonnage] = useState<string | null>(null);
+  const [selectedHours, setSelectedHours] = useState<number | null>(null);
+  const [priceLoading, setPriceLoading] = useState(false);
 
   // Admin: 발주처 선택
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -687,6 +711,59 @@ function CreateDispatchModal({
   const [showAdvancedFilter, setShowAdvancedFilter] = useState(false);
   const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [maxEquipmentAge, setMaxEquipmentAge] = useState<number | undefined>(undefined);
+
+  // 장비 타입 변경 시 하위 옵션 초기화
+  useEffect(() => {
+    setSelectedMeter(null);
+    setSelectedTonnage(null);
+    setSelectedHours(null);
+    setFormData(prev => ({ ...prev, price: undefined }));
+  }, [formData.equipmentType]);
+
+  // 단가 조회 및 자동 입력
+  const fetchPrice = useCallback(async () => {
+    if (formData.equipmentType === EquipmentType.AERIAL_PLATFORM && selectedMeter) {
+      setPriceLoading(true);
+      try {
+        const params: PriceLookupParams = {
+          equipmentType: EquipmentType.AERIAL_PLATFORM,
+          meter: selectedMeter,
+          durationType: DurationType.DAY,
+          durationValue: 1,
+        };
+        const result = await lookupPrice(params);
+        if (result.success && result.data) {
+          setFormData(prev => ({ ...prev, price: result.data!.basePrice }));
+        }
+      } catch (error) {
+        console.error('Failed to fetch price:', error);
+      } finally {
+        setPriceLoading(false);
+      }
+    } else if (formData.equipmentType === EquipmentType.HIGH_LIFT_TRUCK && selectedTonnage && selectedHours) {
+      setPriceLoading(true);
+      try {
+        const params: PriceLookupParams = {
+          equipmentType: EquipmentType.HIGH_LIFT_TRUCK,
+          tonnage: selectedTonnage,
+          durationType: DurationType.HOUR,
+          durationValue: selectedHours,
+        };
+        const result = await lookupPrice(params);
+        if (result.success && result.data) {
+          setFormData(prev => ({ ...prev, price: result.data!.basePrice }));
+        }
+      } catch (error) {
+        console.error('Failed to fetch price:', error);
+      } finally {
+        setPriceLoading(false);
+      }
+    }
+  }, [formData.equipmentType, selectedMeter, selectedTonnage, selectedHours]);
+
+  useEffect(() => {
+    fetchPrice();
+  }, [fetchPrice]);
 
   const handleCompanySearch = async (keyword: string) => {
     setCompanySearch(keyword);
@@ -923,7 +1000,7 @@ function CreateDispatchModal({
               }
               className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
             >
-              {Object.values(EquipmentType).map((type) => (
+              {ALLOWED_EQUIPMENT_TYPES.map((type) => (
                 <option key={type} value={type}>
                   {EquipmentTypeLabels[type]}
                 </option>
@@ -931,7 +1008,69 @@ function CreateDispatchModal({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          {/* 고소작업대 하위 옵션: 미터 */}
+          {formData.equipmentType === EquipmentType.AERIAL_PLATFORM && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                작업 높이 (m) *
+              </label>
+              <select
+                value={selectedMeter || ''}
+                onChange={(e) => setSelectedMeter(Number(e.target.value) || null)}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+              >
+                <option value="">선택하세요</option>
+                {AERIAL_PLATFORM_METERS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}m
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* 고소작업차 하위 옵션: 톤수 + 시간 */}
+          {formData.equipmentType === EquipmentType.HIGH_LIFT_TRUCK && (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  톤수 *
+                </label>
+                <select
+                  value={selectedTonnage || ''}
+                  onChange={(e) => setSelectedTonnage(e.target.value || null)}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+                >
+                  <option value="">선택하세요</option>
+                  {HIGH_LIFT_TRUCK_TONNAGES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  작업 시간 *
+                </label>
+                <select
+                  value={selectedHours || ''}
+                  onChange={(e) => setSelectedHours(Number(e.target.value) || null)}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+                >
+                  <option value="">선택하세요</option>
+                  {HIGH_LIFT_TRUCK_HOURS.map((h) => (
+                    <option key={h} value={h}>
+                      {h}시간
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* 고소작업대만: 예상 작업 시간 */}
+          {formData.equipmentType === EquipmentType.AERIAL_PLATFORM && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 예상 작업 시간
@@ -947,58 +1086,25 @@ function CreateDispatchModal({
                 min="1"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                최소 작업 높이 (m)
-              </label>
-              <input
-                type="number"
-                value={formData.minHeight || ''}
-                onChange={(e) =>
-                  setFormData({ ...formData, minHeight: Number(e.target.value) || undefined })
-                }
-                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-                placeholder="미터"
-                min="1"
-              />
-            </div>
-          </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              요금
+              요금 {priceLoading && <span className="text-blue-500 text-xs ml-2">조회 중...</span>}
             </label>
-            <div className="flex gap-4">
-              <input
-                type="number"
-                value={formData.price || ''}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    price: Number(e.target.value) || undefined,
-                    priceNegotiable: !e.target.value,
-                  })
-                }
-                className="flex-1 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-                placeholder="금액 (원)"
-                min="0"
-              />
-              <label className="flex items-center gap-2 min-h-[44px]">
-                <input
-                  type="checkbox"
-                  checked={formData.priceNegotiable}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      priceNegotiable: e.target.checked,
-                      price: e.target.checked ? undefined : formData.price,
-                    })
-                  }
-                  className="w-4 h-4 text-blue-600 rounded"
-                />
-                <span className="text-sm text-gray-600">협의</span>
-              </label>
-            </div>
+            <input
+              type="number"
+              value={formData.price || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  price: Number(e.target.value) || undefined,
+                })
+              }
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+              placeholder="금액 (원) - 옵션 선택 시 자동 입력"
+              min="0"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-4">

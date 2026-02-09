@@ -42,12 +42,29 @@ public class DispatchController {
                 .body(ApiResponse.success("배차가 등록되었습니다", response));
     }
 
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "전체 배차 목록", description = "전체 배차 목록을 조회합니다 (관리자)")
+    public ResponseEntity<ApiResponse<List<DispatchResponse>>> getAllDispatches() {
+        List<DispatchResponse> dispatches = dispatchService.getAllDispatches();
+        return ResponseEntity.ok(ApiResponse.success(dispatches));
+    }
+
     @GetMapping("/my")
     @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY')")
     @Operation(summary = "내가 등록한 배차 목록", description = "본인이 등록한 배차 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<DispatchResponse>>> getMyDispatches(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 
+        List<DispatchResponse> dispatches = dispatchService.getMyDispatches(userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(dispatches));
+    }
+
+    @GetMapping("/company/history")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF')")
+    @Operation(summary = "발주처 배차 목록", description = "소속 발주처의 배차 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<List<DispatchResponse>>> getCompanyDispatches(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
         List<DispatchResponse> dispatches = dispatchService.getMyDispatches(userDetails.getUserId());
         return ResponseEntity.ok(ApiResponse.success(dispatches));
     }
