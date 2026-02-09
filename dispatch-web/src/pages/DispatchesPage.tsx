@@ -16,7 +16,7 @@ import {
   Company,
   Driver,
 } from '../types';
-import { Plus, X, MapPin, Clock, Loader2, Search, Star, AlertCircle, MessageCircle, Phone, FileText, Building2, Truck, User, ChevronDown, ChevronUp, Filter, SlidersHorizontal } from 'lucide-react';
+import { Plus, X, MapPin, Clock, Loader2, Search, Star, AlertCircle, MessageCircle, Phone, FileText, Building2, Truck, User, ChevronDown, ChevronUp, Filter, SlidersHorizontal, History, CalendarX } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useKakaoAddress, AddressResult } from '../hooks/useKakaoAddress';
 import ChatPanel from '../components/ChatPanel';
@@ -47,6 +47,9 @@ export default function DispatchesPage() {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedDispatch, setSelectedDispatch] = useState<Dispatch | null>(null);
   const [chatDispatch, setChatDispatch] = useState<Dispatch | null>(null);
+  // Main tab: 'active' (현재~미래) vs 'past' (완료/지난)
+  type MainTab = 'active' | 'past';
+  const [mainTab, setMainTab] = useState<MainTab>('active');
   const [filter, setFilter] = useState<DispatchStatus | 'ALL'>('ALL');
 
   // Mobile filter
@@ -54,6 +57,7 @@ export default function DispatchesPage() {
   const [mobileFilter, setMobileFilter] = useState<FilterState | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
+  const today = dayjs().format('YYYY-MM-DD');
 
   const fetchDispatches = async () => {
     setLoading(true);
@@ -73,10 +77,26 @@ export default function DispatchesPage() {
     fetchDispatches();
   }, [isAdmin]);
 
+  // Split dispatches: active (현재~미래, 진행중) vs past (완료/취소/기간 경과)
+  const activeDispatches = dispatches.filter(
+    (d) =>
+      d.workDate >= today &&
+      d.status !== DispatchStatus.COMPLETED &&
+      d.status !== DispatchStatus.CANCELLED
+  );
+  const pastDispatches = dispatches.filter(
+    (d) =>
+      d.status === DispatchStatus.COMPLETED ||
+      d.status === DispatchStatus.CANCELLED ||
+      d.workDate < today
+  );
+
+  const baseDispatches = mainTab === 'active' ? activeDispatches : pastDispatches;
+
   // Apply status filter + mobile filter (region / location)
-  const filteredDispatches = dispatches.filter((d) => {
-    // status filter
-    if (filter !== 'ALL' && d.status !== filter) return false;
+  const filteredDispatches = baseDispatches.filter((d) => {
+    // status filter (only in active tab)
+    if (mainTab === 'active' && filter !== 'ALL' && d.status !== filter) return false;
 
     // mobile filter: region
     if (mobileFilter) {
@@ -102,6 +122,14 @@ export default function DispatchesPage() {
     }
 
     return true;
+  });
+
+  // Sort: active by workDate asc, past by workDate desc
+  const sortedDispatches = [...filteredDispatches].sort((a, b) => {
+    if (mainTab === 'past') return b.workDate.localeCompare(a.workDate);
+    const dateCompare = a.workDate.localeCompare(b.workDate);
+    if (dateCompare !== 0) return dateCompare;
+    return (a.workTime || '').localeCompare(b.workTime || '');
   });
 
   const handleCreateDispatch = async (data: CreateDispatchRequest) => {
@@ -201,43 +229,78 @@ export default function DispatchesPage() {
         </div>
       )}
 
-      {/* Filter */}
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        <FilterButton
-          active={filter === 'ALL'}
-          onClick={() => setFilter('ALL')}
-          label="전체"
-          count={dispatches.length}
-        />
-        {Object.values(DispatchStatus).map((status) => (
-          <FilterButton
-            key={status}
-            active={filter === status}
-            onClick={() => setFilter(status)}
-            label={DispatchStatusLabels[status]}
-            count={dispatches.filter((d) => d.status === status).length}
-          />
-        ))}
+      {/* Main Tabs */}
+      <div className="flex gap-1 bg-gray-100 p-1 rounded-lg">
+        <button
+          onClick={() => { setMainTab('active'); setFilter('ALL'); }}
+          className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium transition-colors min-h-[44px] ${
+            mainTab === 'active'
+              ? 'bg-white text-blue-600 shadow-sm'
+              : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          <Truck size={16} />
+          진행중
+          <span className={`px-1.5 py-0.5 rounded-full text-xs ${mainTab === 'active' ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-600'}`}>
+            {activeDispatches.length}
+          </span>
+        </button>
+        <button
+          onClick={() => { setMainTab('past'); setFilter('ALL'); }}
+          className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium transition-colors min-h-[44px] ${
+            mainTab === 'past'
+              ? 'bg-white text-gray-700 shadow-sm'
+              : 'text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          <History size={16} />
+          완료/지난
+          <span className={`px-1.5 py-0.5 rounded-full text-xs ${mainTab === 'past' ? 'bg-gray-200 text-gray-700' : 'bg-gray-200 text-gray-600'}`}>
+            {pastDispatches.length}
+          </span>
+        </button>
       </div>
+
+      {/* Sub-filters (active tab only) */}
+      {mainTab === 'active' && (
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          <FilterButton
+            active={filter === 'ALL'}
+            onClick={() => setFilter('ALL')}
+            label="전체"
+            count={activeDispatches.length}
+          />
+          {[DispatchStatus.OPEN, DispatchStatus.MATCHED, DispatchStatus.DEPARTED, DispatchStatus.IN_PROGRESS].map((status) => (
+            <FilterButton
+              key={status}
+              active={filter === status}
+              onClick={() => setFilter(status)}
+              label={DispatchStatusLabels[status]}
+              count={activeDispatches.filter((d) => d.status === status).length}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Dispatch List */}
       {loading ? (
         <div className="flex items-center justify-center h-64">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
         </div>
-      ) : filteredDispatches.length === 0 ? (
+      ) : sortedDispatches.length === 0 ? (
         <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">
-          등록된 배차가 없습니다.
+          {mainTab === 'active' ? '진행중인 배차가 없습니다.' : '완료된 배차가 없습니다.'}
         </div>
       ) : (
         <div className="grid gap-4">
-          {filteredDispatches.map((dispatch) => (
+          {sortedDispatches.map((dispatch) => (
             <DispatchCard
               key={dispatch.id}
               dispatch={dispatch}
               onRate={() => handleRateDriver(dispatch)}
               onChat={() => handleOpenChat(dispatch)}
               onClick={() => handleViewDetail(dispatch)}
+              isPastTab={mainTab === 'past'}
             />
           ))}
         </div>
@@ -332,11 +395,13 @@ function DispatchCard({
   onRate,
   onChat,
   onClick,
+  isPastTab,
 }: {
   dispatch: Dispatch;
   onRate: () => void;
   onChat: () => void;
   onClick: () => void;
+  isPastTab?: boolean;
 }) {
   const canRate = dispatch.status === DispatchStatus.COMPLETED &&
                   dispatch.match &&
@@ -345,6 +410,8 @@ function DispatchCard({
   const driverName = (dispatch.match as any)?.driverName || dispatch.match?.driver?.name;
   const driverId = (dispatch.match as any)?.driverId || dispatch.match?.driver?.id;
   const driverPhone = (dispatch.match as any)?.driverPhone || dispatch.match?.driver?.phone;
+  const today = dayjs().format('YYYY-MM-DD');
+  const isExpired = dispatch.workDate < today && dispatch.status !== DispatchStatus.COMPLETED && dispatch.status !== DispatchStatus.CANCELLED;
 
   return (
     <div className="bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition-shadow" onClick={onClick}>
@@ -375,6 +442,12 @@ function DispatchCard({
             {dispatch.companyName && (
               <span className="px-2 py-1 bg-purple-50 text-purple-700 text-xs font-medium rounded">
                 {dispatch.companyName}
+              </span>
+            )}
+            {isExpired && (
+              <span className="px-2 py-1 bg-amber-100 text-amber-800 text-xs font-medium rounded flex items-center gap-1">
+                <CalendarX size={12} />
+                기간 경과
               </span>
             )}
           </div>
