@@ -48,6 +48,13 @@ public class DispatchResponse {
     private BigDecimal price;
     private Boolean priceNegotiable;
 
+    // 코드 번호
+    private String codeNumber;
+
+    // 발주처 정보
+    private Long companyId;
+    private String companyName;
+
     // 상태
     private DispatchRequest.DispatchStatus status;
 
@@ -111,6 +118,9 @@ public class DispatchResponse {
                 .equipmentRequirements(request.getEquipmentRequirements())
                 .price(request.getPrice())
                 .priceNegotiable(request.getPriceNegotiable())
+                .codeNumber(request.getCodeNumber())
+                .companyId(request.getCompany() != null ? request.getCompany().getId() : null)
+                .companyName(request.getCompany() != null ? request.getCompany().getName() : null)
                 .status(request.getStatus())
                 .createdAt(request.getCreatedAt());
 

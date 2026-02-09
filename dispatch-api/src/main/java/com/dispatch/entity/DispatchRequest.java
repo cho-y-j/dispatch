@@ -76,6 +76,10 @@ public class DispatchRequest {
     @Column(name = "equipment_requirements")
     private String equipmentRequirements;
 
+    // 코드 번호
+    @Column(name = "code_number")
+    private String codeNumber;
+
     // 요금
     @Column(precision = 10, scale = 2)
     private BigDecimal price;
@@ -107,7 +111,8 @@ public class DispatchRequest {
     public enum DispatchStatus {
         OPEN,           // 배차 대기
         MATCHED,        // 매칭 완료
-        IN_PROGRESS,    // 작업 중
+        DEPARTED,       // 출발함
+        IN_PROGRESS,    // 작업 중 (현장 도착)
         COMPLETED,      // 완료
         CANCELLED       // 취소
     }

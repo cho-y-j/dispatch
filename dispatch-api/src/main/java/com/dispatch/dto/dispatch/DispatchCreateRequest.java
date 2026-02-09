@@ -53,4 +53,8 @@ public class DispatchCreateRequest {
     private BigDecimal price;
 
     private Boolean priceNegotiable;
+
+    private String codeNumber;
+
+    private Long companyId;  // 어드민 대리등록 시 발주처 ID
 }

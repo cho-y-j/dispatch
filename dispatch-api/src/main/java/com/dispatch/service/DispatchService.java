@@ -37,8 +37,18 @@ public class DispatchService {
         User staff = userRepository.findById(staffId)
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
+        // 발주처 설정: 어드민 대리등록(companyId 직접 지정) or 본인 소속 회사
+        Company company = null;
+        if (request.getCompanyId() != null) {
+            company = companyRepository.findById(request.getCompanyId())
+                    .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+        } else if (staff.getRole() == User.UserRole.STAFF || staff.getRole() == User.UserRole.COMPANY) {
+            company = companyRepository.findByEmployeesUserId(staffId).orElse(null);
+        }
+
         DispatchRequest dispatch = DispatchRequest.builder()
                 .requester(staff)
+                .company(company)
                 .siteAddress(request.getSiteAddress())
                 .siteDetail(request.getSiteDetail())
                 .latitude(request.getLatitude())
@@ -54,6 +64,7 @@ public class DispatchService {
                 .equipmentRequirements(request.getEquipmentRequirements())
                 .price(request.getPrice())
                 .priceNegotiable(request.getPriceNegotiable() != null ? request.getPriceNegotiable() : false)
+                .codeNumber(request.getCodeNumber())
                 .status(DispatchRequest.DispatchStatus.OPEN)
                 .build();
 
@@ -72,7 +83,22 @@ public class DispatchService {
         User staff = userRepository.findById(staffId)
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
-        return dispatchRequestRepository.findByRequester(staff).stream()
+        // 본인이 직접 등록한 배차
+        List<DispatchRequest> myDispatches = new java.util.ArrayList<>(
+                dispatchRequestRepository.findByRequester(staff));
+
+        // STAFF/COMPANY: 소속 회사에 등록된 배차도 포함 (어드민 대리등록 건 포함)
+        if (staff.getRole() == User.UserRole.STAFF || staff.getRole() == User.UserRole.COMPANY) {
+            companyRepository.findByEmployeesUserId(staffId).ifPresent(company -> {
+                List<DispatchRequest> companyDispatches = dispatchRequestRepository.findByCompanyId(company.getId());
+                // 중복 제거 후 합치기
+                companyDispatches.stream()
+                        .filter(d -> myDispatches.stream().noneMatch(m -> m.getId().equals(d.getId())))
+                        .forEach(myDispatches::add);
+            });
+        }
+
+        return myDispatches.stream()
                 .map(request -> {
                     DispatchMatch match = dispatchMatchRepository.findByRequest(request).orElse(null);
                     return DispatchResponse.from(request, match);
@@ -171,6 +197,7 @@ public class DispatchService {
 
         match.setStatus(DispatchMatch.MatchStatus.EN_ROUTE);
         match.setDepartedAt(LocalDateTime.now());
+        match.getRequest().setStatus(DispatchRequest.DispatchStatus.DEPARTED);
 
         log.info("Driver departed: dispatchId={}", dispatchId);
 
@@ -395,8 +422,11 @@ public class DispatchService {
             throw CustomException.forbidden("배차를 취소할 권한이 없습니다");
         }
 
-        if (dispatch.getStatus() == DispatchRequest.DispatchStatus.COMPLETED) {
-            throw CustomException.badRequest("완료된 배차는 취소할 수 없습니다");
+        DispatchRequest.DispatchStatus currentStatus = dispatch.getStatus();
+        if (currentStatus == DispatchRequest.DispatchStatus.DEPARTED ||
+            currentStatus == DispatchRequest.DispatchStatus.IN_PROGRESS ||
+            currentStatus == DispatchRequest.DispatchStatus.COMPLETED) {
+            throw CustomException.badRequest("출발 이후에는 배차를 취소할 수 없습니다");
         }
 
         dispatch.setStatus(DispatchRequest.DispatchStatus.CANCELLED);

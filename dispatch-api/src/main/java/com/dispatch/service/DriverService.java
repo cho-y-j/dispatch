@@ -223,6 +223,11 @@ public class DriverService {
         Driver driver = driverRepository.findById(driverId)
                 .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
 
+        // 이미 승인된 기사 중복 승인 방지
+        if (driver.getVerificationStatus() == Driver.VerificationStatus.VERIFIED) {
+            throw CustomException.badRequest("이미 승인된 기사입니다");
+        }
+
         driver.setVerificationStatus(Driver.VerificationStatus.VERIFIED);
         driver.setApprovedAt(LocalDateTime.now());
         driver.setApprovedBy(adminId);
@@ -230,10 +235,23 @@ public class DriverService {
         // 사용자 상태도 APPROVED로 변경
         driver.getUser().setStatus(User.UserStatus.APPROVED);
 
+        // DriverGroup도 함께 승인
+        DriverGroup driverGroup = driver.getUser().getDriverGroup();
+        if (driverGroup != null) {
+            driverGroup.setVerificationStatus(DriverGroup.VerificationStatus.VERIFIED);
+            driverGroup.setStatus(DriverGroup.DriverGroupStatus.APPROVED);
+            driverGroup.setApprovedAt(LocalDateTime.now());
+            driverGroup.setApprovedBy(adminId);
+        }
+
         log.info("Driver approved: driverId={}, adminId={}", driverId, adminId);
 
-        // 기사에게 승인 알림 전송
-        notificationService.notifyDriverApproved(driver);
+        // 알림은 실패해도 승인 처리에 영향 없도록
+        try {
+            notificationService.notifyDriverApproved(driver);
+        } catch (Exception e) {
+            log.error("Failed to send approval notification: driverId={}", driverId, e);
+        }
 
         return DriverResponse.from(driver);
     }
@@ -243,16 +261,31 @@ public class DriverService {
         Driver driver = driverRepository.findById(driverId)
                 .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
 
+        // 이미 거절된 기사 중복 방지
+        if (driver.getVerificationStatus() == Driver.VerificationStatus.REJECTED) {
+            throw CustomException.badRequest("이미 거절된 기사입니다");
+        }
+
         driver.setVerificationStatus(Driver.VerificationStatus.REJECTED);
         driver.setVerificationMessage(reason);
 
         // 사용자 상태도 REJECTED로 변경
         driver.getUser().setStatus(User.UserStatus.REJECTED);
 
+        // DriverGroup 상태도 함께 변경
+        DriverGroup driverGroup = driver.getUser().getDriverGroup();
+        if (driverGroup != null) {
+            driverGroup.setVerificationStatus(DriverGroup.VerificationStatus.REJECTED);
+        }
+
         log.info("Driver rejected: driverId={}, reason={}", driverId, reason);
 
-        // 기사에게 거절 알림 전송
-        notificationService.notifyDriverRejected(driver, reason);
+        // 알림은 실패해도 거절 처리에 영향 없도록
+        try {
+            notificationService.notifyDriverRejected(driver, reason);
+        } catch (Exception e) {
+            log.error("Failed to send rejection notification: driverId={}", driverId, e);
+        }
 
         return DriverResponse.from(driver);
     }

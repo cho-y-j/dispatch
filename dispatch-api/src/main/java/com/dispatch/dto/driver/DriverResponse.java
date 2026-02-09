@@ -3,6 +3,7 @@ package com.dispatch.dto.driver;
 import com.dispatch.entity.Driver;
 import com.dispatch.entity.DriverGroup;
 import com.dispatch.entity.Equipment;
+import com.dispatch.entity.User;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -22,6 +23,15 @@ public class DriverResponse {
     private String name;
     private String email;
     private String phone;
+
+    // 조직 정보 (DriverGroup)
+    private Long driverGroupId;
+    private String driverGroupName;
+    private DriverGroup.DriverGroupStatus driverGroupStatus;
+    private String orgRole;   // MASTER / SUB
+    private String representative;
+    private String driverGroupAddress;
+    private String driverGroupPhone;
 
     private String businessRegistrationNumber;
     private String businessName;
@@ -83,12 +93,23 @@ public class DriverResponse {
                     .toList();
         }
 
+        User user = driver.getUser();
+
         return DriverResponse.builder()
                 .id(driver.getId())
-                .userId(driver.getUser().getId())
-                .name(driver.getUser().getName())
-                .email(driver.getUser().getEmail())
-                .phone(driver.getUser().getPhone())
+                .userId(user.getId())
+                .name(user.getName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
+                // 조직 정보
+                .driverGroupId(driverGroup != null ? driverGroup.getId() : null)
+                .driverGroupName(driverGroup != null ? driverGroup.getName() : null)
+                .driverGroupStatus(driverGroup != null ? driverGroup.getStatus() : null)
+                .orgRole(user.getOrgRole() != null ? user.getOrgRole().name() : null)
+                .representative(driverGroup != null ? driverGroup.getRepresentative() : null)
+                .driverGroupAddress(driverGroup != null ? driverGroup.getAddress() : null)
+                .driverGroupPhone(driverGroup != null ? driverGroup.getPhone() : null)
+                // 사업자 정보
                 .businessRegistrationNumber(driverGroup != null ? driverGroup.getBusinessRegistrationNumber() : null)
                 .businessName(driverGroup != null ? driverGroup.getBusinessName() : null)
                 .businessRegistrationImage(driverGroup != null ? driverGroup.getBusinessRegistrationImage() : null)
