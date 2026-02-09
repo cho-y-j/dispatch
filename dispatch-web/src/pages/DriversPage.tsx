@@ -227,7 +227,10 @@ function DriverRow({
             <User size={20} className="text-blue-600" />
           </div>
           <div className="ml-3">
-            <p className="text-sm font-medium text-gray-900">{driver.name || '-'}</p>
+            <p className="text-sm font-medium text-gray-900">
+              {driver.name || '-'}
+              <span className="ml-1 text-xs text-gray-400 font-normal">#{driver.id}</span>
+            </p>
             <p className="text-sm text-gray-500">{driver.phone || '-'}</p>
           </div>
         </div>
@@ -314,7 +317,10 @@ function PendingDriverCard({
               <User size={24} className="text-blue-600" />
             </div>
             <div>
-              <h3 className="font-semibold text-lg">{driver.name || '-'}</h3>
+              <h3 className="font-semibold text-lg">
+                {driver.name || '-'}
+                <span className="ml-2 text-sm text-gray-400 font-normal">#{driver.id}</span>
+              </h3>
               <p className="text-sm text-gray-500">
                 가입일: {dayjs(driver.createdAt).format('YYYY-MM-DD')}
               </p>
