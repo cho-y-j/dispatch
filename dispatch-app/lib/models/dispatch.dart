@@ -1,6 +1,8 @@
 class Dispatch {
   final int id;
+  final String? codeNumber;
   final StaffInfo staff;
+  final String? companyName;
   final String siteAddress;
   final String? siteDetail;
   final double? latitude;
@@ -23,7 +25,9 @@ class Dispatch {
 
   Dispatch({
     required this.id,
+    this.codeNumber,
     required this.staff,
+    this.companyName,
     required this.siteAddress,
     this.siteDetail,
     this.latitude,
@@ -48,7 +52,9 @@ class Dispatch {
   factory Dispatch.fromJson(Map<String, dynamic> json) {
     return Dispatch(
       id: json['id'],
+      codeNumber: json['codeNumber'],
       staff: StaffInfo.fromJson(json['staff']),
+      companyName: json['companyName'],
       siteAddress: json['siteAddress'],
       siteDetail: json['siteDetail'],
       latitude: json['latitude']?.toDouble(),
@@ -77,12 +83,20 @@ class Dispatch {
     );
   }
 
+  /// 출발 이후 상태인지 (취소 방어용)
+  bool get isDepartedOrBeyond =>
+      status == DispatchStatus.DEPARTED ||
+      status == DispatchStatus.IN_PROGRESS ||
+      status == DispatchStatus.COMPLETED;
+
   String get statusText {
     switch (status) {
       case DispatchStatus.OPEN:
         return '배차 대기';
       case DispatchStatus.MATCHED:
         return '매칭 완료';
+      case DispatchStatus.DEPARTED:
+        return '이동 중';
       case DispatchStatus.IN_PROGRESS:
         return '작업 중';
       case DispatchStatus.COMPLETED:
@@ -184,5 +198,5 @@ enum EquipmentType {
   OTHER,
 }
 
-enum DispatchStatus { OPEN, MATCHED, IN_PROGRESS, COMPLETED, CANCELLED }
+enum DispatchStatus { OPEN, MATCHED, DEPARTED, IN_PROGRESS, COMPLETED, CANCELLED }
 enum MatchStatus { ACCEPTED, EN_ROUTE, ARRIVED, WORKING, COMPLETED, SIGNED, CANCELLED }

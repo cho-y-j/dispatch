@@ -279,8 +279,8 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
 
           const SizedBox(height: 24),
 
-          // 액션 버튼
-          if (status == 'OPEN')
+          // 액션 버튼 (OPEN, MATCHED 상태에서만 취소 가능. DEPARTED 이후 불가)
+          if (status == 'OPEN' || status == 'MATCHED')
             ElevatedButton(
               onPressed: _cancelDispatch,
               style: ElevatedButton.styleFrom(
@@ -289,6 +289,27 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
               child: const Text('배차 취소'),
+            ),
+          if (status == 'DEPARTED' || status == 'IN_PROGRESS')
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.orange.shade200),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, color: Colors.orange.shade700, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '기사가 출발한 이후에는 취소할 수 없습니다',
+                      style: TextStyle(color: Colors.orange.shade700, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
             ),
 
           if (status == 'COMPLETED' && matchStatus == 'SIGNED' && _dispatch!['rated'] != true)
@@ -332,6 +353,12 @@ class _StatusCard extends StatelessWidget {
         icon = Icons.person_add;
         text = '매칭됨';
         description = _getMatchStatusDescription(matchStatus);
+        break;
+      case 'DEPARTED':
+        color = Colors.deepOrange;
+        icon = Icons.directions_car;
+        text = '이동 중';
+        description = '기사가 현장으로 이동 중입니다';
         break;
       case 'IN_PROGRESS':
         color = Colors.green;

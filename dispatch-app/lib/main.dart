@@ -53,7 +53,7 @@ class DispatchApp extends StatelessWidget {
             centerTitle: true,
             elevation: 0,
           ),
-          cardTheme: CardTheme(
+          cardTheme: CardThemeData(
             elevation: 2,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -143,13 +143,14 @@ class _AuthWrapperState extends State<AuthWrapper> {
         if (authProvider.isAuthenticated) {
           final user = authProvider.user!;
 
-          // WebSocket 연결
+          // WebSocket 연결 + FCM 토큰 등록 (build 완료 후)
           final token = authProvider.token;
-          if (token != null) {
-            context.read<WebSocketProvider>().connect(token);
-          }
-          // FCM 토큰 등록
-          context.read<FcmProvider>().registerToken();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (token != null) {
+              context.read<WebSocketProvider>().connect(token);
+            }
+            context.read<FcmProvider>().registerToken();
+          });
 
           // 역할에 따라 홈 화면 분기
           if (user.isCompany) {
@@ -159,8 +160,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
           }
         }
 
-        // 로그인되지 않은 경우
-        context.read<WebSocketProvider>().disconnect();
+        // 로그인되지 않은 경우 - build 완료 후 disconnect
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          context.read<WebSocketProvider>().disconnect();
+        });
 
         // 역할이 선택되지 않은 경우 역할 선택 화면
         if (_selectedRole == null) {

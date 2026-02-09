@@ -140,6 +140,7 @@ class _DispatchHistoryCard extends StatelessWidget {
   Color _getStatusColor(Dispatch dispatch) {
     if (dispatch.match?.status == MatchStatus.SIGNED) return Colors.green;
     if (dispatch.match?.status == MatchStatus.CANCELLED) return Colors.red;
+    if (dispatch.status == DispatchStatus.DEPARTED) return Colors.deepOrange;
     if (dispatch.status == DispatchStatus.IN_PROGRESS) return Colors.orange;
     return Colors.blue;
   }

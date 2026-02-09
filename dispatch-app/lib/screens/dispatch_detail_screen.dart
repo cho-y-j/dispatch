@@ -69,6 +69,13 @@ class DispatchDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (dispatch.codeNumber != null) ...[
+              Text(
+                dispatch.codeNumber!,
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 8),
+            ],
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -96,6 +103,19 @@ class DispatchDetailScreen extends StatelessWidget {
                 ),
               ],
             ),
+            if (dispatch.companyName != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(Icons.business, size: 16, color: Colors.grey.shade500),
+                  const SizedBox(width: 4),
+                  Text(
+                    dispatch.companyName!,
+                    style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
             Text(
               dateFormat.format(dispatch.workDate),
@@ -374,8 +394,10 @@ class DispatchDetailScreen extends StatelessWidget {
         return Colors.green;
       case DispatchStatus.MATCHED:
         return Colors.blue;
-      case DispatchStatus.IN_PROGRESS:
+      case DispatchStatus.DEPARTED:
         return Colors.orange;
+      case DispatchStatus.IN_PROGRESS:
+        return Colors.deepOrange;
       case DispatchStatus.COMPLETED:
         return Colors.grey;
       case DispatchStatus.CANCELLED:

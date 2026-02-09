@@ -144,7 +144,7 @@ class WebSocketService {
 
     const baseUrl = String.fromEnvironment(
       'API_URL',
-      defaultValue: 'http://10.0.2.2:8082', // Android 에뮬레이터용
+      defaultValue: 'https://duckfac.store', // 운영 서버
     );
     final wsUrl = '$baseUrl/ws';
 

@@ -171,6 +171,8 @@ class _DispatchCard extends StatelessWidget {
         return Colors.blue;
       case 'MATCHED':
         return Colors.orange;
+      case 'DEPARTED':
+        return Colors.deepOrange;
       case 'IN_PROGRESS':
         return Colors.green;
       case 'COMPLETED':
@@ -188,6 +190,8 @@ class _DispatchCard extends StatelessWidget {
         return '대기중';
       case 'MATCHED':
         return '매칭됨';
+      case 'DEPARTED':
+        return '이동중';
       case 'IN_PROGRESS':
         return '진행중';
       case 'COMPLETED':

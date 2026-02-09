@@ -2,8 +2,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiService {
-  static const String baseUrl = 'http://10.0.2.2:8082/api'; // Android 에뮬레이터
+  // static const String baseUrl = 'http://10.0.2.2:8082/api'; // Android 에뮬레이터
   // static const String baseUrl = 'http://localhost:8082/api'; // iOS 시뮬레이터
+  static const String baseUrl = 'https://duckfac.store/api'; // 운영 서버
 
   late final Dio _dio;
   final FlutterSecureStorage _storage = const FlutterSecureStorage();

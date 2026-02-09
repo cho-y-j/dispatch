@@ -111,8 +111,10 @@ class AuthProvider with ChangeNotifier {
       } else {
         _error = response.data['message'];
       }
-    } catch (e) {
-      _error = '로그인에 실패했습니다';
+    } catch (e, stackTrace) {
+      debugPrint('[AuthProvider] 로그인 에러: $e');
+      debugPrint('[AuthProvider] 스택: $stackTrace');
+      _error = '로그인에 실패했습니다: $e';
     }
 
     _isLoading = false;
