@@ -1,7 +1,7 @@
 package com.dispatch.dto.dispatch;
 
 import com.dispatch.entity.Equipment;
-import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -33,7 +33,7 @@ public class DispatchCreateRequest {
     private String contactPhone;
 
     @NotNull(message = "작업 날짜는 필수입니다")
-    @Future(message = "작업 날짜는 오늘 이후여야 합니다")
+    @FutureOrPresent(message = "작업 날짜는 오늘 이후여야 합니다")
     private LocalDate workDate;
 
     @NotNull(message = "작업 시간은 필수입니다")
