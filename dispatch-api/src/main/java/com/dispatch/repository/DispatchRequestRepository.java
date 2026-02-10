@@ -48,4 +48,7 @@ public interface DispatchRequestRepository extends JpaRepository<DispatchRequest
 
     @Query("SELECT d FROM DispatchRequest d WHERE d.workCode.id = :workCodeId")
     java.util.Optional<DispatchRequest> findByWorkCodeId(@Param("workCodeId") Long workCodeId);
+
+    @Query("SELECT d FROM DispatchRequest d WHERE d.status IN ('OPEN', 'MATCHED') AND d.workDate < :today")
+    List<DispatchRequest> findExpiredDispatches(@Param("today") LocalDate today);
 }
