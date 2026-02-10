@@ -470,10 +470,31 @@ class ApiService {
     return _dio.get('/dispatches/$dispatchId/work-report');
   }
 
-  Future<Response> signByCompany(int dispatchId, String signerName, {String? signature}) {
+  Future<Response> signByCompany(int dispatchId, {
+    required String signerName,
+    required String signature,
+    double? finalPrice,
+    String? workNotes,
+    String? actualWorkStart,
+    String? actualWorkEnd,
+  }) {
     return _dio.post('/dispatches/$dispatchId/sign/company', data: {
       'clientName': signerName,
-      if (signature != null) 'signature': signature,
+      'signature': signature,
+      if (finalPrice != null) 'finalPrice': finalPrice,
+      if (workNotes != null) 'workNotes': workNotes,
+      if (actualWorkStart != null) 'actualWorkStart': actualWorkStart,
+      if (actualWorkEnd != null) 'actualWorkEnd': actualWorkEnd,
+    });
+  }
+
+  Future<Response> updateWorkDetails(int dispatchId, {
+    double? finalPrice,
+    String? workNotes,
+  }) {
+    return _dio.put('/dispatches/$dispatchId/work-details', data: {
+      if (finalPrice != null) 'finalPrice': finalPrice,
+      if (workNotes != null) 'workNotes': workNotes,
     });
   }
 

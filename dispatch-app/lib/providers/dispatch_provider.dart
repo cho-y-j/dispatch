@@ -217,6 +217,71 @@ class DispatchProvider with ChangeNotifier {
     return false;
   }
 
+  Future<bool> signByCompany(int id, {
+    required String signerName,
+    required String signature,
+    double? finalPrice,
+    String? workNotes,
+  }) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.signByCompany(
+        id,
+        signerName: signerName,
+        signature: signature,
+        finalPrice: finalPrice,
+        workNotes: workNotes,
+      );
+
+      if (response.data['success']) {
+        _currentDispatch = Dispatch.fromJson(response.data['data']);
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = response.data['message'];
+      }
+    } catch (e) {
+      _error = '서명에 실패했습니다';
+      debugPrint('[DispatchProvider] signByCompany 에러: $e');
+    }
+
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
+  Future<bool> updateWorkDetails(int id, {double? finalPrice, String? workNotes}) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.updateWorkDetails(
+        id,
+        finalPrice: finalPrice,
+        workNotes: workNotes,
+      );
+
+      if (response.data['success']) {
+        _currentDispatch = Dispatch.fromJson(response.data['data']);
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = response.data['message'];
+      }
+    } catch (e) {
+      _error = '작업 내용 수정에 실패했습니다';
+      debugPrint('[DispatchProvider] updateWorkDetails 에러: $e');
+    }
+
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
   void setCurrentDispatch(Dispatch dispatch) {
     _currentDispatch = dispatch;
     notifyListeners();

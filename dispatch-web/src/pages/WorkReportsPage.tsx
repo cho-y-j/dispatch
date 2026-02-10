@@ -193,10 +193,7 @@ export default function WorkReportsPage() {
                   금액
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  서명상태
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  발주처확인
+                  상태
                 </th>
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                   작업
@@ -231,19 +228,6 @@ export default function WorkReportsPage() {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <SignatureStatus report={report} />
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    {report.companyConfirmed ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        <CheckCircle2 size={14} />
-                        확인완료
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                        <Clock size={14} />
-                        대기중
-                      </span>
-                    )}
-                  </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -252,12 +236,12 @@ export default function WorkReportsPage() {
                       >
                         상세
                       </button>
-                      {!isAdmin && !report.companyConfirmed && report.clientSignature && (
+                      {!isAdmin && !report.companyConfirmed && report.status === 'COMPLETED' && (
                         <button
                           onClick={() => handleOpenSign(report)}
                           className="text-green-600 hover:text-green-900"
                         >
-                          확인/서명
+                          서명
                         </button>
                       )}
                     </div>
@@ -296,26 +280,17 @@ export default function WorkReportsPage() {
 }
 
 function SignatureStatus({ report }: { report: WorkReport }) {
-  const hasDriver = !!report.driverSignature;
-  const hasClient = !!report.clientSignature;
+  const hasCompany = !!report.companySignature || report.companyConfirmed;
 
   return (
     <div className="flex items-center gap-1">
       <span
         className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
-          hasDriver ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
+          hasCompany ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
         }`}
-        title="기사 서명"
+        title="발주처 서명"
       >
-        기사 {hasDriver ? '완료' : '-'}
-      </span>
-      <span
-        className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
-          hasClient ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-        }`}
-        title="현장 서명"
-      >
-        현장 {hasClient ? '완료' : '-'}
+        {hasCompany ? '서명 완료' : '서명 대기'}
       </span>
     </div>
   );
@@ -456,24 +431,17 @@ function WorkReportDetailModal({
             expanded={expanded.signatures}
             onToggle={() => setExpanded({ ...expanded, signatures: !expanded.signatures })}
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Driver Signature */}
-              <SignatureCard
-                label="기사 서명"
-                signature={report.driverSignature}
-                signedAt={report.driverSignedAt}
-                signerName={report.driverName}
-              />
-              {/* Client Signature */}
-              <SignatureCard
-                label="현장 담당자 서명"
-                signature={report.clientSignature}
-                signedAt={report.clientSignedAt}
-                signerName={report.clientName}
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Driver Info */}
+              <div className="border rounded-lg p-4 bg-gray-50">
+                <div className="text-sm font-medium text-gray-700 mb-2">작업 기사</div>
+                <div className="text-center py-4 text-gray-900 font-medium">
+                  {report.driverName}
+                </div>
+              </div>
               {/* Company Signature */}
               <SignatureCard
-                label="발주처 확인"
+                label="발주처 확인 서명"
                 signature={report.companySignature}
                 signedAt={report.companySignedAt}
                 signerName={report.companySignedBy}
@@ -626,13 +594,27 @@ function CompanySignModal({
   const [signerName, setSignerName] = useState(user?.name || '');
   const [loading, setLoading] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
+  const [finalPrice, setFinalPrice] = useState(
+    (report.finalPrice || report.originalPrice)?.toString() || ''
+  );
+  const [workNotes, setWorkNotes] = useState(report.workNotes || '');
   const [workStartTime, setWorkStartTime] = useState(
     report.workStartedAt ? dayjs(report.workStartedAt).format('HH:mm') : ''
   );
   const [workEndTime, setWorkEndTime] = useState(
     report.completedAt ? dayjs(report.completedAt).format('HH:mm') : ''
   );
-  const [breakMinutes, setBreakMinutes] = useState('0');
+
+  const totalWorkTime = (() => {
+    if (!workStartTime || !workEndTime) return null;
+    const [sh, sm] = workStartTime.split(':').map(Number);
+    const [eh, em] = workEndTime.split(':').map(Number);
+    const diff = (eh * 60 + em) - (sh * 60 + sm);
+    if (diff <= 0) return null;
+    const h = Math.floor(diff / 60);
+    const m = diff % 60;
+    return m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
+  })();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -711,28 +693,34 @@ function CompanySignModal({
 
   const handleSubmit = async () => {
     if (!signerName.trim()) {
-      alert('확인자 이름을 입력해주세요.');
+      alert('서명자 이름을 입력해주세요.');
+      return;
+    }
+
+    if (!hasSignature) {
+      alert('서명을 해주세요.');
       return;
     }
 
     setLoading(true);
     try {
       const canvas = canvasRef.current;
-      const signature = hasSignature && canvas ? canvas.toDataURL('image/png') : undefined;
+      const signature = canvas ? canvas.toDataURL('image/png') : '';
 
       await signByCompany(report.dispatchId, {
         signature,
         clientName: signerName,
-        workStartTime: workStartTime || undefined,
-        workEndTime: workEndTime || undefined,
-        breakMinutes: breakMinutes ? parseInt(breakMinutes) : undefined,
+        finalPrice: finalPrice ? parseFloat(finalPrice) : undefined,
+        workNotes: workNotes.trim() || undefined,
+        actualWorkStart: workStartTime || undefined,
+        actualWorkEnd: workEndTime || undefined,
       });
 
-      alert('발주처 확인이 완료되었습니다.');
+      alert('서명이 완료되었습니다. 작업 확인서가 생성됩니다.');
       onComplete();
     } catch (error) {
       console.error('Failed to sign:', error);
-      alert('확인 처리에 실패했습니다.');
+      alert('서명 처리에 실패했습니다.');
     } finally {
       setLoading(false);
     }
@@ -743,7 +731,7 @@ function CompanySignModal({
       <div className="bg-white rounded-lg shadow-xl w-full max-w-lg">
         {/* Header */}
         <div className="border-b px-6 py-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-gray-900">발주처 확인/서명</h2>
+          <h2 className="text-xl font-bold text-gray-900">발주처 최종 서명</h2>
           <button
             onClick={onClose}
             className="text-gray-400 hover:text-gray-600"
@@ -768,61 +756,74 @@ function CompanySignModal({
                 <span className="text-gray-500">현장:</span>{' '}
                 <span className="font-medium">{report.siteAddress}</span>
               </div>
-              <div className="col-span-2">
-                <span className="text-gray-500">금액:</span>{' '}
-                <span className="font-medium text-blue-600">
-                  {(report.finalPrice || report.originalPrice)?.toLocaleString()}원
-                </span>
-              </div>
             </div>
           </div>
 
-          {/* Work Time Edit */}
+          {/* 작업 내용 수정 */}
           <div className="bg-blue-50 rounded-lg p-4">
-            <h3 className="text-sm font-semibold text-blue-900 mb-3">작업 시간 확인/수정</h3>
-            <div className="grid grid-cols-3 gap-3">
+            <h3 className="text-sm font-semibold text-blue-900 mb-3">작업 내용 확인/수정</h3>
+            <div className="space-y-3">
               <div>
-                <label className="block text-xs text-blue-700 mb-1">작업 시작</label>
-                <input
-                  type="time"
-                  value={workStartTime}
-                  onChange={(e) => setWorkStartTime(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-blue-700 mb-1">작업 종료</label>
-                <input
-                  type="time"
-                  value={workEndTime}
-                  onChange={(e) => setWorkEndTime(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-blue-700 mb-1">휴게 시간(분)</label>
+                <label className="block text-xs text-blue-700 mb-1">최종 금액 (원)</label>
                 <input
                   type="number"
-                  value={breakMinutes}
-                  onChange={(e) => setBreakMinutes(e.target.value)}
-                  min="0"
+                  value={finalPrice}
+                  onChange={(e) => setFinalPrice(e.target.value)}
                   className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="금액 입력"
                 />
               </div>
+              <div>
+                <label className="block text-xs text-blue-700 mb-1">작업 메모</label>
+                <textarea
+                  value={workNotes}
+                  onChange={(e) => setWorkNotes(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  rows={2}
+                  placeholder="작업 내용이나 특이사항 메모"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-blue-700 mb-1">작업 시작</label>
+                  <input
+                    type="time"
+                    value={workStartTime}
+                    onChange={(e) => setWorkStartTime(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-blue-700 mb-1">작업 종료</label>
+                  <input
+                    type="time"
+                    value={workEndTime}
+                    onChange={(e) => setWorkEndTime(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+              </div>
+              {totalWorkTime && (
+                <div className="bg-blue-100 rounded-lg px-3 py-2 text-center">
+                  <span className="text-sm font-semibold text-blue-800">
+                    총 작업 시간: {totalWorkTime}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
           {/* Signer Name */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              확인자 이름 <span className="text-red-500">*</span>
+              서명자 이름 <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               value={signerName}
               onChange={(e) => setSignerName(e.target.value)}
               className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="확인자 이름을 입력하세요"
+              placeholder="서명자 이름"
             />
           </div>
 
@@ -830,7 +831,7 @@ function CompanySignModal({
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="block text-sm font-medium text-gray-700">
-                서명 (선택)
+                서명 <span className="text-red-500">*</span>
               </label>
               <button
                 onClick={clearSignature}
@@ -854,9 +855,11 @@ function CompanySignModal({
                 onTouchEnd={stopDrawing}
               />
             </div>
-            <p className="text-xs text-gray-500 mt-1">
-              서명은 선택사항입니다. 이름만 입력해도 확인 처리됩니다.
-            </p>
+            {!hasSignature && (
+              <p className="text-xs text-red-500 mt-1">
+                서명은 필수입니다. 위 영역에 서명해주세요.
+              </p>
+            )}
           </div>
 
           {/* Actions */}
@@ -869,7 +872,7 @@ function CompanySignModal({
             </button>
             <button
               onClick={handleSubmit}
-              disabled={loading || !signerName.trim()}
+              disabled={loading || !signerName.trim() || !hasSignature}
               className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
@@ -880,7 +883,7 @@ function CompanySignModal({
               ) : (
                 <>
                   <CheckCircle2 size={20} />
-                  확인 완료
+                  서명 완료
                 </>
               )}
             </button>

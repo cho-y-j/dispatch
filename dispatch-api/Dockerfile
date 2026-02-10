@@ -10,11 +10,16 @@ RUN gradle build -x test --no-daemon
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 
+# Install Korean fonts for PDF generation
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/*
+
 # Create non-root user
 RUN groupadd -r dispatch && useradd -r -g dispatch dispatch
 
 # Create upload directory
-RUN mkdir -p /app/uploads && chown -R dispatch:dispatch /app
+RUN mkdir -p /app/uploads/reports && chown -R dispatch:dispatch /app
 
 # Copy jar from builder
 COPY --from=builder /app/build/libs/*.jar app.jar

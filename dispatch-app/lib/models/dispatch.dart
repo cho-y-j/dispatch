@@ -104,6 +104,8 @@ class Dispatch {
         return '배차 대기';
       case DispatchStatus.MATCHED:
         return '매칭 완료';
+      case DispatchStatus.DEPARTED:
+        return '출발함';
       case DispatchStatus.IN_PROGRESS:
         return '작업 중';
       case DispatchStatus.COMPLETED:
@@ -157,9 +159,12 @@ class MatchInfo {
   final String driverPhone;
   final MatchStatus status;
   final DateTime? matchedAt;
+  final DateTime? departedAt;
   final DateTime? arrivedAt;
+  final DateTime? workStartedAt;
   final DateTime? completedAt;
   final double? finalPrice;
+  final String? workNotes;
   final String? workReportUrl;
 
   MatchInfo({
@@ -169,9 +174,12 @@ class MatchInfo {
     required this.driverPhone,
     required this.status,
     this.matchedAt,
+    this.departedAt,
     this.arrivedAt,
+    this.workStartedAt,
     this.completedAt,
     this.finalPrice,
+    this.workNotes,
     this.workReportUrl,
   });
 
@@ -186,9 +194,12 @@ class MatchInfo {
         orElse: () => MatchStatus.ACCEPTED,
       ),
       matchedAt: json['matchedAt'] != null ? DateTime.parse(json['matchedAt']) : null,
+      departedAt: json['departedAt'] != null ? DateTime.parse(json['departedAt']) : null,
       arrivedAt: json['arrivedAt'] != null ? DateTime.parse(json['arrivedAt']) : null,
+      workStartedAt: json['workStartedAt'] != null ? DateTime.parse(json['workStartedAt']) : null,
       completedAt: json['completedAt'] != null ? DateTime.parse(json['completedAt']) : null,
       finalPrice: json['finalPrice']?.toDouble(),
+      workNotes: json['workNotes'],
       workReportUrl: json['workReportUrl'],
     );
   }
@@ -205,5 +216,5 @@ enum EquipmentType {
   OTHER,
 }
 
-enum DispatchStatus { OPEN, MATCHED, IN_PROGRESS, COMPLETED, CANCELLED }
+enum DispatchStatus { OPEN, MATCHED, DEPARTED, IN_PROGRESS, COMPLETED, CANCELLED }
 enum MatchStatus { ACCEPTED, EN_ROUTE, ARRIVED, WORKING, COMPLETED, SIGNED, CANCELLED }

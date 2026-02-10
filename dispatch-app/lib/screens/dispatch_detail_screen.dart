@@ -458,12 +458,21 @@ class DispatchDetailScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.orange.shade200),
             ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: const Column(
               children: [
-                Icon(Icons.hourglass_empty, color: Colors.orange),
-                SizedBox(width: 8),
-                Text('발주처 서명 대기 중', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.hourglass_empty, color: Colors.orange),
+                    SizedBox(width: 8),
+                    Text('서명 대기 중', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                SizedBox(height: 8),
+                Text(
+                  '발주처에서 최종 확인 서명을 진행합니다.',
+                  style: TextStyle(color: Colors.orange, fontSize: 12),
+                ),
               ],
             ),
           );
@@ -514,6 +523,8 @@ class DispatchDetailScreen extends StatelessWidget {
       case DispatchStatus.OPEN:
         return Colors.green;
       case DispatchStatus.MATCHED:
+        return Colors.blue;
+      case DispatchStatus.DEPARTED:
         return Colors.blue;
       case DispatchStatus.IN_PROGRESS:
         return Colors.orange;
@@ -586,4 +597,5 @@ class DispatchDetailScreen extends StatelessWidget {
       ),
     );
   }
+
 }

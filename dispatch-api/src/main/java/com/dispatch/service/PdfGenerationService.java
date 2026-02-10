@@ -112,20 +112,23 @@ public class PdfGenerationService {
     }
 
     private PdfFont createKoreanFont() throws IOException {
-        // 기본 폰트 사용 (한글이 깨질 수 있음 - 실제 환경에서는 한글 폰트 파일 필요)
-        try {
-            // macOS 기본 한글 폰트 시도
-            return PdfFontFactory.createFont("/System/Library/Fonts/AppleSDGothicNeo.ttc,0", PdfEncodings.IDENTITY_H);
-        } catch (Exception e) {
+        // 폰트 경로 우선순위: Linux(Docker) → macOS → Windows
+        String[] fontPaths = {
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,0",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,1",
+            "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc,0",
+            "/System/Library/Fonts/AppleSDGothicNeo.ttc,0",
+            "C:/Windows/Fonts/malgun.ttf",
+        };
+        for (String path : fontPaths) {
             try {
-                // Windows 기본 한글 폰트 시도
-                return PdfFontFactory.createFont("C:/Windows/Fonts/malgun.ttf", PdfEncodings.IDENTITY_H);
-            } catch (Exception e2) {
-                // Linux/Docker 환경 - 기본 폰트 사용
-                log.warn("Korean font not found, using default font");
-                return PdfFontFactory.createFont();
-            }
+                PdfFont font = PdfFontFactory.createFont(path, PdfEncodings.IDENTITY_H);
+                log.info("Korean font loaded: {}", path);
+                return font;
+            } catch (Exception ignored) {}
         }
+        log.warn("Korean font not found, using default font");
+        return PdfFontFactory.createFont();
     }
 
     private void addTitle(Document document, PdfFont font) {
@@ -264,58 +267,53 @@ public class PdfGenerationService {
                 .useAllAvailableWidth()
                 .setMarginBottom(20);
 
-        // 기사 서명
+        // 기사 정보 (서명 없이 이름만 표시)
         Cell driverCell = new Cell()
-                .add(new Paragraph("기사 서명").setFont(font).setBold().setTextAlignment(TextAlignment.CENTER))
+                .add(new Paragraph("작업 기사").setFont(font).setBold().setTextAlignment(TextAlignment.CENTER))
                 .setBorder(new SolidBorder(BORDER_COLOR, 1))
                 .setPadding(10);
 
-        if (match.getDriverSignature() != null && !match.getDriverSignature().isEmpty()) {
-            try {
-                byte[] imageBytes = Base64.getDecoder().decode(
-                        match.getDriverSignature().replace("data:image/png;base64,", "")
-                );
-                Image signatureImg = new Image(ImageDataFactory.create(imageBytes))
-                        .setMaxWidth(150)
-                        .setMaxHeight(80)
-                        .setHorizontalAlignment(HorizontalAlignment.CENTER);
-                driverCell.add(signatureImg);
-            } catch (Exception e) {
-                driverCell.add(new Paragraph("[서명 이미지]").setFont(font).setTextAlignment(TextAlignment.CENTER));
-            }
-        }
         driverCell.add(new Paragraph(match.getExecutor().getName())
                 .setFont(font)
+                .setFontSize(14)
                 .setTextAlignment(TextAlignment.CENTER)
-                .setMarginTop(5));
+                .setMarginTop(20)
+                .setMarginBottom(20));
         table.addCell(driverCell);
 
-        // 고객 서명
-        Cell clientCell = new Cell()
-                .add(new Paragraph("고객 서명").setFont(font).setBold().setTextAlignment(TextAlignment.CENTER))
+        // 발주처 서명 (메인 서명)
+        Cell companyCell = new Cell()
+                .add(new Paragraph("발주처 확인").setFont(font).setBold().setTextAlignment(TextAlignment.CENTER))
                 .setBorder(new SolidBorder(BORDER_COLOR, 1))
                 .setPadding(10);
 
-        if (match.getClientSignature() != null && !match.getClientSignature().isEmpty()) {
+        if (match.getCompanySignature() != null && !match.getCompanySignature().isEmpty()) {
             try {
-                byte[] imageBytes = Base64.getDecoder().decode(
-                        match.getClientSignature().replace("data:image/png;base64,", "")
-                );
+                String signatureData = match.getCompanySignature()
+                        .replace("data:image/png;base64,", "");
+                byte[] imageBytes = Base64.getDecoder().decode(signatureData);
                 Image signatureImg = new Image(ImageDataFactory.create(imageBytes))
                         .setMaxWidth(150)
                         .setMaxHeight(80)
                         .setHorizontalAlignment(HorizontalAlignment.CENTER);
-                clientCell.add(signatureImg);
+                companyCell.add(signatureImg);
             } catch (Exception e) {
-                clientCell.add(new Paragraph("[서명 이미지]").setFont(font).setTextAlignment(TextAlignment.CENTER));
+                companyCell.add(new Paragraph("[서명 이미지]").setFont(font).setTextAlignment(TextAlignment.CENTER));
             }
         }
-        String clientName = match.getClientName() != null ? match.getClientName() : "고객";
-        clientCell.add(new Paragraph(clientName)
+        String companySignedBy = match.getCompanySignedBy() != null ? match.getCompanySignedBy() : "-";
+        companyCell.add(new Paragraph(companySignedBy)
                 .setFont(font)
                 .setTextAlignment(TextAlignment.CENTER)
                 .setMarginTop(5));
-        table.addCell(clientCell);
+        if (match.getCompanySignedAt() != null) {
+            companyCell.add(new Paragraph(match.getCompanySignedAt().format(DATETIME_FORMATTER))
+                    .setFont(font)
+                    .setFontSize(8)
+                    .setFontColor(ColorConstants.GRAY)
+                    .setTextAlignment(TextAlignment.CENTER));
+        }
+        table.addCell(companyCell);
 
         document.add(table);
     }

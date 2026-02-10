@@ -3,6 +3,7 @@ package com.dispatch.service;
 import com.dispatch.dto.dispatch.DispatchCreateRequest;
 import com.dispatch.dto.dispatch.DispatchResponse;
 import com.dispatch.dto.dispatch.SignatureRequest;
+import com.dispatch.dto.dispatch.WorkDetailsUpdateRequest;
 import com.dispatch.dto.dispatch.WorkReportResponse;
 import com.dispatch.entity.*;
 import com.dispatch.exception.CustomException;
@@ -362,7 +363,7 @@ public class DispatchService {
     }
 
     /**
-     * 발주처 확인/서명
+     * 발주처 최종 서명 (작업 완료 후 발주처가 서명 → SIGNED → PDF 생성)
      */
     @Transactional
     public DispatchResponse signByCompany(Long userId, Long dispatchId, SignatureRequest request) {
@@ -371,29 +372,111 @@ public class DispatchService {
 
         // 권한 확인 - 해당 발주처 소속 직원인지
         if (!dispatch.getRequester().getId().equals(userId) &&
-            !dispatch.getCompany().getEmployees().stream()
-                .anyMatch(e -> e.getId().equals(userId))) {
+            (dispatch.getCompany() == null || !dispatch.getCompany().getEmployees().stream()
+                .anyMatch(e -> e.getId().equals(userId)))) {
             throw CustomException.forbidden("이 배차를 확인할 권한이 없습니다");
         }
 
         DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
                 .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
 
-        if (match.getStatus() != DispatchMatch.MatchStatus.SIGNED) {
-            throw CustomException.badRequest("현장 서명이 먼저 완료되어야 합니다");
+        // COMPLETED(서명 대기) 상태에서만 서명 가능
+        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED) {
+            throw CustomException.badRequest("서명할 수 없는 상태입니다. 작업 완료 후 서명해주세요.");
         }
 
-        // 발주처 서명/확인 처리
-        if (request.getSignature() != null && !request.getSignature().isEmpty()) {
-            match.setCompanySignature(request.getSignature());
+        // 서명 전 작업 내용 수정 반영
+        if (request.getFinalPrice() != null) {
+            match.setFinalPrice(request.getFinalPrice());
         }
-        match.setCompanySignedBy(request.getClientName()); // 서명자 이름
+        if (request.getWorkNotes() != null) {
+            match.setWorkNotes(request.getWorkNotes());
+        }
+
+
+        // 작업 시간 수정 반영
+        if (request.getActualWorkStart() != null) {
+            try {
+                String[] parts = request.getActualWorkStart().split(":");
+                java.time.LocalDate workDate = dispatch.getWorkDate();
+                match.setWorkStartedAt(workDate.atTime(Integer.parseInt(parts[0]), Integer.parseInt(parts[1])));
+            } catch (Exception e) {
+                log.warn("작업 시작 시간 파싱 실패: {}", request.getActualWorkStart());
+            }
+        }
+        if (request.getActualWorkEnd() != null) {
+            try {
+                String[] parts = request.getActualWorkEnd().split(":");
+                java.time.LocalDate workDate = dispatch.getWorkDate();
+                match.setCompletedAt(workDate.atTime(Integer.parseInt(parts[0]), Integer.parseInt(parts[1])));
+            } catch (Exception e) {
+                log.warn("작업 종료 시간 파싱 실패: {}", request.getActualWorkEnd());
+            }
+        }
+        // 발주처 서명 처리
+        match.setCompanySignature(request.getSignature());
+        match.setCompanySignedBy(request.getClientName());
         match.setCompanySignedAt(LocalDateTime.now());
         match.setCompanyConfirmed(true);
 
-        log.info("Company confirmed dispatch: dispatchId={}, confirmedBy={}", dispatchId, request.getClientName());
+        // 상태 변경: COMPLETED → SIGNED
+        match.setStatus(DispatchMatch.MatchStatus.SIGNED);
+        dispatch.setStatus(DispatchRequest.DispatchStatus.COMPLETED);
 
-        return DispatchResponse.from(match.getRequest(), match);
+        log.info("Company signed dispatch: dispatchId={}, signedBy={}", dispatchId, request.getClientName());
+
+        // 완료 알림 전송
+        notificationService.notifyDispatchCompleted(dispatch);
+
+        // 작업 확인서 PDF 생성
+        try {
+            String pdfUrl = pdfGenerationService.generateWorkReport(match);
+            match.setWorkReportUrl(pdfUrl);
+            log.info("Work report generated: dispatchId={}, url={}", dispatchId, pdfUrl);
+        } catch (Exception e) {
+            log.error("Failed to generate work report PDF: dispatchId={}, error={}", dispatchId, e.getMessage());
+        }
+
+        return DispatchResponse.from(dispatch, match);
+    }
+
+    /**
+     * 서명 전 작업 내용 수정 (기사/발주처 모두 가능)
+     */
+    @Transactional
+    public DispatchResponse updateWorkDetails(Long userId, Long dispatchId, WorkDetailsUpdateRequest request) {
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
+                .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
+
+        // COMPLETED(서명 대기) 상태에서만 수정 가능
+        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED) {
+            throw CustomException.badRequest("서명 대기 상태에서만 수정할 수 있습니다");
+        }
+
+        // 권한 확인: 배차 기사이거나 발주처 소속이어야 함
+        boolean isDriver = match.getExecutor() != null && match.getExecutor().getId().equals(userId);
+        boolean isRequester = dispatch.getRequester().getId().equals(userId);
+        boolean isCompanyStaff = dispatch.getCompany() != null &&
+                dispatch.getCompany().getEmployees().stream()
+                        .anyMatch(e -> e.getId().equals(userId));
+
+        if (!isDriver && !isRequester && !isCompanyStaff) {
+            throw CustomException.forbidden("수정 권한이 없습니다");
+        }
+
+        if (request.getFinalPrice() != null) {
+            match.setFinalPrice(request.getFinalPrice());
+        }
+        if (request.getWorkNotes() != null) {
+            match.setWorkNotes(request.getWorkNotes());
+        }
+
+        log.info("Work details updated: dispatchId={}, updatedBy={}", dispatchId, userId);
+
+        return DispatchResponse.from(dispatch, match);
     }
 
     /**
@@ -416,7 +499,7 @@ public class DispatchService {
     @Transactional(readOnly = true)
     public List<WorkReportResponse> getCompletedDispatches() {
         return dispatchMatchRepository.findByStatusIn(
-                List.of(DispatchMatch.MatchStatus.SIGNED)
+                List.of(DispatchMatch.MatchStatus.COMPLETED, DispatchMatch.MatchStatus.SIGNED)
         ).stream()
                 .map(match -> WorkReportResponse.from(match.getRequest(), match))
                 .toList();
@@ -432,9 +515,12 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("소속 회사를 찾을 수 없습니다"));
 
         return dispatchRequestRepository.findByCompanyId(company.getId()).stream()
-                .filter(d -> d.getStatus() == DispatchRequest.DispatchStatus.COMPLETED)
                 .map(d -> {
                     DispatchMatch match = dispatchMatchRepository.findByRequest(d).orElse(null);
+                    if (match == null) return null;
+                    // 서명 대기(COMPLETED) 또는 서명 완료(SIGNED) 상태만 포함
+                    if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED &&
+                        match.getStatus() != DispatchMatch.MatchStatus.SIGNED) return null;
                     return WorkReportResponse.from(d, match);
                 })
                 .filter(r -> r != null)

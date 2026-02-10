@@ -4,6 +4,7 @@ import com.dispatch.dto.ApiResponse;
 import com.dispatch.dto.dispatch.DispatchCreateRequest;
 import com.dispatch.dto.dispatch.DispatchResponse;
 import com.dispatch.dto.dispatch.SignatureRequest;
+import com.dispatch.dto.dispatch.WorkDetailsUpdateRequest;
 import com.dispatch.dto.dispatch.WorkReportResponse;
 import com.dispatch.dto.driver.DriverResponse;
 import com.dispatch.security.CustomUserDetails;
@@ -198,15 +199,27 @@ public class DispatchController {
     // ========== 발주처 서명/확인 API ==========
 
     @PostMapping("/{id}/sign/company")
-    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF')")
-    @Operation(summary = "발주처 확인/서명", description = "작업 확인서에 발주처가 서명하여 확인합니다")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'ADMIN')")
+    @Operation(summary = "발주처 최종 서명", description = "작업 완료 후 발주처가 최종 서명합니다. 서명 시 PDF가 자동 생성됩니다.")
     public ResponseEntity<ApiResponse<DispatchResponse>> signByCompany(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id,
             @Valid @RequestBody SignatureRequest request) {
 
         DispatchResponse response = dispatchService.signByCompany(userDetails.getUserId(), id, request);
-        return ResponseEntity.ok(ApiResponse.success("발주처 확인이 완료되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("서명이 완료되었습니다. 작업 확인서가 생성되었습니다.", response));
+    }
+
+    @PutMapping("/{id}/work-details")
+    @PreAuthorize("hasAnyRole('DRIVER', 'COMPANY', 'STAFF', 'ADMIN')")
+    @Operation(summary = "작업 내용 수정", description = "서명 전 작업 내용(금액, 메모)을 수정합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> updateWorkDetails(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id,
+            @RequestBody WorkDetailsUpdateRequest request) {
+
+        DispatchResponse response = dispatchService.updateWorkDetails(userDetails.getUserId(), id, request);
+        return ResponseEntity.ok(ApiResponse.success("작업 내용이 수정되었습니다", response));
     }
 
     // ========== 기사 목록 (지정배차용) ==========

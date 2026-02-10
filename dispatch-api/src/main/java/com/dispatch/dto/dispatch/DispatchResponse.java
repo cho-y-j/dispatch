@@ -86,6 +86,9 @@ public class DispatchResponse {
         private LocalDateTime matchedAt;
         private LocalDateTime arrivedAt;
         private LocalDateTime completedAt;
+        private LocalDateTime departedAt;
+        private LocalDateTime workStartedAt;
+        private String workNotes;
         private BigDecimal finalPrice;
         private String workReportUrl;
     }
@@ -133,9 +136,12 @@ public class DispatchResponse {
                     .status(match.getStatus())
                     .matchedAt(match.getMatchedAt())
                     .arrivedAt(match.getArrivedAt())
+                    .departedAt(match.getDepartedAt())
+                    .workStartedAt(match.getWorkStartedAt())
                     .completedAt(match.getCompletedAt())
                     .finalPrice(match.getFinalPrice())
                     .workReportUrl(match.getWorkReportUrl())
+                    .workNotes(match.getWorkNotes())
                     .build());
         }
 

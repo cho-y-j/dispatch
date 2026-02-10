@@ -13,13 +13,14 @@ export const getCompanyWorkReports = async (): Promise<ApiResponse<WorkReport[]>
   return response.data;
 };
 
-// 발주처 서명/확인
+// 발주처 최종 서명
 export interface CompanySignatureRequest {
-  signature?: string;
-  clientName: string;
-  workStartTime?: string;
-  workEndTime?: string;
-  breakMinutes?: number;
+  signature: string;    // 필수
+  clientName: string;   // 필수
+  finalPrice?: number;
+  workNotes?: string;
+  actualWorkStart?: string;
+  actualWorkEnd?: string;
 }
 
 export const signByCompany = async (
@@ -27,6 +28,20 @@ export const signByCompany = async (
   data: CompanySignatureRequest
 ): Promise<ApiResponse<void>> => {
   const response = await client.post(`/dispatches/${dispatchId}/sign/company`, data);
+  return response.data;
+};
+
+// 작업 내용 수정 (서명 전)
+export interface WorkDetailsUpdate {
+  finalPrice?: number;
+  workNotes?: string;
+}
+
+export const updateWorkDetails = async (
+  dispatchId: number,
+  data: WorkDetailsUpdate
+): Promise<ApiResponse<void>> => {
+  const response = await client.put(`/dispatches/${dispatchId}/work-details`, data);
   return response.data;
 };
 

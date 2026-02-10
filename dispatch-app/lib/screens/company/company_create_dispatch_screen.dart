@@ -172,6 +172,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
     final picked = await showTimePicker(
       context: context,
       initialTime: _selectedTime,
+      initialEntryMode: TimePickerEntryMode.input,
     );
     if (picked != null) {
       setState(() {

@@ -141,7 +141,7 @@ export const MatchStatusLabels: Record<MatchStatus, string> = {
   [MatchStatus.EN_ROUTE]: '이동 중',
   [MatchStatus.ARRIVED]: '도착',
   [MatchStatus.WORKING]: '작업 중',
-  [MatchStatus.COMPLETED]: '작업 완료',
+  [MatchStatus.COMPLETED]: '서명 대기',
   [MatchStatus.SIGNED]: '서명 완료',
   [MatchStatus.CANCELLED]: '취소됨',
 };

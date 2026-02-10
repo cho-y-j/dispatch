@@ -657,124 +657,289 @@ class _CompanySignDialog extends StatefulWidget {
 }
 
 class _CompanySignDialogState extends State<_CompanySignDialog> {
-  final TextEditingController _nameController = TextEditingController();
+  late final TextEditingController _nameController;
+  late final TextEditingController _priceController;
+  late final TextEditingController _notesController;
   final GlobalKey _signatureKey = GlobalKey();
+  TimeOfDay? _workStartTime;
+  TimeOfDay? _workEndTime;
   List<Offset?> _points = [];
   bool _isLoading = false;
+  bool get _hasSignature => _points.isNotEmpty && _points.any((p) => p != null);
+
+  String get _totalWorkTime {
+    if (_workStartTime == null || _workEndTime == null) return '-';
+    final startMin = _workStartTime!.hour * 60 + _workStartTime!.minute;
+    final endMin = _workEndTime!.hour * 60 + _workEndTime!.minute;
+    final diff = endMin - startMin;
+    if (diff <= 0) return '-';
+    final hours = diff ~/ 60;
+    final mins = diff % 60;
+    if (mins == 0) return '${hours}시간';
+    return '${hours}시간 ${mins}분';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.report.staffName);
+    final price = widget.report.finalPrice ?? widget.report.originalPrice;
+    _priceController = TextEditingController(
+      text: price != null ? price.toStringAsFixed(0) : '',
+    );
+    _notesController = TextEditingController(text: widget.report.workNotes ?? '');
+    if (widget.report.workStartedAt != null) {
+      _workStartTime = TimeOfDay(
+        hour: widget.report.workStartedAt!.hour,
+        minute: widget.report.workStartedAt!.minute,
+      );
+    }
+    if (widget.report.completedAt != null) {
+      _workEndTime = TimeOfDay(
+        hour: widget.report.completedAt!.hour,
+        minute: widget.report.completedAt!.minute,
+      );
+    }
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _priceController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final currencyFormat = NumberFormat('#,###');
-
     return AlertDialog(
-      title: const Text('발주처 확인/서명'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Summary
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(8),
+      title: const Text('발주처 최종 서명'),
+      content: SizedBox(
+        width: MediaQuery.of(context).size.width * 0.9,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Summary
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      DateFormat('yyyy-MM-dd').format(widget.report.workDate),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.report.siteAddress,
+                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '기사: ${widget.report.driverName}',
+                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 16),
+
+              // 작업 내용 수정
+              const Text('작업 내용', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _priceController,
+                decoration: const InputDecoration(
+                  labelText: '최종 금액 (원)',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.attach_money),
+                  isDense: true,
+                ),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _notesController,
+                decoration: const InputDecoration(
+                  labelText: '작업 메모',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.note),
+                  isDense: true,
+                ),
+                maxLines: 2,
+              ),
+              const SizedBox(height: 16),
+
+              // 작업 시간
+              const Text('작업 시간', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              Row(
                 children: [
-                  Text(
-                    DateFormat('yyyy-MM-dd').format(widget.report.workDate),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: _workStartTime ?? TimeOfDay.now(),
+                          initialEntryMode: TimePickerEntryMode.input,
+                        );
+                        if (picked != null) setState(() => _workStartTime = picked);
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: '시작 시간',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                          prefixIcon: Icon(Icons.play_arrow, size: 20),
+                        ),
+                        child: Text(
+                          _workStartTime != null
+                              ? '${_workStartTime!.hour.toString().padLeft(2, '0')}:${_workStartTime!.minute.toString().padLeft(2, '0')}'
+                              : '선택',
+                          style: TextStyle(
+                            color: _workStartTime != null ? Colors.black : Colors.grey,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    widget.report.siteAddress,
-                    style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('~'),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '기사: ${widget.report.driverName}',
-                    style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '금액: ${currencyFormat.format(widget.report.displayPrice)}원',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blue[700],
+                  Expanded(
+                    child: InkWell(
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: _workEndTime ?? TimeOfDay.now(),
+                          initialEntryMode: TimePickerEntryMode.input,
+                        );
+                        if (picked != null) setState(() => _workEndTime = picked);
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: '종료 시간',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                          prefixIcon: Icon(Icons.stop, size: 20),
+                        ),
+                        child: Text(
+                          _workEndTime != null
+                              ? '${_workEndTime!.hour.toString().padLeft(2, '0')}:${_workEndTime!.minute.toString().padLeft(2, '0')}'
+                              : '선택',
+                          style: TextStyle(
+                            color: _workEndTime != null ? Colors.black : Colors.grey,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-            // Name input
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: '확인자 이름 *',
-                hintText: '이름을 입력하세요',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Signature
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  '서명 (선택)',
-                  style: TextStyle(fontWeight: FontWeight.w500),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _points = []),
-                  child: const Text('지우기'),
+              if (_workStartTime != null && _workEndTime != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.blue[50],
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.timer, size: 16, color: Colors.blue[700]),
+                      const SizedBox(width: 6),
+                      Text(
+                        '총 작업 시간: $_totalWorkTime',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue[700]),
+                      ),
+                    ],
+                  ),
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Container(
-              height: 120,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey[300]!),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: GestureDetector(
-                onPanStart: (details) {
-                  setState(() {
-                    _points.add(details.localPosition);
-                  });
-                },
-                onPanUpdate: (details) {
-                  setState(() {
-                    _points.add(details.localPosition);
-                  });
-                },
-                onPanEnd: (details) {
-                  setState(() {
-                    _points.add(null);
-                  });
-                },
-                child: CustomPaint(
-                  key: _signatureKey,
-                  size: const Size(double.infinity, 120),
-                  painter: _SignaturePainter(points: _points),
+              const SizedBox(height: 20),
+
+              // 서명자 이름
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: '서명자 이름 *',
+                  border: OutlineInputBorder(),
+                  isDense: true,
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '서명은 선택사항입니다. 이름만 입력해도 확인 처리됩니다.',
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-            ),
-          ],
+              const SizedBox(height: 16),
+
+              // Signature
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '서명 *',
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _points = []),
+                    child: const Text('지우기'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Container(
+                height: 120,
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: _hasSignature ? Colors.grey[300]! : Colors.orange[300]!,
+                    width: _hasSignature ? 1 : 2,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.white,
+                ),
+                child: Stack(
+                  children: [
+                    GestureDetector(
+                      onPanStart: (details) {
+                        setState(() => _points.add(details.localPosition));
+                      },
+                      onPanUpdate: (details) {
+                        setState(() => _points.add(details.localPosition));
+                      },
+                      onPanEnd: (details) {
+                        setState(() => _points.add(null));
+                      },
+                      child: CustomPaint(
+                        key: _signatureKey,
+                        size: const Size(double.infinity, 120),
+                        painter: _SignaturePainter(points: _points),
+                      ),
+                    ),
+                    if (!_hasSignature)
+                      const Center(
+                        child: Text(
+                          '여기에 서명해주세요',
+                          style: TextStyle(color: Colors.grey, fontSize: 14),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (!_hasSignature)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '서명은 필수입니다.',
+                    style: TextStyle(fontSize: 12, color: Colors.red[400]),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -783,9 +948,9 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
           child: const Text('취소'),
         ),
         ElevatedButton(
-          onPressed: _isLoading ? null : _submit,
+          onPressed: (_isLoading || !_hasSignature) ? null : _submit,
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.orange[600],
+            backgroundColor: Colors.blue[600],
             foregroundColor: Colors.white,
           ),
           child: _isLoading
@@ -797,7 +962,7 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
                     valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                   ),
                 )
-              : const Text('확인 완료'),
+              : const Text('서명 완료'),
         ),
       ],
     );
@@ -807,7 +972,14 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('확인자 이름을 입력해주세요.')),
+        const SnackBar(content: Text('서명자 이름을 입력해주세요.')),
+      );
+      return;
+    }
+
+    if (!_hasSignature) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('서명을 해주세요.')),
       );
       return;
     }
@@ -815,29 +987,43 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
     setState(() => _isLoading = true);
 
     try {
-      String? signatureData;
+      final signatureData = await _getSignatureDataUrl();
+      if (signatureData == null) {
+        throw Exception('서명 이미지 생성 실패');
+      }
 
-      // Get signature if drawn
-      if (_points.isNotEmpty && _points.any((p) => p != null)) {
-        signatureData = await _getSignatureDataUrl();
+      final price = double.tryParse(_priceController.text.trim());
+      final notes = _notesController.text.trim();
+
+      String? startTime;
+      String? endTime;
+      if (_workStartTime != null) {
+        startTime = '${_workStartTime!.hour.toString().padLeft(2, '0')}:${_workStartTime!.minute.toString().padLeft(2, '0')}';
+      }
+      if (_workEndTime != null) {
+        endTime = '${_workEndTime!.hour.toString().padLeft(2, '0')}:${_workEndTime!.minute.toString().padLeft(2, '0')}';
       }
 
       await widget.apiService.signByCompany(
         widget.report.dispatchId,
-        name,
+        signerName: name,
         signature: signatureData,
+        finalPrice: price,
+        workNotes: notes.isNotEmpty ? notes : null,
+        actualWorkStart: startTime,
+        actualWorkEnd: endTime,
       );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('발주처 확인이 완료되었습니다.')),
+          const SnackBar(content: Text('서명이 완료되었습니다. 작업 확인서가 생성됩니다.')),
         );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('확인 처리 실패: $e')),
+          SnackBar(content: Text('서명 실패: $e')),
         );
       }
     } finally {
