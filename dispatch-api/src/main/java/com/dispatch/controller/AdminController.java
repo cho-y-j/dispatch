@@ -31,8 +31,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
-@Tag(name = "관리자", description = "관리자 전용 API")
+@PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OFFICE')")
+@Tag(name = "관리자", description = "관리자/원청 전용 API")
 public class AdminController {
 
     private final DriverService driverService;

@@ -36,7 +36,7 @@ public class DispatchController {
     // ========== 직원용 API ==========
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY')")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY', 'HEAD_OFFICE')")
     @Operation(summary = "배차 등록", description = "새로운 배차를 등록합니다 (직원/관리자/발주처)")
     public ResponseEntity<ApiResponse<DispatchResponse>> createDispatch(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -49,7 +49,7 @@ public class DispatchController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "전체 배차 목록", description = "전체 배차 목록을 조회합니다 (관리자)")
     public ResponseEntity<ApiResponse<List<DispatchResponse>>> getAllDispatches() {
         List<DispatchResponse> dispatches = dispatchService.getAllDispatches();
@@ -57,7 +57,7 @@ public class DispatchController {
     }
 
     @GetMapping("/my")
-    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY')")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY', 'HEAD_OFFICE')")
     @Operation(summary = "내가 등록한 배차 목록", description = "본인이 등록한 배차 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<DispatchResponse>>> getMyDispatches(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
@@ -67,7 +67,7 @@ public class DispatchController {
     }
 
     @GetMapping("/company/history")
-    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF')")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'HEAD_OFFICE')")
     @Operation(summary = "발주처 배차 목록", description = "소속 발주처의 배차 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<DispatchResponse>>> getCompanyDispatches(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
@@ -188,7 +188,7 @@ public class DispatchController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY')")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY', 'HEAD_OFFICE')")
     @Operation(summary = "배차 취소", description = "배차를 취소합니다")
     public ResponseEntity<ApiResponse<DispatchResponse>> cancelDispatch(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -201,7 +201,7 @@ public class DispatchController {
     // ========== 발주처 서명/확인 API ==========
 
     @PostMapping("/{id}/sign/company")
-    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "발주처 최종 서명", description = "작업 완료 후 발주처가 최종 서명합니다. 서명 시 PDF가 자동 생성됩니다.")
     public ResponseEntity<ApiResponse<DispatchResponse>> signByCompany(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -213,7 +213,7 @@ public class DispatchController {
     }
 
     @PutMapping("/{id}/work-details")
-    @PreAuthorize("hasAnyRole('DRIVER', 'COMPANY', 'STAFF', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('DRIVER', 'COMPANY', 'STAFF', 'ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "작업 내용 수정", description = "서명 전 작업 내용(금액, 메모)을 수정합니다")
     public ResponseEntity<ApiResponse<DispatchResponse>> updateWorkDetails(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -227,7 +227,7 @@ public class DispatchController {
     // ========== 기사 목록 (지정배차용) ==========
 
     @GetMapping("/approved-drivers")
-    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY')")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY', 'HEAD_OFFICE')")
     @Operation(summary = "승인된 기사 목록", description = "지정배차를 위한 승인된 기사 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<DriverResponse>>> getApprovedDrivers() {
         List<DriverResponse> drivers = driverService.getApprovedDrivers();
@@ -237,7 +237,7 @@ public class DispatchController {
     // ========== 현장 사진 API ==========
 
     @PostMapping(value = "/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('DRIVER', 'COMPANY', 'STAFF', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('DRIVER', 'COMPANY', 'STAFF', 'ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "현장 사진 업로드", description = "현장 사진을 업로드합니다 (최대 5장)")
     public ResponseEntity<ApiResponse<DispatchResponse>> uploadWorkPhoto(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -249,7 +249,7 @@ public class DispatchController {
     }
 
     @DeleteMapping("/{id}/photos")
-    @PreAuthorize("hasAnyRole('DRIVER', 'COMPANY', 'STAFF', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('DRIVER', 'COMPANY', 'STAFF', 'ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "현장 사진 삭제", description = "현장 사진을 삭제합니다")
     public ResponseEntity<ApiResponse<DispatchResponse>> deleteWorkPhoto(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -270,7 +270,7 @@ public class DispatchController {
     }
 
     @GetMapping("/company/work-reports")
-    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF')")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'HEAD_OFFICE')")
     @Operation(summary = "발주처 작업 확인서 목록", description = "발주처의 완료된 작업 확인서 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<WorkReportResponse>>> getCompanyWorkReports(
             @AuthenticationPrincipal CustomUserDetails userDetails) {

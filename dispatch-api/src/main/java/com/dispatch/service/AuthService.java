@@ -43,7 +43,7 @@ public class AuthService {
         // 역할 기본값 설정
         User.UserRole role = request.getRole() != null ? request.getRole() : User.UserRole.DRIVER;
 
-        // 사용자 상태 설정 (기사는 승인 대기, 직원/관리자는 바로 승인)
+        // 사용자 상태 설정 (기사는 승인 대기, 직원/관리자/원청은 바로 승인)
         User.UserStatus status = (role == User.UserRole.DRIVER)
                 ? User.UserStatus.PENDING
                 : User.UserStatus.APPROVED;

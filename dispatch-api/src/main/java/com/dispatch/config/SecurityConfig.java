@@ -56,14 +56,14 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/ws/**"
                         ).permitAll()
-                        // 관리자 전용
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        // 직원/발주처 전용
-                        .requestMatchers("/api/dispatches/create").hasAnyRole("STAFF", "ADMIN", "COMPANY")
+                        // 관리자/원청 전용
+                        .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "HEAD_OFFICE")
+                        // 직원/발주처/원청 전용
+                        .requestMatchers("/api/dispatches/create").hasAnyRole("STAFF", "ADMIN", "COMPANY", "HEAD_OFFICE")
                         // 기사 전용
-                        .requestMatchers("/api/drivers/**").hasAnyRole("DRIVER", "ADMIN")
-                        // 발주처 전용
-                        .requestMatchers("/api/companies/my/**").hasAnyRole("COMPANY", "STAFF")
+                        .requestMatchers("/api/drivers/**").hasAnyRole("DRIVER", "ADMIN", "HEAD_OFFICE")
+                        // 발주처/원청 전용
+                        .requestMatchers("/api/companies/my/**").hasAnyRole("COMPANY", "STAFF", "HEAD_OFFICE")
                         // 나머지는 인증 필요
                         .anyRequest().authenticated()
                 )

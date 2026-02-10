@@ -36,7 +36,7 @@ public class VerificationController {
     private final CompanyRepository companyRepository;
 
     @PostMapping(value = "/drivers/{driverId}/extract/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY', 'HEAD_OFFICE')")
     @Operation(summary = "기사 서류 OCR 추출", description = "기사 서류 이미지를 업로드하여 OCR 추출합니다")
     public ResponseEntity<ApiResponse<OcrExtractResponse>> extractForDriver(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -51,7 +51,7 @@ public class VerificationController {
     }
 
     @PostMapping("/drivers/{driverId}/verify/{type}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY', 'HEAD_OFFICE')")
     @Operation(summary = "기사 검증 제출", description = "수정된 데이터로 기사 검증을 요청합니다")
     public ResponseEntity<ApiResponse<DriverVerificationResponse>> verifyForDriver(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -67,7 +67,7 @@ public class VerificationController {
     }
 
     @GetMapping("/drivers")
-    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY', 'HEAD_OFFICE')")
     @Operation(summary = "전체 기사 검증 요약", description = "전체 기사의 검증 상태 요약을 조회합니다")
     public ResponseEntity<ApiResponse<List<DriverVerificationSummary>>> getAllSummaries(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
@@ -77,7 +77,7 @@ public class VerificationController {
     }
 
     @GetMapping("/drivers/{driverId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY', 'HEAD_OFFICE')")
     @Operation(summary = "기사 검증 상세", description = "특정 기사의 검증 요약을 조회합니다")
     public ResponseEntity<ApiResponse<DriverVerificationSummary>> getDriverSummary(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -90,7 +90,7 @@ public class VerificationController {
     }
 
     @GetMapping("/drivers/{driverId}/history")
-    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY', 'HEAD_OFFICE')")
     @Operation(summary = "기사 검증 이력", description = "특정 기사의 검증 이력을 조회합니다")
     public ResponseEntity<ApiResponse<List<DriverVerificationResponse>>> getDriverHistory(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -103,7 +103,7 @@ public class VerificationController {
     }
 
     @PostMapping("/drivers/{driverId}/approve/{type}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "서류 수동 승인", description = "관리자가 특정 서류를 수동으로 승인합니다")
     public ResponseEntity<ApiResponse<Void>> approveVerification(
             @PathVariable Long driverId,
@@ -114,7 +114,7 @@ public class VerificationController {
     }
 
     @PostMapping("/drivers/{driverId}/reject/{type}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "서류 수동 거절", description = "관리자가 특정 서류를 수동으로 거절합니다")
     public ResponseEntity<ApiResponse<Void>> rejectVerification(
             @PathVariable Long driverId,
@@ -125,8 +125,8 @@ public class VerificationController {
     }
 
     private void validateAccess(CustomUserDetails userDetails, Long driverId) {
-        // ADMIN은 모든 기사에 접근 가능
-        if (userDetails.getRole() == User.UserRole.ADMIN) {
+        // ADMIN/HEAD_OFFICE는 모든 기사에 접근 가능
+        if (userDetails.getRole() == User.UserRole.ADMIN || userDetails.getRole() == User.UserRole.HEAD_OFFICE) {
             return;
         }
 

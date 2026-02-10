@@ -43,7 +43,7 @@ public class ReportController {
     private String uploadDir;
 
     @PostMapping("/dispatches/{dispatchId}/generate")
-    @PreAuthorize("hasAnyRole('DRIVER', 'STAFF', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('DRIVER', 'STAFF', 'ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "작업 확인서 재생성", description = "완료된 배차의 작업 확인서 PDF를 재생성합니다")
     public ResponseEntity<ApiResponse<Map<String, String>>> regenerateWorkReport(
             @PathVariable Long dispatchId,
@@ -77,7 +77,7 @@ public class ReportController {
     }
 
     @GetMapping("/dispatches/{dispatchId}/download")
-    @PreAuthorize("hasAnyRole('DRIVER', 'STAFF', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('DRIVER', 'STAFF', 'ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "작업 확인서 다운로드", description = "완료된 배차의 작업 확인서 PDF를 다운로드합니다")
     public ResponseEntity<Resource> downloadWorkReport(
             @PathVariable Long dispatchId,

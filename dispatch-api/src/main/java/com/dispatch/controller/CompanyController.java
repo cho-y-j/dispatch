@@ -36,7 +36,7 @@ public class CompanyController {
     }
 
     @GetMapping("/my")
-    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF')")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'HEAD_OFFICE')")
     @Operation(summary = "내 회사 정보 조회", description = "로그인한 사용자의 소속 회사 정보를 조회합니다")
     public ResponseEntity<ApiResponse<CompanyResponse>> getMyCompany(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
@@ -46,7 +46,7 @@ public class CompanyController {
     }
 
     @PostMapping("/my/business-license")
-    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF')")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'HEAD_OFFICE')")
     @Operation(summary = "사업자등록증 업로드", description = "사업자등록증 이미지를 업로드합니다")
     public ResponseEntity<ApiResponse<CompanyResponse>> uploadBusinessLicense(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -58,7 +58,7 @@ public class CompanyController {
     }
 
     @GetMapping("/statistics")
-    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF')")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'HEAD_OFFICE')")
     @Operation(summary = "내 발주처 통계", description = "로그인한 사용자 소속 발주처의 통계를 조회합니다")
     public ResponseEntity<ApiResponse<CompanyStatistics>> getMyCompanyStatistics(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
