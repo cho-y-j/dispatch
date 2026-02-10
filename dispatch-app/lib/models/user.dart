@@ -5,6 +5,7 @@ class User {
   final String phone;
   final UserRole role;
   final UserStatus status;
+  final String? profileImageUrl;
 
   User({
     required this.id,
@@ -13,6 +14,7 @@ class User {
     required this.phone,
     required this.role,
     required this.status,
+    this.profileImageUrl,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -29,6 +31,19 @@ class User {
         (e) => e.name == json['status'],
         orElse: () => UserStatus.PENDING,
       ),
+      profileImageUrl: json['profileImageUrl'],
+    );
+  }
+
+  User copyWith({String? profileImageUrl}) {
+    return User(
+      id: id,
+      email: email,
+      name: name,
+      phone: phone,
+      role: role,
+      status: status,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
     );
   }
 

@@ -32,6 +32,7 @@ class AuthProvider with ChangeNotifier {
       'phone': user.phone,
       'role': user.role.name,
       'status': user.status.name,
+      'profileImageUrl': user.profileImageUrl,
     }));
   }
 
@@ -55,6 +56,7 @@ class AuthProvider with ChangeNotifier {
           (s) => s.name == data['status'],
           orElse: () => UserStatus.PENDING,
         ),
+        profileImageUrl: data['profileImageUrl'],
       );
     } catch (e) {
       debugPrint('캐시된 유저 복원 실패: $e');
@@ -262,6 +264,12 @@ class AuthProvider with ChangeNotifier {
       default:
         return UserStatus.PENDING;
     }
+  }
+
+  void updateUser(User updatedUser) {
+    _user = updatedUser;
+    _saveUserToLocal(updatedUser);
+    notifyListeners();
   }
 
   void clearError() {

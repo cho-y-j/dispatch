@@ -28,6 +28,7 @@ public class AuthResponse {
         private String phone;
         private User.UserRole role;
         private User.UserStatus status;
+        private String profileImageUrl;
     }
 
     public static AuthResponse of(String accessToken, String refreshToken, User user) {
@@ -42,6 +43,7 @@ public class AuthResponse {
                         .phone(user.getPhone())
                         .role(user.getRole())
                         .status(user.getStatus())
+                        .profileImageUrl(user.getProfileImageUrl())
                         .build())
                 .build();
     }

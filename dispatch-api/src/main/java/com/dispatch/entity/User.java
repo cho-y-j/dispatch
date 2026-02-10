@@ -60,6 +60,9 @@ public class User {
     @JoinColumn(name = "head_office_id")
     private HeadOffice headOffice;
 
+    @Column(name = "profile_image_url")
+    private String profileImageUrl;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

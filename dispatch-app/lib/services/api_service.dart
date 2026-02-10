@@ -435,6 +435,13 @@ class ApiService {
     return _dio.get('/companies/statistics');
   }
 
+  Future<Response> uploadProfileImage(String filePath) {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromFileSync(filePath),
+    });
+    return _dio.post('/users/profile-image', data: formData);
+  }
+
   // 디바이스 토큰 (FCM)
   Future<Response> registerDeviceToken(String token, String deviceType) {
     return _dio.post('/devices/token', data: {
