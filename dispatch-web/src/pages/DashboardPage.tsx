@@ -743,7 +743,6 @@ function DispatchRow({
   const driverPhone = (dispatch.match as any)?.driverPhone || dispatch.match?.driver?.phone;
   const canCancel = dispatch.status === DispatchStatus.OPEN || dispatch.status === DispatchStatus.MATCHED;
   const isCompleted = dispatch.status === DispatchStatus.COMPLETED;
-  const apiBase = import.meta.env.VITE_API_URL || '';
 
   return (
     <div
@@ -824,7 +823,7 @@ function DispatchRow({
         </span>
         {isCompleted && (
           <a
-            href={`${apiBase}/api/reports/dispatches/${dispatch.id}/view`}
+            href={`/api/reports/dispatches/${dispatch.id}/view`}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}

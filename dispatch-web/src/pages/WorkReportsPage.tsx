@@ -32,8 +32,11 @@ import {
   Camera,
   Trash2,
   ImagePlus,
+  Eye,
 } from 'lucide-react';
 import dayjs from 'dayjs';
+
+type SortOption = 'regNewest' | 'regOldest' | 'workSoonest' | 'workLatest' | 'priceHigh' | 'priceLow';
 
 export default function WorkReportsPage() {
   const { user } = useAuthStore();
@@ -45,6 +48,7 @@ export default function WorkReportsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState<string>('');
   const [confirmFilter, setConfirmFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING'>('ALL');
+  const [sortOption, setSortOption] = useState<SortOption>('regNewest');
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
@@ -68,27 +72,47 @@ export default function WorkReportsPage() {
     fetchReports();
   }, [isAdmin]);
 
-  const filteredReports = reports.filter((report) => {
-    // Search filter
-    const searchLower = searchTerm.toLowerCase();
-    const matchesSearch =
-      !searchTerm ||
-      report.siteAddress.toLowerCase().includes(searchLower) ||
-      report.driverName.toLowerCase().includes(searchLower) ||
-      (report.companyName?.toLowerCase().includes(searchLower) ?? false);
+  const filteredReports = (() => {
+    let result = reports.filter((report) => {
+      const searchLower = searchTerm.toLowerCase();
+      const matchesSearch =
+        !searchTerm ||
+        report.siteAddress.toLowerCase().includes(searchLower) ||
+        report.driverName.toLowerCase().includes(searchLower) ||
+        (report.companyName?.toLowerCase().includes(searchLower) ?? false);
 
-    // Date filter
-    const matchesDate =
-      !dateFilter || report.workDate === dateFilter;
+      const matchesDate = !dateFilter || report.workDate === dateFilter;
 
-    // Confirmation filter
-    const matchesConfirm =
-      confirmFilter === 'ALL' ||
-      (confirmFilter === 'CONFIRMED' && report.companyConfirmed) ||
-      (confirmFilter === 'PENDING' && !report.companyConfirmed);
+      const matchesConfirm =
+        confirmFilter === 'ALL' ||
+        (confirmFilter === 'CONFIRMED' && report.companyConfirmed) ||
+        (confirmFilter === 'PENDING' && !report.companyConfirmed);
 
-    return matchesSearch && matchesDate && matchesConfirm;
-  });
+      return matchesSearch && matchesDate && matchesConfirm;
+    });
+
+    // Sort
+    result = [...result].sort((a, b) => {
+      switch (sortOption) {
+        case 'regNewest':
+          return (b.matchedAt || '').localeCompare(a.matchedAt || '');
+        case 'regOldest':
+          return (a.matchedAt || '').localeCompare(b.matchedAt || '');
+        case 'workSoonest':
+          return a.workDate.localeCompare(b.workDate) || (a.workTime || '').localeCompare(b.workTime || '');
+        case 'workLatest':
+          return b.workDate.localeCompare(a.workDate) || (b.workTime || '').localeCompare(a.workTime || '');
+        case 'priceHigh':
+          return ((b.finalPrice || b.originalPrice || 0) - (a.finalPrice || a.originalPrice || 0));
+        case 'priceLow':
+          return ((a.finalPrice || a.originalPrice || 0) - (b.finalPrice || b.originalPrice || 0));
+        default:
+          return 0;
+      }
+    });
+
+    return result;
+  })();
 
   const handleViewDetail = (report: WorkReport) => {
     setSelectedReport(report);
@@ -113,7 +137,7 @@ export default function WorkReportsPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-lg shadow p-4">
+      <div className="bg-white rounded-lg shadow p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {/* Search */}
           <div className="relative">
@@ -164,6 +188,31 @@ export default function WorkReportsPage() {
             </span>
           </div>
         </div>
+
+        {/* Sort */}
+        <div className="flex flex-wrap gap-1.5">
+          <span className="text-xs text-gray-500 self-center mr-1">정렬</span>
+          {([
+            { value: 'regNewest', label: '등록 최신순' },
+            { value: 'regOldest', label: '등록 오래된순' },
+            { value: 'workSoonest', label: '작업일 빠른순' },
+            { value: 'workLatest', label: '작업일 늦은순' },
+            { value: 'priceHigh', label: '가격 높은순' },
+            { value: 'priceLow', label: '가격 낮은순' },
+          ] as { value: SortOption; label: string }[]).map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => setSortOption(opt.value)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                sortOption === opt.value
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Reports List */}
@@ -207,7 +256,7 @@ export default function WorkReportsPage() {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredReports.map((report) => (
-                <tr key={report.dispatchId} className="hover:bg-gray-50">
+                <tr key={report.dispatchId} className="hover:bg-gray-50 cursor-pointer" onClick={() => handleViewDetail(report)}>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {dayjs(report.workDate).format('YYYY-MM-DD')}
                   </td>
@@ -234,13 +283,16 @@ export default function WorkReportsPage() {
                     <SignatureStatus report={report} />
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        onClick={() => handleViewDetail(report)}
-                        className="text-blue-600 hover:text-blue-900"
+                    <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                      <a
+                        href={`/api/reports/dispatches/${report.dispatchId}/view`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-900"
                       >
-                        상세
-                      </button>
+                        <Eye size={14} />
+                        확인서
+                      </a>
                       {!isAdmin && !report.companyConfirmed && report.status === 'COMPLETED' && (
                         <button
                           onClick={() => handleOpenSign(report)}
@@ -464,19 +516,17 @@ function WorkReportDetailModal({
           )}
 
           {/* Work Report PDF */}
-          {report.workReportUrl && (
-            <div className="flex justify-center">
-              <a
-                href={report.workReportUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-              >
-                <Download size={20} />
-                작업 확인서 PDF 다운로드
-              </a>
-            </div>
-          )}
+          <div className="flex justify-center">
+            <a
+              href={`/api/reports/dispatches/${report.dispatchId}/view`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            >
+              <Eye size={20} />
+              작업 확인서 보기
+            </a>
+          </div>
         </div>
       </div>
     </div>
