@@ -6,13 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'api_service.dart';
 
-/// 백그라운드 메시지 핸들러 (top-level function)
-@pragma('vm:entry-point')
-Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
-  debugPrint('백그라운드 메시지 수신: ${message.messageId}');
-}
-
 class FcmService {
   static FcmService? _instance;
   static FcmService get instance {
@@ -44,16 +37,16 @@ class FcmService {
     if (_isInitialized) return;
 
     try {
-      // Firebase 초기화
-      await Firebase.initializeApp();
+      // Firebase가 이미 초기화되었는지 확인 (main.dart에서 초기화됨)
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp();
+      }
 
       // Firebase 초기화 성공 후 Messaging 인스턴스 생성
       _messaging = FirebaseMessaging.instance;
       _firebaseAvailable = true;
 
-      // 백그라운드 핸들러 등록
-      FirebaseMessaging.onBackgroundMessage(
-          _firebaseMessagingBackgroundHandler);
+      // 백그라운드 핸들러는 main.dart에서 등록됨 (중복 등록 방지)
 
       // 권한 요청
       await _requestPermission();
@@ -61,9 +54,14 @@ class FcmService {
       // 로컬 알림 초기화
       await _initializeLocalNotifications();
 
-      // 토큰 가져오기
-      _fcmToken = await _messaging!.getToken();
-      debugPrint('FCM Token: $_fcmToken');
+      // 토큰 가져오기 (타임아웃 30초 - 권한 다이얼로그 대기 포함)
+      try {
+        _fcmToken = await _messaging!.getToken().timeout(const Duration(seconds: 30));
+        debugPrint('FCM Token: $_fcmToken');
+      } catch (e) {
+        debugPrint('FCM 토큰 가져오기 실패/타임아웃: $e');
+        _fcmToken = null;
+      }
 
       // 토큰 갱신 리스너
       _messaging!.onTokenRefresh.listen((token) {

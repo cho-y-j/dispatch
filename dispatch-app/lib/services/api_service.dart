@@ -1,13 +1,20 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiService {
-  // static const String baseUrl = 'http://10.0.2.2:8082/api'; // Android 에뮬레이터
-  // static const String baseUrl = 'http://localhost:8082/api'; // iOS 시뮬레이터
+  // static const String baseUrl = 'http://3.37.75.111:8080/api'; // AWS 서버
+  // static const String baseUrl = 'http://10.0.2.2:8080/api'; // Android 에뮬레이터
+  // static const String baseUrl = 'http://localhost:8080/api'; // iOS 시뮬레이터
   static const String baseUrl = 'https://duckfac.store/api'; // 운영 서버
 
   late final Dio _dio;
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage = const FlutterSecureStorage(
+    aOptions: AndroidOptions(
+      encryptedSharedPreferences: true,
+      resetOnError: true, // Android 15+ 암호화 키 변경 시 자동 초기화
+    ),
+  );
 
   ApiService() {
     _dio = Dio(BaseOptions(
@@ -87,6 +94,31 @@ class ApiService {
     });
   }
 
+  // 발주처 등록
+  Future<Response> registerCompany({
+    required String name,
+    required String businessNumber,
+    required String representative,
+    String? address,
+    String? phone,
+    required String contactName,
+    required String contactEmail,
+    required String contactPhone,
+    required String password,
+  }) {
+    return _dio.post('/companies/register', data: {
+      'name': name,
+      'businessNumber': businessNumber,
+      'representative': representative,
+      if (address != null) 'address': address,
+      if (phone != null) 'phone': phone,
+      'contactName': contactName,
+      'contactEmail': contactEmail,
+      'contactPhone': contactPhone,
+      'password': password,
+    });
+  }
+
   Future<Response> login({required String email, required String password}) {
     return _dio.post('/auth/login', data: {
       'email': email,
@@ -142,13 +174,29 @@ class ApiService {
     String? model,
     double? tonnage,
     String? vehicleNumber,
+    int? productionYear,
+    String? registrationDate,
   }) {
     return _dio.post('/equipments', data: {
       'type': type,
       'model': model,
       'tonnage': tonnage,
       'vehicleNumber': vehicleNumber,
+      if (productionYear != null) 'productionYear': productionYear,
+      if (registrationDate != null) 'registrationDate': registrationDate,
     });
+  }
+
+  Future<Response> getMyEquipments() {
+    return _dio.get('/equipments/my');
+  }
+
+  Future<Response> updateEquipment(int id, Map<String, dynamic> data) {
+    return _dio.put('/equipments/$id', data: data);
+  }
+
+  Future<Response> deleteEquipment(int id) {
+    return _dio.delete('/equipments/$id');
   }
 
   Future<Response> uploadEquipmentImage(int equipmentId, dynamic file) {
@@ -196,6 +244,10 @@ class ApiService {
     return _dio.post('/dispatches/$id/accept');
   }
 
+  Future<Response> rejectPreferredDispatch(int id) {
+    return _dio.post('/dispatches/$id/reject-preferred');
+  }
+
   Future<Response> departForSite(int id) {
     return _dio.post('/dispatches/$id/depart');
   }
@@ -231,6 +283,11 @@ class ApiService {
     return _dio.get('/dispatches/driver/history');
   }
 
+  // 전체 배차 목록 (지도용)
+  Future<Response> getAllDispatches() {
+    return _dio.get('/dispatches');
+  }
+
   // 발주처용 배차 등록
   Future<Response> createDispatch({
     required String siteAddress,
@@ -246,6 +303,8 @@ class ApiService {
     double? price,
     bool isUrgent = false,
     int? minDriverRating,
+    int? minVehicleYear,
+    int? preferredDriverId,
   }) {
     return _dio.post('/dispatches', data: {
       'siteAddress': siteAddress,
@@ -261,7 +320,19 @@ class ApiService {
       if (price != null) 'price': price,
       'isUrgent': isUrgent,
       if (minDriverRating != null) 'minDriverRating': minDriverRating,
+      if (minVehicleYear != null) 'minVehicleYear': minVehicleYear,
+      if (preferredDriverId != null) 'preferredDriverId': preferredDriverId,
     });
+  }
+
+  // 지정 배차용 기사 목록 조회
+  Future<Response> getAvailableDrivers() {
+    return _dio.get('/drivers/available');
+  }
+
+  // 지정 배차용 기사 검색
+  Future<Response> searchDrivers(String keyword) {
+    return _dio.get('/drivers/search', queryParameters: {'keyword': keyword});
   }
 
   // 발주처용 배차 목록
@@ -280,6 +351,51 @@ class ApiService {
       'rating': rating,
       if (comment != null && comment.isNotEmpty) 'comment': comment,
     });
+  }
+
+  // 평가 수정
+  Future<Response> updateRating(int dispatchId, int rating, String? comment) {
+    return _dio.put('/dispatches/$dispatchId/rating', data: {
+      'rating': rating,
+      if (comment != null && comment.isNotEmpty) 'comment': comment,
+    });
+  }
+
+  // 평가 삭제
+  Future<Response> deleteRating(int dispatchId) {
+    return _dio.delete('/dispatches/$dispatchId/rating');
+  }
+
+  // 배차별 평가 조회
+  Future<Response> getRatingByDispatch(int dispatchId) {
+    return _dio.get('/dispatches/$dispatchId/rating');
+  }
+
+  // 기사 평가 목록
+  Future<Response> getDriverRatings(int driverId) {
+    return _dio.get('/drivers/$driverId/ratings');
+  }
+
+  // 기사 평가 요약
+  Future<Response> getDriverRatingSummary(int driverId, {int? companyId}) {
+    return _dio.get('/drivers/$driverId/rating-summary', queryParameters: {
+      if (companyId != null) 'companyId': companyId,
+    });
+  }
+
+  // 내가 준 평가 목록
+  Future<Response> getMyGivenRatings() {
+    return _dio.get('/ratings/my-given');
+  }
+
+  // 내 평가 목록 (기사 본인)
+  Future<Response> getMyRatings() {
+    return _dio.get('/drivers/me/ratings');
+  }
+
+  // 내 평가 요약 (기사 본인)
+  Future<Response> getMyRatingSummary() {
+    return _dio.get('/drivers/me/rating-summary');
   }
 
   // 채팅
@@ -324,6 +440,27 @@ class ApiService {
     return _dio.delete('/devices/token', queryParameters: {'token': token});
   }
 
+  // 단가 조회
+  Future<Response> lookupPrice({
+    required String equipmentType,
+    int? meter,
+    String? tonnage,
+    required String durationType,
+    required int durationValue,
+  }) {
+    return _dio.get('/prices', queryParameters: {
+      'equipmentType': equipmentType,
+      if (meter != null) 'meter': meter,
+      if (tonnage != null) 'tonnage': tonnage,
+      'durationType': durationType,
+      'durationValue': durationValue,
+    });
+  }
+
+  Future<Response> getPriceOptions() {
+    return _dio.get('/prices/options');
+  }
+
   // 작업 확인서
   Future<Response> getCompanyWorkReports() {
     return _dio.get('/dispatches/company/work-reports');
@@ -340,6 +477,77 @@ class ApiService {
     });
   }
 
+  // 서류 검증 - OCR 추출 (이미지 업로드)
+  Future<Response> extractVerification(String type, String filePath) {
+    return _dio.post(
+      '/verify/extract/$type',
+      data: FormData.fromMap({
+        'image': MultipartFile.fromFileSync(filePath),
+      }),
+      options: Options(
+        sendTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 60),
+      ),
+    );
+  }
+
+  // 서류 검증 - 운전면허 검증 (RIMS API)
+  Future<Response> verifyDriverLicense({
+    required String licenseNumber,
+    required String name,
+    String licenseTypeCode = '12',
+    String? fileKey,
+  }) {
+    return _dio.post('/verify/driver-license', queryParameters: {
+      'licenseNumber': licenseNumber,
+      'name': name,
+      'licenseTypeCode': licenseTypeCode,
+      if (fileKey != null) 'fileKey': fileKey,
+    });
+  }
+
+  // 서류 검증 - 사업자등록 검증
+  Future<Response> verifyBusinessRegistration({
+    required String businessNumber,
+    String? startDate,
+    String? representativeName,
+    String? fileKey,
+  }) {
+    return _dio.post('/verify/business-registration', queryParameters: {
+      'businessNumber': businessNumber,
+      if (startDate != null) 'startDate': startDate,
+      if (representativeName != null) 'representativeName': representativeName,
+      if (fileKey != null) 'fileKey': fileKey,
+    });
+  }
+
+  // 서류 검증 - 화물운송자격 검증
+  Future<Response> verifyCargo({
+    required String name,
+    required String birth,
+    required String lcnsNo,
+    String? area,
+    String? fileKey,
+  }) {
+    return _dio.post('/verify/cargo', data: {
+      'name': name,
+      'birth': birth,
+      'lcnsNo': lcnsNo,
+      if (area != null) 'area': area,
+      if (fileKey != null) 'fileKey': fileKey,
+    });
+  }
+
+  // 서류 검증 - KOSHA 이수증 검증
+  Future<Response> verifyKosha(String filePath) {
+    return _dio.post(
+      '/verify/kosha',
+      data: FormData.fromMap({
+        'image': MultipartFile.fromFileSync(filePath),
+      }),
+    );
+  }
+
   // 토큰 저장
   Future<void> saveTokens(String accessToken, String refreshToken) async {
     await _storage.write(key: 'accessToken', value: accessToken);
@@ -347,11 +555,267 @@ class ApiService {
   }
 
   Future<void> clearTokens() async {
-    await _storage.delete(key: 'accessToken');
-    await _storage.delete(key: 'refreshToken');
+    try {
+      await _storage.delete(key: 'accessToken');
+      await _storage.delete(key: 'refreshToken');
+    } catch (e) {
+      // 삭제 실패 시 전체 스토리지 초기화
+      debugPrint('토큰 삭제 실패, 스토리지 초기화: $e');
+      try {
+        await _storage.deleteAll();
+      } catch (_) {}
+    }
   }
 
   Future<String?> getAccessToken() async {
-    return await _storage.read(key: 'accessToken');
+    try {
+      return await _storage.read(key: 'accessToken');
+    } catch (e) {
+      // Android 15+ 암호화 키 변경으로 인한 복호화 실패 시 토큰 삭제
+      debugPrint('토큰 읽기 실패 (암호화 오류), 토큰 삭제: $e');
+      await clearTokens();
+      return null;
+    }
+  }
+
+  Future<String?> getRefreshToken() async {
+    try {
+      return await _storage.read(key: 'refreshToken');
+    } catch (e) {
+      debugPrint('리프레시 토큰 읽기 실패: $e');
+      await clearTokens();
+      return null;
+    }
+  }
+
+
+  // ==================== OCR / 검증 API ====================
+
+  // OCR 추출 (이미지 업로드 → 필드 추출)
+  Future<Response> extractOcr(String type, String filePath) {
+    return _dio.post(
+      '/verify/extract/$type',
+      data: FormData.fromMap({
+        'image': MultipartFile.fromFileSync(filePath),
+      }),
+      options: Options(
+        contentType: 'multipart/form-data',
+      ),
+    );
+  }
+
+  // 기사 정보 업데이트 (사업자 정보 포함)
+  Future<Response> updateDriverInfo({
+    String? businessRegistrationNumber,
+    String? businessName,
+    String? driverLicenseNumber,
+  }) {
+    return _dio.put('/drivers/profile', data: {
+      if (businessRegistrationNumber != null) 'businessRegistrationNumber': businessRegistrationNumber,
+      if (businessName != null) 'businessName': businessName,
+      if (driverLicenseNumber != null) 'driverLicenseNumber': driverLicenseNumber,
+    });
+  }
+
+  // 검증 서류 업로드 및 저장 (OCR 추출 + 서버 저장)
+  Future<Response> uploadAndExtractDocument(String type, String filePath) {
+    return _dio.post(
+      '/drivers/verifications/extract/$type',
+      data: FormData.fromMap({
+        'image': MultipartFile.fromFileSync(filePath),
+      }),
+      options: Options(
+        contentType: 'multipart/form-data',
+      ),
+    );
+  }
+
+  // 검증 제출 (추출된 데이터로 검증 요청)
+  Future<Response> submitVerification(String type, Map<String, String> fields, String? fileKey, {bool nameMismatch = false}) {
+    return _dio.post('/drivers/verifications/verify/$type', data: {
+      'fields': fields,
+      if (fileKey != null) 'fileKey': fileKey,
+      'nameMismatch': nameMismatch,
+    });
+  }
+
+  // 내 검증 요약 조회
+  Future<Response> getMyVerificationSummary() {
+    return _dio.get('/drivers/verifications/summary');
+  }
+
+  // 내 검증 이력 조회
+  Future<Response> getMyVerificationHistory() {
+    return _dio.get('/drivers/verifications');
+  }
+
+  // 발주처용: 특정 기사의 검증 요약 조회
+  Future<Response> getDriverVerificationSummary(int driverId) {
+    return _dio.get('/admin/verifications/drivers/$driverId');
+  }
+
+  // 발주처용: 특정 기사의 검증 이력 조회
+  Future<Response> getDriverVerificationHistory(int driverId) {
+    return _dio.get('/admin/verifications/drivers/$driverId/history');
+  }
+
+  // ==================== 작업 확인서 API ====================
+
+  // 작업확인서 생성/수정
+  Future<Response> createOrUpdateWorkConfirmation(int dispatchId, {
+    required String workDate,
+    required String companyName,
+    required String driverName,
+    required String vehicleNumber,
+    String? workContent,
+    String? morningTime,
+    double? morningHours,
+    String? afternoonTime,
+    double? afternoonHours,
+    String? overtime,
+    double? overtimeHours,
+    String? nightTime,
+    double? nightHours,
+    double? totalHours,
+    String? remarks,
+    String? siteManagerName,
+    String? siteManagerSignature,
+  }) {
+    return _dio.post('/dispatches/$dispatchId/work-confirmation', data: {
+      'workDate': workDate,
+      'companyName': companyName,
+      'driverName': driverName,
+      'vehicleNumber': vehicleNumber,
+      if (workContent != null) 'workContent': workContent,
+      if (morningTime != null) 'morningTime': morningTime,
+      if (morningHours != null) 'morningHours': morningHours,
+      if (afternoonTime != null) 'afternoonTime': afternoonTime,
+      if (afternoonHours != null) 'afternoonHours': afternoonHours,
+      if (overtime != null) 'overtime': overtime,
+      if (overtimeHours != null) 'overtimeHours': overtimeHours,
+      if (nightTime != null) 'nightTime': nightTime,
+      if (nightHours != null) 'nightHours': nightHours,
+      if (totalHours != null) 'totalHours': totalHours,
+      if (remarks != null) 'remarks': remarks,
+      if (siteManagerName != null) 'siteManagerName': siteManagerName,
+      if (siteManagerSignature != null) 'siteManagerSignature': siteManagerSignature,
+    });
+  }
+
+  // 작업확인서 조회
+  Future<Response> getWorkConfirmation(int dispatchId) {
+    return _dio.get('/dispatches/$dispatchId/work-confirmation');
+  }
+
+  // 작업확인서 존재 여부
+  Future<Response> workConfirmationExists(int dispatchId) {
+    return _dio.get('/dispatches/$dispatchId/work-confirmation/exists');
+  }
+
+  // 작업확인서 서명 (PDF 자동 생성)
+  Future<Response> signWorkConfirmation(int dispatchId, String siteManagerName, String signature) {
+    return _dio.post('/dispatches/$dispatchId/work-confirmation/sign', data: {
+      'siteManagerName': siteManagerName,
+      'signature': signature,
+    });
+  }
+
+  // PDF 재생성
+  Future<Response> regenerateWorkConfirmationPdf(int dispatchId) {
+    return _dio.post('/dispatches/$dispatchId/work-confirmation/regenerate-pdf');
+  }
+
+  // ==================== 알림 설정 API ====================
+
+  // 알림 설정 조회
+  Future<Response> getNotificationSettings() {
+    return _dio.get('/users/notification-settings');
+  }
+
+  // 알림 설정 업데이트
+  Future<Response> updateNotificationSettings({
+    bool? pushEnabled,
+    bool? newDispatchAlert,
+    bool? dispatchStatusAlert,
+    bool? chatAlert,
+    bool? marketingAlert,
+  }) {
+    return _dio.put('/users/notification-settings', data: {
+      if (pushEnabled != null) 'pushEnabled': pushEnabled,
+      if (newDispatchAlert != null) 'newDispatchAlert': newDispatchAlert,
+      if (dispatchStatusAlert != null) 'dispatchStatusAlert': dispatchStatusAlert,
+      if (chatAlert != null) 'chatAlert': chatAlert,
+      if (marketingAlert != null) 'marketingAlert': marketingAlert,
+    });
+  }
+
+  // 서류 검증 제출 (OCR 없이 파일만 업로드 후 검증 요청)
+  Future<Response> submitDocumentForReview({
+    required String type,
+    required String filePath,
+  }) async {
+    // 1. 파일 업로드 (extract 엔드포인트 사용)
+    final uploadResponse = await _dio.post(
+      '/drivers/verifications/extract/$type',
+      data: FormData.fromMap({
+        'image': MultipartFile.fromFileSync(filePath),
+      }),
+      options: Options(
+        contentType: 'multipart/form-data',
+        sendTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 60),
+      ),
+    );
+
+    // fileKey 추출
+    String? fileKey;
+    if (uploadResponse.data?['success'] == true) {
+      fileKey = uploadResponse.data?['data']?['fileKey']?.toString();
+    }
+
+    // 2. 검증 요청 (빈 fields로 제출 - 관리자 확인 대기)
+    return _dio.post(
+      '/drivers/verifications/verify/$type',
+      data: {
+        'fields': <String, String>{},
+        'fileKey': fileKey,
+      },
+    );
+  }
+
+  // ==================== 배차 선호 설정 API ====================
+
+  // 내 배차 선호 설정 조회
+  Future<Response> getDriverPreferences() {
+    return _dio.get('/drivers/preferences');
+  }
+
+  // 내 배차 선호 설정 업데이트
+  Future<Response> updateDriverPreferences({
+    List<String>? preferredEquipmentTypes,
+    int? maxDistanceKm,
+    double? baseLatitude,
+    double? baseLongitude,
+    String? baseAddress,
+    List<String>? preferredRegions,
+    bool? filterEnabled,
+    bool? notifyOnlyMatching,
+    bool? notifyUrgent,
+    bool? notifyPreferred,
+  }) {
+    final data = <String, dynamic>{};
+    if (preferredEquipmentTypes != null) data['preferredEquipmentTypes'] = preferredEquipmentTypes;
+    if (maxDistanceKm != null) data['maxDistanceKm'] = maxDistanceKm;
+    if (baseLatitude != null) data['baseLatitude'] = baseLatitude;
+    if (baseLongitude != null) data['baseLongitude'] = baseLongitude;
+    if (baseAddress != null) data['baseAddress'] = baseAddress;
+    if (preferredRegions != null) data['preferredRegions'] = preferredRegions;
+    if (filterEnabled != null) data['filterEnabled'] = filterEnabled;
+    if (notifyOnlyMatching != null) data['notifyOnlyMatching'] = notifyOnlyMatching;
+    if (notifyUrgent != null) data['notifyUrgent'] = notifyUrgent;
+    if (notifyPreferred != null) data['notifyPreferred'] = notifyPreferred;
+
+    debugPrint('[API] updateDriverPreferences 요청 데이터: $data');
+    return _dio.put('/drivers/preferences', data: data);
   }
 }

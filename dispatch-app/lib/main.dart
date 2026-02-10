@@ -1,8 +1,12 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'providers/auth_provider.dart';
 import 'providers/dispatch_provider.dart';
 import 'providers/websocket_provider.dart';
@@ -14,15 +18,46 @@ import 'screens/home_screen.dart';
 import 'screens/company/company_login_screen.dart';
 import 'screens/company/company_home_screen.dart';
 
+/// 백그라운드 메시지 핸들러 (반드시 top-level function이어야 함)
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  debugPrint('백그라운드 메시지 수신: ${message.messageId}');
+  debugPrint('백그라운드 메시지 제목: ${message.notification?.title}');
+  debugPrint('백그라운드 메시지 내용: ${message.notification?.body}');
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ko_KR', null);
 
-  // FCM 초기화 (Firebase 설정이 없으면 무시)
+  // Firebase 초기화 (백그라운드 알림을 위해 runApp 전에 필수)
   try {
-    await FcmService().initialize();
+    await Firebase.initializeApp();
+
+    // 백그라운드 메시지 핸들러 등록
+    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+    // Android 알림 채널 미리 생성 (백그라운드 알림 표시를 위해 필수)
+    if (Platform.isAndroid) {
+      final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+      const channel = AndroidNotificationChannel(
+        'dispatch_channel',
+        '배차 알림',
+        description: '배차 관련 푸시 알림',
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      );
+      await flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(channel);
+    }
+
+    debugPrint('Firebase 초기화 완료 (main)');
   } catch (e) {
-    debugPrint('FCM 초기화 스킵 (Firebase 설정 없음): $e');
+    debugPrint('Firebase 초기화 실패: $e');
   }
 
   runApp(const DispatchApp());
@@ -91,17 +126,35 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 
   Future<void> _initialize() async {
-    // 저장된 역할 확인
-    final prefs = await SharedPreferences.getInstance();
-    _selectedRole = prefs.getString('selectedRole');
+    try {
+      // 저장된 역할 확인
+      final prefs = await SharedPreferences.getInstance();
+      _selectedRole = prefs.getString('selectedRole');
 
-    // 인증 상태 확인
-    await context.read<AuthProvider>().checkAuthStatus();
+      // 인증 상태 확인
+      await context.read<AuthProvider>().checkAuthStatus();
+    } catch (e) {
+      // 예상치 못한 에러 발생 시 로그인 화면으로 이동
+      debugPrint('초기화 중 예상치 못한 에러: $e');
+    } finally {
+      // 에러가 나든 안 나든 로딩은 반드시 종료 (무한 로딩 방지)
+      if (mounted) {
+        setState(() {
+          _isInitializing = false;
+        });
+      }
 
-    if (mounted) {
-      setState(() {
-        _isInitializing = false;
-      });
+      // FCM 초기화 (앱 로드 후 백그라운드에서 진행 - 블로킹하지 않음)
+      _initializeFcm();
+    }
+  }
+
+  Future<void> _initializeFcm() async {
+    try {
+      await FcmService().initialize();
+      debugPrint('FCM 초기화 완료');
+    } catch (e) {
+      debugPrint('FCM 초기화 실패: $e');
     }
   }
 
@@ -143,14 +196,13 @@ class _AuthWrapperState extends State<AuthWrapper> {
         if (authProvider.isAuthenticated) {
           final user = authProvider.user!;
 
-          // WebSocket 연결 + FCM 토큰 등록 (build 완료 후)
+          // WebSocket 연결
           final token = authProvider.token;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (token != null) {
-              context.read<WebSocketProvider>().connect(token);
-            }
-            context.read<FcmProvider>().registerToken();
-          });
+          if (token != null) {
+            context.read<WebSocketProvider>().connect(token);
+          }
+          // FCM 토큰 등록
+          context.read<FcmProvider>().registerToken();
 
           // 역할에 따라 홈 화면 분기
           if (user.isCompany) {
@@ -160,10 +212,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
           }
         }
 
-        // 로그인되지 않은 경우 - build 완료 후 disconnect
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          context.read<WebSocketProvider>().disconnect();
-        });
+        // 로그인되지 않은 경우
+        context.read<WebSocketProvider>().disconnect();
 
         // 역할이 선택되지 않은 경우 역할 선택 화면
         if (_selectedRole == null) {

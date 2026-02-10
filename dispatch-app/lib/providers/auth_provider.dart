@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../models/user.dart';
 import '../models/auth_response.dart';
@@ -68,9 +69,17 @@ class AuthProvider with ChangeNotifier {
       } else {
         _error = response.data['message'];
       }
+    } on DioException catch (e) {
+      debugPrint('회원가입 에러: $e');
+      final data = e.response?.data;
+      if (data is Map && data['message'] != null) {
+        _error = data['message'];
+      } else {
+        _error = '회원가입에 실패했습니다';
+      }
     } catch (e) {
       debugPrint('회원가입 에러: $e');
-      _error = '회원가입에 실패했습니다: $e';
+      _error = '회원가입에 실패했습니다';
     }
 
     _isLoading = false;
@@ -111,10 +120,15 @@ class AuthProvider with ChangeNotifier {
       } else {
         _error = response.data['message'];
       }
-    } catch (e, stackTrace) {
-      debugPrint('[AuthProvider] 로그인 에러: $e');
-      debugPrint('[AuthProvider] 스택: $stackTrace');
-      _error = '로그인에 실패했습니다: $e';
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      if (data is Map && data['message'] != null) {
+        _error = data['message'];
+      } else {
+        _error = '로그인에 실패했습니다';
+      }
+    } catch (e) {
+      _error = '로그인에 실패했습니다';
     }
 
     _isLoading = false;

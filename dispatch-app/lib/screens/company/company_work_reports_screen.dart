@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../models/work_report.dart';
 import '../../services/api_service.dart';
 
@@ -257,8 +258,8 @@ class _WorkReportCard extends StatelessWidget {
                   _buildSignatureStatus('현장', report.isSignedByClient),
                 ],
               ),
-              // Sign button
-              if (!report.isConfirmedByCompany && report.isSignedByClient) ...[
+              // Sign button (발주처 확인 안 됐으면 서명 버튼 표시)
+              if (!report.isConfirmedByCompany) ...[
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -345,6 +346,31 @@ class _WorkReportDetailSheet extends StatelessWidget {
 
   const _WorkReportDetailSheet({required this.report});
 
+  Future<void> _openPdf(BuildContext context) async {
+    if (report.workReportUrl == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PDF 파일이 아직 생성되지 않았습니다')),
+      );
+      return;
+    }
+
+    final baseUrl = ApiService.baseUrl.replaceAll('/api', '');
+    final pdfUrl = report.workReportUrl!.startsWith('http')
+        ? report.workReportUrl!
+        : '$baseUrl${report.workReportUrl}';
+
+    final uri = Uri.parse(pdfUrl);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PDF를 열 수 없습니다')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final dateFormat = DateFormat('yyyy-MM-dd');
@@ -382,6 +408,12 @@ class _WorkReportDetailSheet extends StatelessWidget {
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const Spacer(),
+                  if (report.workReportUrl != null)
+                    TextButton.icon(
+                      onPressed: () => _openPdf(context),
+                      icon: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                      label: const Text('PDF 보기'),
+                    ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),

@@ -146,7 +146,7 @@ class WebSocketService {
       'API_URL',
       defaultValue: 'https://duckfac.store', // 운영 서버
     );
-    final wsUrl = '$baseUrl/ws';
+    final wsUrl = '${baseUrl.replaceFirst('https://', 'wss://').replaceFirst('http://', 'ws://')}/ws';
 
     _client = StompClient(
       config: StompConfig(

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/dispatch_provider.dart';
 import '../models/dispatch.dart';
 import '../models/chat_message.dart';
+import 'signature_screen.dart';
 import 'chat_screen.dart';
 
 class DispatchDetailScreen extends StatelessWidget {
@@ -43,6 +44,10 @@ class DispatchDetailScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // 지정 배차 표시
+                if (currentDispatch.isPreferredDispatch == true &&
+                    currentDispatch.preferredDriverStatus == 'PENDING')
+                  _buildPreferredDispatchBanner(context),
                 _buildInfoCard(context, currentDispatch),
                 const SizedBox(height: 16),
                 _buildLocationCard(context, currentDispatch),
@@ -58,6 +63,61 @@ class DispatchDetailScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildPreferredDispatchBanner(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Colors.orange.shade400, Colors.orange.shade600],
+        ),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.orange.withOpacity(0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.star, color: Colors.white, size: 24),
+              SizedBox(width: 8),
+              Text(
+                '지정 배차 요청',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            '고객이 당신을 지정하여 배차를 요청했습니다.\n우선적으로 수락하거나 거절할 수 있습니다.',
+            style: TextStyle(color: Colors.white, fontSize: 13),
+            textAlign: TextAlign.center,
+          ),
+          if (dispatch.preferredDriverExpiresAt != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              '만료 시간: ${DateFormat('MM/dd HH:mm').format(dispatch.preferredDriverExpiresAt!)}',
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.9),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildInfoCard(BuildContext context, Dispatch dispatch) {
     final dateFormat = DateFormat('yyyy년 MM월 dd일 (E)', 'ko_KR');
     final priceFormat = NumberFormat('#,###');
@@ -68,13 +128,6 @@ class DispatchDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (dispatch.codeNumber != null) ...[
-              Text(
-                dispatch.codeNumber!,
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 8),
-            ],
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -102,19 +155,6 @@ class DispatchDetailScreen extends StatelessWidget {
                 ),
               ],
             ),
-            if (dispatch.companyName != null) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(Icons.business, size: 16, color: Colors.grey.shade500),
-                  const SizedBox(width: 4),
-                  Text(
-                    dispatch.companyName!,
-                    style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
-                  ),
-                ],
-              ),
-            ],
             const SizedBox(height: 16),
             Text(
               dateFormat.format(dispatch.workDate),
@@ -294,6 +334,80 @@ class DispatchDetailScreen extends StatelessWidget {
 
     // 배차 상태에 따른 버튼
     if (dispatch.status == DispatchStatus.OPEN) {
+      final canAccept = dispatch.canAccept ?? true;
+
+      if (!canAccept) {
+        // 수락 불가 상태
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade200,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade400),
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.block, color: Colors.grey.shade600),
+                  const SizedBox(width: 8),
+                  Text(
+                    '수락 불가',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
+              if (dispatch.cannotAcceptReason != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  dispatch.cannotAcceptReason!,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.red.shade700,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
+          ),
+        );
+      }
+
+      // 지정 배차인 경우 수락/거절 버튼 함께 표시
+      if (dispatch.isPreferredDispatch == true &&
+          dispatch.preferredDriverStatus == 'PENDING') {
+        return Column(
+          children: [
+            ElevatedButton(
+              onPressed: () => _acceptDispatch(context, provider, dispatch.id),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                backgroundColor: Colors.green,
+                minimumSize: const Size(double.infinity, 50),
+              ),
+              child: const Text('배차 수락', style: TextStyle(fontSize: 16, color: Colors.white)),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => _rejectPreferredDispatch(context, provider, dispatch.id),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                minimumSize: const Size(double.infinity, 50),
+                side: const BorderSide(color: Colors.red),
+              ),
+              child: const Text('거절 (다른 기사에게 넘기기)',
+                  style: TextStyle(fontSize: 16, color: Colors.red)),
+            ),
+          ],
+        );
+      }
+
       return ElevatedButton(
         onPressed: () => _acceptDispatch(context, provider, dispatch.id),
         style: ElevatedButton.styleFrom(
@@ -344,24 +458,12 @@ class DispatchDetailScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.orange.shade200),
             ),
-            child: Column(
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.hourglass_empty, color: Colors.orange.shade700, size: 40),
-                const SizedBox(height: 8),
-                Text(
-                  '사인 대기중',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.orange.shade700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '발주처에서 서명 후 작업확인서가 생성됩니다',
-                  style: TextStyle(fontSize: 13, color: Colors.orange.shade600),
-                  textAlign: TextAlign.center,
-                ),
+                Icon(Icons.hourglass_empty, color: Colors.orange),
+                SizedBox(width: 8),
+                Text('발주처 서명 대기 중', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
               ],
             ),
           );
@@ -413,14 +515,40 @@ class DispatchDetailScreen extends StatelessWidget {
         return Colors.green;
       case DispatchStatus.MATCHED:
         return Colors.blue;
-      case DispatchStatus.DEPARTED:
-        return Colors.orange;
       case DispatchStatus.IN_PROGRESS:
-        return Colors.deepOrange;
+        return Colors.orange;
       case DispatchStatus.COMPLETED:
         return Colors.grey;
       case DispatchStatus.CANCELLED:
         return Colors.red;
+    }
+  }
+
+  Future<void> _rejectPreferredDispatch(BuildContext context, DispatchProvider provider, int id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('지정 배차 거절'),
+        content: const Text('이 배차를 거절하시겠습니까?\n거절하면 다른 기사들에게 공개됩니다.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('거절'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      final success = await provider.rejectPreferredDispatch(id);
+      if (success && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('지정 배차를 거절했습니다. 다른 기사들에게 공개됩니다.')),
+        );
+        Navigator.of(context).pop();
+      }
     }
   }
 
@@ -451,4 +579,11 @@ class DispatchDetailScreen extends StatelessWidget {
     await provider.updateStatus(id, action);
   }
 
+  void _goToSignature(BuildContext context, Dispatch dispatch) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SignatureScreen(dispatch: dispatch),
+      ),
+    );
+  }
 }

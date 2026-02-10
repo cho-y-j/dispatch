@@ -1,8 +1,6 @@
 class Dispatch {
   final int id;
-  final String? codeNumber;
   final StaffInfo staff;
-  final String? companyName;
   final String siteAddress;
   final String? siteDetail;
   final double? latitude;
@@ -23,11 +21,18 @@ class Dispatch {
   final MatchInfo? match;
   final DateTime createdAt;
 
+  // 수락 가능 여부 (기사용)
+  final bool? canAccept;
+  final String? cannotAcceptReason;
+
+  // 지정 배차 정보
+  final bool? isPreferredDispatch;
+  final String? preferredDriverStatus;
+  final DateTime? preferredDriverExpiresAt;
+
   Dispatch({
     required this.id,
-    this.codeNumber,
     required this.staff,
-    this.companyName,
     required this.siteAddress,
     this.siteDetail,
     this.latitude,
@@ -47,14 +52,17 @@ class Dispatch {
     required this.status,
     this.match,
     required this.createdAt,
+    this.canAccept,
+    this.cannotAcceptReason,
+    this.isPreferredDispatch,
+    this.preferredDriverStatus,
+    this.preferredDriverExpiresAt,
   });
 
   factory Dispatch.fromJson(Map<String, dynamic> json) {
     return Dispatch(
       id: json['id'],
-      codeNumber: json['codeNumber'],
       staff: StaffInfo.fromJson(json['staff']),
-      companyName: json['companyName'],
       siteAddress: json['siteAddress'],
       siteDetail: json['siteDetail'],
       latitude: json['latitude']?.toDouble(),
@@ -80,14 +88,15 @@ class Dispatch {
       ),
       match: json['match'] != null ? MatchInfo.fromJson(json['match']) : null,
       createdAt: DateTime.parse(json['createdAt']),
+      canAccept: json['canAccept'],
+      cannotAcceptReason: json['cannotAcceptReason'],
+      isPreferredDispatch: json['isPreferredDispatch'],
+      preferredDriverStatus: json['preferredDriverStatus'],
+      preferredDriverExpiresAt: json['preferredDriverExpiresAt'] != null
+          ? DateTime.parse(json['preferredDriverExpiresAt'])
+          : null,
     );
   }
-
-  /// 출발 이후 상태인지 (취소 방어용)
-  bool get isDepartedOrBeyond =>
-      status == DispatchStatus.DEPARTED ||
-      status == DispatchStatus.IN_PROGRESS ||
-      status == DispatchStatus.COMPLETED;
 
   String get statusText {
     switch (status) {
@@ -95,8 +104,6 @@ class Dispatch {
         return '배차 대기';
       case DispatchStatus.MATCHED:
         return '매칭 완료';
-      case DispatchStatus.DEPARTED:
-        return '이동 중';
       case DispatchStatus.IN_PROGRESS:
         return '작업 중';
       case DispatchStatus.COMPLETED:
@@ -118,7 +125,7 @@ class Dispatch {
       case MatchStatus.WORKING:
         return '작업 중';
       case MatchStatus.COMPLETED:
-        return '사인 대기중';
+        return '작업 완료';
       case MatchStatus.SIGNED:
         return '서명 완료';
       case MatchStatus.CANCELLED:
@@ -198,5 +205,5 @@ enum EquipmentType {
   OTHER,
 }
 
-enum DispatchStatus { OPEN, MATCHED, DEPARTED, IN_PROGRESS, COMPLETED, CANCELLED }
+enum DispatchStatus { OPEN, MATCHED, IN_PROGRESS, COMPLETED, CANCELLED }
 enum MatchStatus { ACCEPTED, EN_ROUTE, ARRIVED, WORKING, COMPLETED, SIGNED, CANCELLED }
