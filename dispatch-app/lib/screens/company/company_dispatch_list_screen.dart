@@ -88,15 +88,27 @@ class _CompanyDispatchListScreenState extends State<CompanyDispatchListScreen> w
   List<dynamic> get _filteredDispatches {
     var result = List<dynamic>.from(_dispatches);
 
+    // Date filter: ALL, ACTIVE, OPEN, MATCHED → 오늘 이후만
+    final today = DateTime.now();
+    final todayStr = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    if (_statusFilter == 'ALL' || _statusFilter == 'ACTIVE' || _statusFilter == 'OPEN' || _statusFilter == 'MATCHED') {
+      result = result.where((d) {
+        final workDate = (d['workDate'] ?? '').toString();
+        if (workDate.isEmpty) return true;
+        return workDate.compareTo(todayStr) >= 0;
+      }).toList();
+    }
+
     // Status filter
-    if (_statusFilter != 'ALL') {
-      if (_statusFilter == 'ACTIVE') {
-        result = result.where((d) =>
-          d['status'] != 'COMPLETED' && d['status'] != 'CANCELLED'
-        ).toList();
-      } else {
-        result = result.where((d) => d['status'] == _statusFilter).toList();
-      }
+    if (_statusFilter == 'ALL') {
+      // 전체: 취소 제외
+      result = result.where((d) => d['status'] != 'CANCELLED').toList();
+    } else if (_statusFilter == 'ACTIVE') {
+      result = result.where((d) =>
+        d['status'] != 'COMPLETED' && d['status'] != 'CANCELLED'
+      ).toList();
+    } else {
+      result = result.where((d) => d['status'] == _statusFilter).toList();
     }
 
     // Search
@@ -154,13 +166,23 @@ class _CompanyDispatchListScreenState extends State<CompanyDispatchListScreen> w
   }
 
   int _countByStatus(String status) {
-    if (status == 'ALL') return _dispatches.length;
+    final today = DateTime.now();
+    final todayStr = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+
+    bool dateFilter(dynamic d) {
+      if (status == 'COMPLETED' || status == 'CANCELLED') return true;
+      final workDate = (d['workDate'] ?? '').toString();
+      if (workDate.isEmpty) return true;
+      return workDate.compareTo(todayStr) >= 0;
+    }
+
+    if (status == 'ALL') return _dispatches.where((d) => d['status'] != 'CANCELLED' && dateFilter(d)).length;
     if (status == 'ACTIVE') {
       return _dispatches.where((d) =>
-        d['status'] != 'COMPLETED' && d['status'] != 'CANCELLED'
+        d['status'] != 'COMPLETED' && d['status'] != 'CANCELLED' && dateFilter(d)
       ).length;
     }
-    return _dispatches.where((d) => d['status'] == status).length;
+    return _dispatches.where((d) => d['status'] == status && dateFilter(d)).length;
   }
 
   @override
