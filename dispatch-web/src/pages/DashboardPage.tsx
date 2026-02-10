@@ -24,6 +24,7 @@ import {
   XCircle,
   RotateCcw,
   Check,
+  Phone,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
@@ -536,6 +537,7 @@ export default function DashboardPage() {
                 onClick={() => setSelectedDispatch(dispatch)}
                 onCancel={handleCancel}
                 cancelling={cancelling === dispatch.id}
+                isAdmin={isAdmin}
               />
             ))
           )}
@@ -714,82 +716,134 @@ function MultiCheckFilter({
   );
 }
 
+function formatPhone(phone: string | undefined | null): string {
+  if (!phone) return '';
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 11) return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+  if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  return phone;
+}
+
 function DispatchRow({
   dispatch,
   showDate,
   onClick,
   onCancel,
   cancelling,
+  isAdmin,
 }: {
   dispatch: Dispatch;
   showDate: boolean;
   onClick: () => void;
   onCancel: (id: number) => void;
   cancelling: boolean;
+  isAdmin: boolean;
 }) {
   const driverName = (dispatch.match as any)?.driverName || dispatch.match?.driver?.name;
+  const driverPhone = (dispatch.match as any)?.driverPhone || dispatch.match?.driver?.phone;
   const canCancel = dispatch.status === DispatchStatus.OPEN || dispatch.status === DispatchStatus.MATCHED;
+  const isCompleted = dispatch.status === DispatchStatus.COMPLETED;
+  const apiBase = import.meta.env.VITE_API_URL || '';
 
   return (
-    <div className="flex items-center gap-2 hover:bg-gray-50 transition-colors">
-      <button
-        onClick={onClick}
-        className="flex-1 text-left p-4 cursor-pointer min-h-[44px]"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              {dispatch.codeNumber && (
-                <span className="text-xs text-gray-500 font-mono">#{dispatch.codeNumber}</span>
-              )}
-              <span className="text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded font-medium">
-                {EquipmentTypeLabels[dispatch.equipmentType]}
-              </span>
-              {dispatch.isUrgent && (
-                <span className="text-xs px-1.5 py-0.5 bg-red-100 text-red-700 rounded font-medium flex items-center gap-0.5">
-                  <AlertCircle size={10} />긴급
-                </span>
-              )}
-            </div>
-            <div className="flex items-start gap-1.5 mb-1">
-              <MapPin size={14} className="mt-0.5 text-gray-400 flex-shrink-0" />
-              <p className="font-medium text-gray-900 truncate">{dispatch.siteAddress}</p>
-            </div>
-            <div className="flex items-center gap-3 text-xs text-gray-500 flex-wrap">
-              <span className="flex items-center gap-1">
-                <Clock size={12} />
-                {showDate && dayjs(dispatch.workDate).format('MM/DD ')}{dispatch.workTime?.slice(0, 5)}
-              </span>
-              {dispatch.price != null && (
-                <span className="text-green-600 font-medium">{dispatch.price.toLocaleString()}원</span>
-              )}
-              {driverName && (
-                <span className="flex items-center gap-1">
-                  <User size={12} />
-                  {driverName}
-                </span>
-              )}
-              {dispatch.companyName && (
-                <span className="text-purple-600">{dispatch.companyName}</span>
-              )}
-            </div>
-          </div>
-          <span
-            className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 ${getStatusStyle(dispatch.status)}`}
-          >
-            {DispatchStatusLabels[dispatch.status]}
+    <div
+      className="flex items-stretch hover:bg-gray-50 transition-colors cursor-pointer"
+      onClick={onClick}
+    >
+      {/* 콘텐츠 영역 */}
+      <div className="flex-1 min-w-0 p-4">
+        {/* 1줄: 코드, 장비, 긴급, 주소 */}
+        <div className="flex items-center gap-2 mb-1 flex-wrap">
+          {dispatch.codeNumber && (
+            <span className="text-xs text-gray-500 font-mono">#{dispatch.codeNumber}</span>
+          )}
+          <span className="text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded font-medium">
+            {EquipmentTypeLabels[dispatch.equipmentType]}
+          </span>
+          {dispatch.isUrgent && (
+            <span className="text-xs px-1.5 py-0.5 bg-red-100 text-red-700 rounded font-medium flex items-center gap-0.5">
+              <AlertCircle size={10} />긴급
+            </span>
+          )}
+          <span className="flex items-center gap-1 min-w-0">
+            <MapPin size={13} className="text-gray-400 flex-shrink-0" />
+            <span className="font-medium text-gray-900 truncate">{dispatch.siteAddress}</span>
           </span>
         </div>
-      </button>
-      {canCancel && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onCancel(dispatch.id); }}
-          disabled={cancelling}
-          className="mr-3 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition-colors min-h-[36px] flex-shrink-0 disabled:opacity-50"
+        {/* 2줄: 시간, 가격, 기사+전화, 담당자+전화, 발주처 */}
+        <div className="flex items-center gap-3 text-xs text-gray-500 flex-wrap">
+          <span className="flex items-center gap-1">
+            <Clock size={12} />
+            {showDate && dayjs(dispatch.workDate).format('MM/DD ')}{dispatch.workTime?.slice(0, 5)}
+          </span>
+          {dispatch.price != null && (
+            <span className="text-green-600 font-medium">{dispatch.price.toLocaleString()}원</span>
+          )}
+          {driverName && (
+            <span className="flex items-center gap-1">
+              <Truck size={12} className="text-blue-500" />
+              <span className="text-gray-700 font-medium">{driverName}</span>
+              {driverPhone && (
+                <a
+                  href={`tel:${driverPhone}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-blue-600 hover:text-blue-800 underline"
+                >
+                  {formatPhone(driverPhone)}
+                </a>
+              )}
+            </span>
+          )}
+          {dispatch.contactName && (
+            <span className="flex items-center gap-1">
+              <User size={12} className="text-orange-500" />
+              <span className="text-gray-700">{dispatch.contactName}</span>
+              {dispatch.contactPhone && (
+                <a
+                  href={`tel:${dispatch.contactPhone}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-blue-600 hover:text-blue-800 underline"
+                >
+                  {formatPhone(dispatch.contactPhone)}
+                </a>
+              )}
+            </span>
+          )}
+          {dispatch.companyName && (
+            <span className="text-purple-600">{dispatch.companyName}</span>
+          )}
+        </div>
+      </div>
+
+      {/* 오른쪽: 상태 배지 + 액션 버튼 (항상 고정) */}
+      <div className="flex flex-col items-end justify-center gap-2 pr-4 py-3 flex-shrink-0">
+        <span
+          className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${getStatusStyle(dispatch.status)}`}
         >
-          {cancelling ? '...' : '취소'}
-        </button>
-      )}
+          {DispatchStatusLabels[dispatch.status]}
+        </span>
+        {isCompleted && (
+          <a
+            href={`${apiBase}/api/reports/dispatches/${dispatch.id}/view`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="px-2.5 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center gap-1"
+          >
+            <FileText size={12} />
+            확인서
+          </a>
+        )}
+        {canCancel && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onCancel(dispatch.id); }}
+            disabled={cancelling}
+            className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition-colors disabled:opacity-50"
+          >
+            {cancelling ? '...' : '취소'}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
