@@ -122,7 +122,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                           radius: 50,
                           backgroundColor: Colors.orange[100],
                           backgroundImage: user.profileImageUrl != null
-                              ? NetworkImage('https://duckfac.store${user.profileImageUrl}')
+                              ? NetworkImage('https://duckfac.store/uploads/${user.profileImageUrl}')
                               : null,
                           child: user.profileImageUrl == null
                               ? Icon(Icons.business, size: 50, color: Colors.orange[600])

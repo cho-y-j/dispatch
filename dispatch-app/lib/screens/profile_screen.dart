@@ -103,7 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           radius: 50,
                           backgroundColor: Theme.of(context).primaryColor,
                           backgroundImage: user.profileImageUrl != null
-                              ? NetworkImage('https://duckfac.store${user.profileImageUrl}')
+                              ? NetworkImage('https://duckfac.store/uploads/${user.profileImageUrl}')
                               : null,
                           child: user.profileImageUrl == null
                               ? Text(
