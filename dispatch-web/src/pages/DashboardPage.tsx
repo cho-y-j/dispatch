@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { getMyDispatches, getAllDispatches, cancelDispatch } from '../api/dispatch';
 import { getPendingDrivers } from '../api/admin';
-import { Dispatch, Driver, UserRole, DispatchStatus, DispatchStatusLabels, EquipmentType, EquipmentTypeLabels } from '../types';
+import { Dispatch, Driver, UserRole, DispatchStatus, DispatchStatusLabels, EquipmentType, EquipmentTypeLabels, SenderType } from '../types';
 import DispatchDetailModal from '../components/DispatchDetailModal';
+import ChatPanel from '../components/ChatPanel';
 import {
   FileText,
   Users,
@@ -25,6 +26,7 @@ import {
   RotateCcw,
   Check,
   Phone,
+  MessageCircle,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
@@ -40,6 +42,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [selectedDispatch, setSelectedDispatch] = useState<Dispatch | null>(null);
   const [cancelling, setCancelling] = useState<number | null>(null);
+  const [chatDispatch, setChatDispatch] = useState<Dispatch | null>(null);
 
   // Date filter
   const [dateFilter, setDateFilter] = useState<DateFilter>('today');
@@ -536,6 +539,7 @@ export default function DashboardPage() {
                 showDate={dateFilter !== 'today' && dateFilter !== 'tomorrow'}
                 onClick={() => setSelectedDispatch(dispatch)}
                 onCancel={handleCancel}
+                onChat={() => setChatDispatch(dispatch)}
                 cancelling={cancelling === dispatch.id}
                 isAdmin={isAdmin}
               />
@@ -555,6 +559,19 @@ export default function DashboardPage() {
               : undefined
           }
         />
+      )}
+
+      {/* Chat Modal */}
+      {chatDispatch && (
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4">
+          <div className="w-full max-w-lg h-[600px]">
+            <ChatPanel
+              dispatchId={chatDispatch.id}
+              currentUserType={SenderType.COMPANY}
+              onClose={() => setChatDispatch(null)}
+            />
+          </div>
+        </div>
       )}
     </div>
   );
@@ -729,6 +746,7 @@ function DispatchRow({
   showDate,
   onClick,
   onCancel,
+  onChat,
   cancelling,
   isAdmin,
 }: {
@@ -736,12 +754,14 @@ function DispatchRow({
   showDate: boolean;
   onClick: () => void;
   onCancel: (id: number) => void;
+  onChat: () => void;
   cancelling: boolean;
   isAdmin: boolean;
 }) {
   const driverName = (dispatch.match as any)?.driverName || dispatch.match?.driver?.name;
   const driverPhone = (dispatch.match as any)?.driverPhone || dispatch.match?.driver?.phone;
   const canCancel = dispatch.status === DispatchStatus.OPEN || dispatch.status === DispatchStatus.MATCHED;
+  const canChat = dispatch.match !== null && dispatch.match !== undefined && dispatch.status !== DispatchStatus.COMPLETED;
   const isCompleted = dispatch.status === DispatchStatus.COMPLETED;
 
   return (
@@ -814,34 +834,45 @@ function DispatchRow({
         </div>
       </div>
 
-      {/* 오른쪽: 상태 배지 + 액션 버튼 (항상 고정) */}
-      <div className="flex flex-col items-end justify-center gap-2 pr-4 py-3 flex-shrink-0">
+      {/* 오른쪽: 상태 배지 + 액션 버튼 */}
+      <div className="flex flex-col items-end justify-center gap-1.5 pr-4 py-3 flex-shrink-0">
         <span
           className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${getStatusStyle(dispatch.status)}`}
         >
           {DispatchStatusLabels[dispatch.status]}
         </span>
-        {isCompleted && (
-          <a
-            href={`/api/reports/dispatches/${dispatch.id}/view`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="px-2.5 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center gap-1"
-          >
-            <FileText size={12} />
-            확인서
-          </a>
-        )}
-        {canCancel && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onCancel(dispatch.id); }}
-            disabled={cancelling}
-            className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition-colors disabled:opacity-50"
-          >
-            {cancelling ? '...' : '취소'}
-          </button>
-        )}
+        <div className="flex flex-wrap justify-end gap-1.5">
+          {canChat && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onChat(); }}
+              className="px-2.5 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center gap-1"
+            >
+              <MessageCircle size={12} />
+              채팅
+            </button>
+          )}
+          {isCompleted && (
+            <a
+              href={`/api/reports/dispatches/${dispatch.id}/view`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="px-2.5 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center gap-1"
+            >
+              <FileText size={12} />
+              확인서
+            </a>
+          )}
+          {canCancel && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onCancel(dispatch.id); }}
+              disabled={cancelling}
+              className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition-colors disabled:opacity-50"
+            >
+              {cancelling ? '...' : '취소'}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

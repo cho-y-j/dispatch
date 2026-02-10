@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuthStore } from '../store/authStore';
 import {
   getCompanyWorkReports,
@@ -33,10 +33,14 @@ import {
   Trash2,
   ImagePlus,
   Eye,
+  Filter,
+  RotateCcw,
+  Check,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
 type SortOption = 'regNewest' | 'regOldest' | 'workSoonest' | 'workLatest' | 'priceHigh' | 'priceLow';
+type PriceRange = 'under10' | '10to30' | '30to50' | 'over50';
 
 export default function WorkReportsPage() {
   const { user } = useAuthStore();
@@ -49,6 +53,14 @@ export default function WorkReportsPage() {
   const [dateFilter, setDateFilter] = useState<string>('');
   const [confirmFilter, setConfirmFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING'>('ALL');
   const [sortOption, setSortOption] = useState<SortOption>('regNewest');
+
+  // Multi-check filters
+  const [showFilters, setShowFilters] = useState(false);
+  const [regionFilters, setRegionFilters] = useState<string[]>([]);
+  const [companyFilters, setCompanyFilters] = useState<string[]>([]);
+  const [driverFilters, setDriverFilters] = useState<string[]>([]);
+  const [equipmentFilters, setEquipmentFilters] = useState<string[]>([]);
+  const [priceFilters, setPriceFilters] = useState<PriceRange[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
@@ -72,6 +84,42 @@ export default function WorkReportsPage() {
     fetchReports();
   }, [isAdmin]);
 
+  const REGIONS = [
+    '서울', '경기', '인천', '강원', '충북', '충남', '세종', '대전',
+    '광주', '전북', '전남', '대구', '경북', '부산', '울산', '경남', '제주',
+  ];
+
+  const filterOptions = useMemo(() => {
+    const companies = new Set<string>();
+    const drivers = new Set<string>();
+    reports.forEach((r) => {
+      if (r.companyName) companies.add(r.companyName);
+      if (r.driverName) drivers.add(r.driverName);
+    });
+    return {
+      companies: Array.from(companies).sort(),
+      drivers: Array.from(drivers).sort(),
+    };
+  }, [reports]);
+
+  const activeFilterCount = [
+    regionFilters.length > 0,
+    companyFilters.length > 0,
+    driverFilters.length > 0,
+    equipmentFilters.length > 0,
+    priceFilters.length > 0,
+    sortOption !== 'regNewest',
+  ].filter(Boolean).length;
+
+  const resetFilters = () => {
+    setSortOption('regNewest');
+    setRegionFilters([]);
+    setCompanyFilters([]);
+    setDriverFilters([]);
+    setEquipmentFilters([]);
+    setPriceFilters([]);
+  };
+
   const filteredReports = (() => {
     let result = reports.filter((report) => {
       const searchLower = searchTerm.toLowerCase();
@@ -90,6 +138,38 @@ export default function WorkReportsPage() {
 
       return matchesSearch && matchesDate && matchesConfirm;
     });
+
+    // Region
+    if (regionFilters.length > 0) {
+      result = result.filter((r) => regionFilters.some((reg) => r.siteAddress?.startsWith(reg)));
+    }
+    // Company
+    if (companyFilters.length > 0) {
+      result = result.filter((r) => r.companyName && companyFilters.includes(r.companyName));
+    }
+    // Driver
+    if (driverFilters.length > 0) {
+      result = result.filter((r) => driverFilters.includes(r.driverName));
+    }
+    // Equipment
+    if (equipmentFilters.length > 0) {
+      result = result.filter((r) => r.equipmentTypeName && equipmentFilters.includes(r.equipmentTypeName));
+    }
+    // Price
+    if (priceFilters.length > 0) {
+      result = result.filter((r) => {
+        const price = r.finalPrice || r.originalPrice || 0;
+        return priceFilters.some((pf) => {
+          switch (pf) {
+            case 'under10': return price < 100000;
+            case '10to30': return price >= 100000 && price < 300000;
+            case '30to50': return price >= 300000 && price < 500000;
+            case 'over50': return price >= 500000;
+            default: return false;
+          }
+        });
+      });
+    }
 
     // Sort
     result = [...result].sort((a, b) => {
@@ -136,83 +216,150 @@ export default function WorkReportsPage() {
         <h1 className="text-2xl font-bold text-gray-900">작업 확인서</h1>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-lg shadow p-4 space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
-            <input
-              type="text"
-              placeholder="주소, 기사명, 발주처..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          {/* Date Filter */}
-          <div className="relative">
-            <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
-            <input
-              type="date"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          {/* Confirmation Filter */}
-          <div>
-            <select
-              value={confirmFilter}
-              onChange={(e) => setConfirmFilter(e.target.value as 'ALL' | 'CONFIRMED' | 'PENDING')}
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="ALL">전체</option>
-              <option value="CONFIRMED">발주처 확인완료</option>
-              <option value="PENDING">확인 대기</option>
-            </select>
-          </div>
-
-          {/* Stats */}
-          <div className="flex items-center gap-4 text-sm">
-            <span className="text-gray-500">
-              총 <span className="font-semibold text-gray-900">{filteredReports.length}</span>건
-            </span>
-            <span className="text-green-600">
-              확인 <span className="font-semibold">{filteredReports.filter(r => r.companyConfirmed).length}</span>
-            </span>
-            <span className="text-orange-600">
-              대기 <span className="font-semibold">{filteredReports.filter(r => !r.companyConfirmed).length}</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Sort */}
-        <div className="flex flex-wrap gap-1.5">
-          <span className="text-xs text-gray-500 self-center mr-1">정렬</span>
-          {([
-            { value: 'regNewest', label: '등록 최신순' },
-            { value: 'regOldest', label: '등록 오래된순' },
-            { value: 'workSoonest', label: '작업일 빠른순' },
-            { value: 'workLatest', label: '작업일 늦은순' },
-            { value: 'priceHigh', label: '가격 높은순' },
-            { value: 'priceLow', label: '가격 낮은순' },
-          ] as { value: SortOption; label: string }[]).map((opt) => (
-            <button
-              key={opt.value}
-              onClick={() => setSortOption(opt.value)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                sortOption === opt.value
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >
-              {opt.label}
+      {/* Search + Filter Toggle */}
+      <div className="flex gap-2">
+        <div className="flex-1 relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="주소, 기사명, 발주처 검색..."
+            className="w-full pl-9 pr-8 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+          />
+          {searchTerm && (
+            <button onClick={() => setSearchTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <X size={16} />
             </button>
-          ))}
+          )}
         </div>
+        <div className="relative">
+          <Calendar size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="pl-9 pr-2 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+          />
+        </div>
+        <select
+          value={confirmFilter}
+          onChange={(e) => setConfirmFilter(e.target.value as 'ALL' | 'CONFIRMED' | 'PENDING')}
+          className="px-3 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+        >
+          <option value="ALL">전체</option>
+          <option value="CONFIRMED">확인완료</option>
+          <option value="PENDING">확인 대기</option>
+        </select>
+        <button
+          onClick={() => setShowFilters(!showFilters)}
+          className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border transition-colors min-h-[44px] ${
+            showFilters || activeFilterCount > 0 ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white text-gray-600 hover:bg-gray-50'
+          }`}
+        >
+          <Filter size={16} />
+          필터
+          {activeFilterCount > 0 && (
+            <span className="bg-blue-600 text-white text-xs px-1.5 py-0.5 rounded-full">{activeFilterCount}</span>
+          )}
+          {showFilters ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+      </div>
+
+      {/* Filter Panel */}
+      {showFilters && (
+        <div className="bg-gray-50 border rounded-lg p-4 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-gray-700">상세 필터</span>
+            {activeFilterCount > 0 && (
+              <button onClick={resetFilters} className="flex items-center gap-1 text-xs text-gray-500 hover:text-red-500">
+                <RotateCcw size={12} /> 초기화
+              </button>
+            )}
+          </div>
+
+          {/* Sort */}
+          <div>
+            <label className="text-xs text-gray-500 mb-1.5 block font-medium">정렬</label>
+            <div className="flex flex-wrap gap-1.5">
+              {([
+                { value: 'regNewest', label: '등록 최신순' },
+                { value: 'regOldest', label: '등록 오래된순' },
+                { value: 'workSoonest', label: '작업일 빠른순' },
+                { value: 'workLatest', label: '작업일 늦은순' },
+                { value: 'priceHigh', label: '가격 높은순' },
+                { value: 'priceLow', label: '가격 낮은순' },
+              ] as { value: SortOption; label: string }[]).map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={() => setSortOption(opt.value)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                    sortOption === opt.value
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white border text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Multi-check filters */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            <MultiCheckFilter
+              label="지역"
+              selected={regionFilters}
+              onChange={setRegionFilters}
+              options={REGIONS.map((r) => ({ value: r, label: r }))}
+            />
+            <MultiCheckFilter
+              label="발주처"
+              selected={companyFilters}
+              onChange={setCompanyFilters}
+              options={filterOptions.companies.map((c) => ({ value: c, label: c }))}
+            />
+            <MultiCheckFilter
+              label="기사"
+              selected={driverFilters}
+              onChange={setDriverFilters}
+              options={filterOptions.drivers.map((d) => ({ value: d, label: d }))}
+            />
+            <MultiCheckFilter
+              label="장비"
+              selected={equipmentFilters}
+              onChange={setEquipmentFilters}
+              options={[
+                { value: '고소작업대', label: '고소작업대' },
+                { value: '고소작업차', label: '고소작업차' },
+              ]}
+            />
+            <MultiCheckFilter
+              label="가격"
+              selected={priceFilters}
+              onChange={(v) => setPriceFilters(v as PriceRange[])}
+              options={[
+                { value: 'under10', label: '10만 미만' },
+                { value: '10to30', label: '10~30만' },
+                { value: '30to50', label: '30~50만' },
+                { value: 'over50', label: '50만 이상' },
+              ]}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Stats */}
+      <div className="flex items-center gap-4 text-sm">
+        <span className="text-gray-500">
+          총 <span className="font-semibold text-gray-900">{filteredReports.length}</span>건
+        </span>
+        <span className="text-green-600">
+          확인 <span className="font-semibold">{filteredReports.filter(r => r.companyConfirmed).length}</span>
+        </span>
+        <span className="text-orange-600">
+          대기 <span className="font-semibold">{filteredReports.filter(r => !r.companyConfirmed).length}</span>
+        </span>
       </div>
 
       {/* Reports List */}
@@ -481,6 +628,36 @@ function WorkReportDetailModal({
             </div>
           </CollapsibleSection>
 
+          {/* Work Photos */}
+          {(() => {
+            let photoList: string[] = [];
+            if (report.workPhotos) {
+              try {
+                const parsed = typeof report.workPhotos === 'string' ? JSON.parse(report.workPhotos) : report.workPhotos;
+                photoList = Array.isArray(parsed) ? parsed : [];
+              } catch { /* ignore */ }
+            }
+            return photoList.length > 0 ? (
+              <div className="border rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Camera className="text-gray-600" size={20} />
+                  <h3 className="font-semibold text-gray-900">현장 사진</h3>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  {photoList.map((url, i) => (
+                    <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+                      <img
+                        src={url}
+                        alt={`현장사진 ${i + 1}`}
+                        className="w-40 h-40 object-cover rounded-lg border hover:opacity-80 transition-opacity"
+                      />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null;
+          })()}
+
           {/* Signatures */}
           <CollapsibleSection
             title="전자서명"
@@ -488,23 +665,13 @@ function WorkReportDetailModal({
             expanded={expanded.signatures}
             onToggle={() => setExpanded({ ...expanded, signatures: !expanded.signatures })}
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Driver Info */}
-              <div className="border rounded-lg p-4 bg-gray-50">
-                <div className="text-sm font-medium text-gray-700 mb-2">작업 기사</div>
-                <div className="text-center py-4 text-gray-900 font-medium">
-                  {report.driverName}
-                </div>
-              </div>
-              {/* Company Signature */}
-              <SignatureCard
-                label="발주처 확인 서명"
-                signature={report.companySignature}
-                signedAt={report.companySignedAt}
-                signerName={report.companySignedBy}
-                confirmed={report.companyConfirmed}
-              />
-            </div>
+            <SignatureCard
+              label="발주처 확인 서명"
+              signature={report.companySignature}
+              signedAt={report.companySignedAt}
+              signerName={report.companySignedBy}
+              confirmed={report.companyConfirmed}
+            />
           </CollapsibleSection>
 
           {/* Work Notes */}
@@ -628,6 +795,131 @@ function SignatureCard({
       {signedAt && (
         <div className="text-xs text-gray-500 text-center mt-1">
           {dayjs(signedAt).format('YYYY-MM-DD HH:mm')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MultiCheckFilter({
+  label,
+  selected,
+  onChange,
+  options,
+}: {
+  label: string;
+  selected: string[];
+  onChange: (values: string[]) => void;
+  options: { value: string; label: string }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+        setSearch('');
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
+
+  const filtered = search.trim()
+    ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
+    : options;
+
+  const toggle = (value: string) => {
+    onChange(
+      selected.includes(value)
+        ? selected.filter((v) => v !== value)
+        : [...selected, value]
+    );
+  };
+
+  const selectAll = () => {
+    const allValues = filtered.map((o) => o.value);
+    const allSelected = allValues.every((v) => selected.includes(v));
+    if (allSelected) {
+      onChange(selected.filter((v) => !allValues.includes(v)));
+    } else {
+      onChange([...new Set([...selected, ...allValues])]);
+    }
+  };
+
+  return (
+    <div className="relative" ref={ref}>
+      <label className="text-xs text-gray-500 mb-1 block font-medium">{label}</label>
+      <button
+        onClick={() => { setOpen(!open); setSearch(''); }}
+        className={`w-full flex items-center justify-between px-2.5 py-2 border rounded-lg text-sm bg-white hover:bg-gray-50 min-h-[38px] transition-colors ${
+          selected.length > 0 ? 'border-blue-400 bg-blue-50' : ''
+        }`}
+      >
+        <span className={`truncate ${selected.length > 0 ? 'text-blue-700 font-medium' : 'text-gray-500'}`}>
+          {selected.length === 0 ? `전체 ${label}` : `${selected.length}개 선택`}
+        </span>
+        <ChevronDown size={14} className={`flex-shrink-0 ml-1 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="absolute z-50 top-full left-0 mt-1 w-full min-w-[180px] bg-white border rounded-lg shadow-lg max-h-[280px] flex flex-col">
+          {options.length > 5 && (
+            <div className="p-2 border-b">
+              <div className="relative">
+                <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="검색..."
+                  className="w-full pl-7 pr-2 py-1.5 text-xs border rounded focus:ring-1 focus:ring-blue-500 outline-none"
+                  autoFocus
+                />
+              </div>
+            </div>
+          )}
+          <div className="px-2 py-1.5 border-b flex items-center justify-between">
+            <button onClick={selectAll} className="text-xs text-blue-600 hover:text-blue-800 font-medium">
+              {filtered.length > 0 && filtered.every((o) => selected.includes(o.value)) ? '전체 해제' : '전체 선택'}
+            </button>
+            {selected.length > 0 && (
+              <button onClick={() => onChange([])} className="text-xs text-gray-400 hover:text-red-500">
+                초기화
+              </button>
+            )}
+          </div>
+          <div className="overflow-y-auto flex-1">
+            {filtered.length === 0 ? (
+              <div className="p-3 text-xs text-gray-400 text-center">결과 없음</div>
+            ) : (
+              filtered.map((opt) => {
+                const checked = selected.includes(opt.value);
+                return (
+                  <div
+                    key={opt.value}
+                    onClick={() => toggle(opt.value)}
+                    className={`flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50 ${
+                      checked ? 'bg-blue-50' : ''
+                    }`}
+                  >
+                    <div
+                      className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
+                        checked ? 'bg-blue-600 border-blue-600' : 'border-gray-300'
+                      }`}
+                    >
+                      {checked && <Check size={12} className="text-white" />}
+                    </div>
+                    <span className={`truncate ${checked ? 'text-blue-700 font-medium' : 'text-gray-700'}`}>
+                      {opt.label}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
       )}
     </div>
