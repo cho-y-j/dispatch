@@ -39,7 +39,7 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
     return <Navigate to="/login" replace />;
   }
 
-  if (adminOnly && user?.role !== UserRole.ADMIN) {
+  if (adminOnly && user?.role !== UserRole.ADMIN && user?.role !== UserRole.HEAD_OFFICE) {
     return <Navigate to="/dashboard" replace />;
   }
 

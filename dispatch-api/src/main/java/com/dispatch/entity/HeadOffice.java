@@ -47,6 +47,10 @@ public class HeadOffice {
     @Column(name = "contact_phone")
     private String contactPhone;
 
+    // 작업 코드 prefix (예: SK, HD, LG)
+    @Column(name = "code_prefix", length = 10)
+    private String codePrefix;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default

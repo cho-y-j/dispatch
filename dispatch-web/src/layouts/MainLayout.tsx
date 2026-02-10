@@ -38,19 +38,25 @@ export default function MainLayout() {
   };
 
   const isAdmin = user?.role === UserRole.ADMIN;
+  const isHeadOffice = user?.role === UserRole.HEAD_OFFICE;
+  const isAdminLike = isAdmin || isHeadOffice;
 
   const menuItems = [
     { path: '/dashboard', label: '대시보드', icon: LayoutDashboard },
     { path: '/dispatches', label: '배차 관리', icon: FileText },
     { path: '/work-reports', label: '작업 확인서', icon: ClipboardCheck },
-    { path: '/personnel', label: '인원 관리', icon: UserSearch },
-    ...(isAdmin ? [
+    ...(!isHeadOffice ? [{ path: '/personnel', label: '인원 관리', icon: UserSearch }] : []),
+    ...(isAdminLike ? [
       { path: '/drivers', label: '기사 관리', icon: Users },
       { path: '/companies', label: '발주처 관리', icon: Building2 },
-      { path: '/warnings', label: '경고/정지 관리', icon: AlertTriangle },
+      ...(isAdmin ? [
+        { path: '/warnings', label: '경고/정지 관리', icon: AlertTriangle },
+      ] : []),
       { path: '/statistics', label: '통계', icon: BarChart3 },
-      { path: '/pricing', label: '단가 관리', icon: CircleDollarSign },
-      { path: '/settings', label: '설정', icon: Settings },
+      ...(isAdmin ? [
+        { path: '/pricing', label: '단가 관리', icon: CircleDollarSign },
+        { path: '/settings', label: '설정', icon: Settings },
+      ] : []),
     ] : [
       { path: '/company-statistics', label: '통계', icon: BarChart3 },
     ]),
@@ -77,7 +83,7 @@ export default function MainLayout() {
         <div className="p-4 border-b">
           <h1 className="text-xl font-bold text-blue-600">배차 시스템</h1>
           <p className="text-sm text-gray-500">
-            {isAdmin ? '관리자' : '직원'} 웹
+            {isAdmin ? '관리자' : isHeadOffice ? '원청' : '직원'} 웹
           </p>
         </div>
 
@@ -148,7 +154,7 @@ export default function MainLayout() {
             <div className="flex items-center gap-4">
               <NotificationDropdown />
               <div className="text-sm text-gray-500">
-                {user?.role === UserRole.ADMIN ? '관리자' : '직원'}:{' '}
+                {user?.role === UserRole.ADMIN ? '관리자' : user?.role === UserRole.HEAD_OFFICE ? '원청' : '직원'}:{' '}
                 <span className="font-medium text-gray-900">{user?.name}</span>
               </div>
             </div>

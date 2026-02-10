@@ -56,6 +56,8 @@ public class DispatchCreateRequest {
 
     private String codeNumber;
 
+    private String workCode;  // 원청 작업 코드 (선택적 - 입력 시 자동 채움)
+
     private Long companyId;  // 어드민 대리등록 시 발주처 ID
 
     private Long designatedDriverId;  // 지정배차 시 기사 ID

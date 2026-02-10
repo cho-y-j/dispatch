@@ -4,6 +4,7 @@ export enum UserRole {
   STAFF = 'STAFF',
   ADMIN = 'ADMIN',
   COMPANY = 'COMPANY',
+  HEAD_OFFICE = 'HEAD_OFFICE',
 }
 
 export enum UserStatus {

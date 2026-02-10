@@ -85,6 +85,11 @@ public class DispatchRequest {
     @Column(name = "code_number")
     private String codeNumber;
 
+    // 작업 코드 (원청 생성 코드 사용 시)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "work_code_id")
+    private WorkCode workCode;
+
     // 요금
     @Column(precision = 10, scale = 2)
     private BigDecimal price;
