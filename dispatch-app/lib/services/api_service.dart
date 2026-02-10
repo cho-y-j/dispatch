@@ -288,6 +288,11 @@ class ApiService {
     return _dio.get('/dispatches');
   }
 
+  // 작업 코드 조회
+  Future<Response> lookupWorkCode(String code) {
+    return _dio.get('/work-codes/lookup/$code');
+  }
+
   // 발주처용 배차 등록
   Future<Response> createDispatch({
     required String siteAddress,
@@ -305,6 +310,7 @@ class ApiService {
     int? minDriverRating,
     int? minVehicleYear,
     int? preferredDriverId,
+    String? workCode,
   }) {
     return _dio.post('/dispatches', data: {
       'siteAddress': siteAddress,
@@ -322,6 +328,7 @@ class ApiService {
       if (minDriverRating != null) 'minDriverRating': minDriverRating,
       if (minVehicleYear != null) 'minVehicleYear': minVehicleYear,
       if (preferredDriverId != null) 'preferredDriverId': preferredDriverId,
+      if (workCode != null && workCode.isNotEmpty) 'workCode': workCode,
     });
   }
 
@@ -330,9 +337,9 @@ class ApiService {
     return _dio.get('/drivers/available');
   }
 
-  // 지정 배차용 기사 검색
-  Future<Response> searchDrivers(String keyword) {
-    return _dio.get('/drivers/search', queryParameters: {'keyword': keyword});
+  // 지정배차용 승인된 기사 목록 (웹과 동일)
+  Future<Response> getApprovedDriversForDispatch() {
+    return _dio.get('/dispatches/approved-drivers');
   }
 
   // 발주처용 배차 목록
