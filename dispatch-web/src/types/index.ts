@@ -426,6 +426,7 @@ export interface CreateDispatchRequest {
   contactName?: string;
   contactPhone?: string;
   codeNumber?: string;
+  workCode?: string;
   companyId?: number;
 }
 
@@ -523,6 +524,38 @@ export interface PriceOptions {
       values: number[];
     };
   };
+}
+
+// 작업 코드 관련 타입
+export interface WorkCode {
+  id: number;
+  code: string;
+  headOfficeId: number;
+  headOfficeName: string;
+  targetCompanyId?: number;
+  targetCompanyName?: string;
+  workDate?: string;
+  workTime?: string;
+  siteAddress?: string;
+  siteDetail?: string;
+  equipmentType?: EquipmentType;
+  equipmentHeight?: number;
+  price?: number;
+  workDescription?: string;
+  status: 'AVAILABLE' | 'USED' | 'EXPIRED';
+  createdAt: string;
+}
+
+export interface CreateWorkCodeRequest {
+  targetCompanyId?: number;
+  workDate?: string;
+  workTime?: string;
+  siteAddress?: string;
+  siteDetail?: string;
+  equipmentType?: EquipmentType;
+  equipmentHeight?: number;
+  price?: number;
+  workDescription?: string;
 }
 
 export interface CreatePriceRequest {

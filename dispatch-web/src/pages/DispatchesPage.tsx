@@ -4,6 +4,7 @@ import { getMyDispatches, getAllDispatches, createDispatch, getApprovedDriversFo
 import { searchCompanies } from '../api/admin';
 import { createRating } from '../api/rating';
 import { lookupPrice, PriceLookupParams } from '../api/price';
+import { lookupWorkCode } from '../api/workCode';
 import {
   Dispatch,
   CreateDispatchRequest,
@@ -71,12 +72,13 @@ export default function DispatchesPage() {
   const [priceFilters, setPriceFilters] = useState<PriceRange[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
+  const isAdminLike = isAdmin || user?.role === UserRole.HEAD_OFFICE;
   const today = dayjs().format('YYYY-MM-DD');
 
   const fetchDispatches = async () => {
     setLoading(true);
     try {
-      const response = isAdmin ? await getAllDispatches() : await getMyDispatches();
+      const response = isAdminLike ? await getAllDispatches() : await getMyDispatches();
       if (response.success && response.data) {
         setDispatches(response.data);
       }
@@ -89,7 +91,7 @@ export default function DispatchesPage() {
 
   useEffect(() => {
     fetchDispatches();
-  }, [isAdmin]);
+  }, [isAdminLike]);
 
   // Split dispatches: active (현재~미래, 진행중) vs past (완료/취소/기간 경과)
   const activeDispatches = dispatches.filter(
@@ -899,6 +901,7 @@ function CreateDispatchModal({
 }) {
   const { user } = useAuthStore();
   const isAdmin = user?.role === UserRole.ADMIN;
+  const isAdminLike = isAdmin || user?.role === UserRole.HEAD_OFFICE;
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState<CreateDispatchRequest>({
     siteAddress: '',
@@ -928,6 +931,51 @@ function CreateDispatchModal({
   const [driverSearch, setDriverSearch] = useState('');
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
   const [driverLoading, setDriverLoading] = useState(false);
+
+  // 작업 코드 자동 채움
+  const [workCodeInput, setWorkCodeInput] = useState('');
+  const [workCodeLoading, setWorkCodeLoading] = useState(false);
+  const [workCodeError, setWorkCodeError] = useState('');
+  const [workCodeApplied, setWorkCodeApplied] = useState(false);
+
+  const handleWorkCodeLookup = async () => {
+    const code = workCodeInput.trim().toUpperCase();
+    if (!code) return;
+    setWorkCodeLoading(true);
+    setWorkCodeError('');
+    try {
+      const res = await lookupWorkCode(code);
+      if (res.success && res.data) {
+        const wc = res.data;
+        if (wc.status !== 'AVAILABLE') {
+          setWorkCodeError(wc.status === 'USED' ? '이미 사용된 코드입니다' : '만료된 코드입니다');
+          return;
+        }
+        setFormData(prev => ({
+          ...prev,
+          workCode: wc.code,
+          ...(wc.siteAddress ? { siteAddress: wc.siteAddress } : {}),
+          ...(wc.siteDetail ? { siteDetail: wc.siteDetail } : {}),
+          ...(wc.workDate ? { workDate: wc.workDate } : {}),
+          ...(wc.workTime ? { workTime: wc.workTime.slice(0, 5) } : {}),
+          ...(wc.equipmentType ? { equipmentType: wc.equipmentType as EquipmentType } : {}),
+          ...(wc.equipmentHeight ? { minHeight: wc.equipmentHeight } : {}),
+          ...(wc.price != null ? { price: Number(wc.price) } : {}),
+          ...(wc.workDescription ? { workDescription: wc.workDescription } : {}),
+        }));
+        if (wc.equipmentType === 'AERIAL_PLATFORM' && wc.equipmentHeight) {
+          setSelectedMeter(wc.equipmentHeight);
+        }
+        setWorkCodeApplied(true);
+      } else {
+        setWorkCodeError('유효하지 않은 작업 코드입니다');
+      }
+    } catch {
+      setWorkCodeError('작업 코드 조회에 실패했습니다');
+    } finally {
+      setWorkCodeLoading(false);
+    }
+  };
 
   // 고급필터
   const [showAdvancedFilter, setShowAdvancedFilter] = useState(false);
@@ -1074,22 +1122,35 @@ function CreateDispatchModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* 코드 번호 (최상단) */}
+          {/* 작업 코드 (최상단) */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              코드 번호
+              작업 코드
             </label>
-            <input
-              type="text"
-              value={formData.codeNumber || ''}
-              onChange={(e) => setFormData({ ...formData, codeNumber: e.target.value })}
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-              placeholder="코드 번호 입력"
-            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={workCodeInput}
+                onChange={(e) => { setWorkCodeInput(e.target.value.toUpperCase()); setWorkCodeError(''); setWorkCodeApplied(false); }}
+                className={`flex-1 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] font-mono tracking-wider placeholder:text-gray-300 ${workCodeApplied ? 'border-green-500 bg-green-50' : ''}`}
+                placeholder="SK-XXXX"
+              />
+              <button
+                type="button"
+                onClick={handleWorkCodeLookup}
+                disabled={workCodeLoading || !workCodeInput.trim()}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1.5 text-sm min-h-[44px]"
+              >
+                {workCodeLoading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
+                조회
+              </button>
+            </div>
+            {workCodeError && <p className="mt-1 text-xs text-red-500">{workCodeError}</p>}
+            {workCodeApplied && <p className="mt-1 text-xs text-green-600 flex items-center gap-1"><Check size={12} /> 작업 코드가 적용되었습니다</p>}
           </div>
 
-          {/* Admin: 발주처 선택 */}
-          {isAdmin && (
+          {/* Admin/HeadOffice: 발주처 선택 */}
+          {isAdminLike && (
             <div className="relative">
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 발주처 선택

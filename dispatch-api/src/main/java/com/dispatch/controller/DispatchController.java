@@ -170,6 +170,14 @@ public class DispatchController {
 
     // ========== 공통 API ==========
 
+    @GetMapping("/by-work-code/{workCodeId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OFFICE', 'COMPANY', 'STAFF')")
+    @Operation(summary = "작업 코드로 배차 조회", description = "작업 코드 ID로 연결된 배차를 조회합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> getDispatchByWorkCode(@PathVariable Long workCodeId) {
+        DispatchResponse response = dispatchService.getDispatchByWorkCodeId(workCodeId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "배차 상세 조회", description = "배차 상세 정보를 조회합니다")
     public ResponseEntity<ApiResponse<DispatchResponse>> getDispatchDetail(@PathVariable Long id) {

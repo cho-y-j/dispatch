@@ -26,6 +26,11 @@ export const cancelDispatch = async (id: number): Promise<ApiResponse<void>> => 
   return response.data;
 };
 
+export const getDispatchByWorkCodeId = async (workCodeId: number): Promise<ApiResponse<Dispatch>> => {
+  const response = await client.get(`/dispatches/by-work-code/${workCodeId}`);
+  return response.data;
+};
+
 // 지정 배차용 기사 목록 조회 (레거시)
 export const getAvailableDrivers = async (): Promise<ApiResponse<Driver[]>> => {
   const response = await client.get('/drivers/available');

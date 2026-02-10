@@ -16,6 +16,7 @@ import {
   UserSearch,
   CircleDollarSign,
   Download,
+  KeyRound,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useWebSocket } from '../hooks/useWebSocket';
@@ -49,6 +50,9 @@ export default function MainLayout() {
     ...(isAdminLike ? [
       { path: '/drivers', label: '기사 관리', icon: Users },
       { path: '/companies', label: '발주처 관리', icon: Building2 },
+      ...(isHeadOffice ? [
+        { path: '/work-codes', label: '작업 코드', icon: KeyRound },
+      ] : []),
       ...(isAdmin ? [
         { path: '/warnings', label: '경고/정지 관리', icon: AlertTriangle },
       ] : []),

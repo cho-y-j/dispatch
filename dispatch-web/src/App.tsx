@@ -22,6 +22,7 @@ import DriverVerificationPage from './pages/DriverVerificationPage';
 import CompanyStatisticsDetailPage from './pages/CompanyStatisticsDetailPage';
 import PricingPage from './pages/PricingPage';
 import DriverSettlementDetailPage from './pages/DriverSettlementDetailPage';
+import WorkCodesPage from './pages/WorkCodesPage';
 import WorkConfirmationModal from './components/WorkConfirmationModal';
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
@@ -186,6 +187,14 @@ function App() {
             element={
               <ProtectedRoute adminOnly>
                 <SettingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="work-codes"
+            element={
+              <ProtectedRoute adminOnly>
+                <WorkCodesPage />
               </ProtectedRoute>
             }
           />

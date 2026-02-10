@@ -180,6 +180,14 @@ public class DispatchService {
     }
 
     @Transactional(readOnly = true)
+    public DispatchResponse getDispatchByWorkCodeId(Long workCodeId) {
+        DispatchRequest request = dispatchRequestRepository.findByWorkCodeId(workCodeId)
+                .orElseThrow(() -> CustomException.notFound("해당 작업 코드로 생성된 배차를 찾을 수 없습니다"));
+        DispatchMatch match = dispatchMatchRepository.findByRequest(request).orElse(null);
+        return DispatchResponse.from(request, match);
+    }
+
+    @Transactional(readOnly = true)
     public List<DispatchResponse> getAllDispatches() {
         return dispatchRequestRepository.findAll().stream()
                 .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
