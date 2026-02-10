@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { getMyDispatches, getAllDispatches } from '../api/dispatch';
+import { getMyDispatches, getAllDispatches, cancelDispatch } from '../api/dispatch';
 import { getPendingDrivers } from '../api/admin';
-import { Dispatch, Driver, UserRole, DispatchStatus, DispatchStatusLabels, EquipmentTypeLabels } from '../types';
+import { Dispatch, Driver, UserRole, DispatchStatus, DispatchStatusLabels, EquipmentType, EquipmentTypeLabels } from '../types';
 import DispatchDetailModal from '../components/DispatchDetailModal';
 import {
   FileText,
@@ -16,10 +16,20 @@ import {
   MapPin,
   Truck,
   User,
+  Search,
+  Filter,
+  X,
+  ChevronDown,
+  ChevronUp,
+  XCircle,
+  RotateCcw,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
-type DateFilter = 'today' | 'tomorrow' | 'week' | 'custom';
+type DateFilter = 'today' | 'tomorrow' | 'week' | 'range' | 'all';
+type StatusTab = 'all' | 'open' | 'matched' | 'departed' | 'inProgress' | 'completed';
+type SortOption = 'newest' | 'oldest' | 'priceHigh' | 'priceLow';
+type PriceRange = 'all' | 'under10' | '10to30' | '30to50' | 'over50';
 
 export default function DashboardPage() {
   const { user } = useAuthStore();
@@ -27,111 +37,244 @@ export default function DashboardPage() {
   const [pendingDrivers, setPendingDrivers] = useState<Driver[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDispatch, setSelectedDispatch] = useState<Dispatch | null>(null);
+  const [cancelling, setCancelling] = useState<number | null>(null);
 
   // Date filter
   const [dateFilter, setDateFilter] = useState<DateFilter>('today');
-  const [customDate, setCustomDate] = useState(dayjs().format('YYYY-MM-DD'));
+  const [dateFrom, setDateFrom] = useState(dayjs().format('YYYY-MM-DD'));
+  const [dateTo, setDateTo] = useState(dayjs().format('YYYY-MM-DD'));
 
-  // Status filter (clicking stat cards)
-  type StatusFilter = 'all' | 'open' | 'matched' | 'inProgress' | 'completed';
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  // Status tab
+  const [statusTab, setStatusTab] = useState<StatusTab>('all');
+
+  // Filters
+  const [showFilters, setShowFilters] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortOption, setSortOption] = useState<SortOption>('newest');
+  const [regionFilter, setRegionFilter] = useState('all');
+  const [companyFilter, setCompanyFilter] = useState('all');
+  const [driverFilter, setDriverFilter] = useState('all');
+  const [equipmentFilter, setEquipmentFilter] = useState('all');
+  const [priceFilter, setPriceFilter] = useState<PriceRange>('all');
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const dispatchResponse = isAdmin
-          ? await getAllDispatches()
-          : await getMyDispatches();
+  const fetchData = async () => {
+    try {
+      const dispatchResponse = isAdmin
+        ? await getAllDispatches()
+        : await getMyDispatches();
 
-        if (dispatchResponse.success && dispatchResponse.data) {
-          setDispatches(dispatchResponse.data);
-        }
-
-        if (isAdmin) {
-          const driversResponse = await getPendingDrivers();
-          if (driversResponse.success && driversResponse.data) {
-            setPendingDrivers(driversResponse.data);
-          }
-        }
-      } catch (error) {
-        console.error('Failed to fetch data:', error);
-      } finally {
-        setLoading(false);
+      if (dispatchResponse.success && dispatchResponse.data) {
+        setDispatches(dispatchResponse.data);
       }
-    };
 
+      if (isAdmin) {
+        const driversResponse = await getPendingDrivers();
+        if (driversResponse.success && driversResponse.data) {
+          setPendingDrivers(driversResponse.data);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchData();
   }, [isAdmin]);
 
+  // Extract unique values for filter dropdowns
+  const filterOptions = useMemo(() => {
+    const regions = new Set<string>();
+    const companies = new Set<string>();
+    const drivers = new Set<string>();
+
+    dispatches.forEach((d) => {
+      // Extract region (시/도) from address
+      if (d.siteAddress) {
+        const parts = d.siteAddress.split(' ');
+        if (parts.length > 0) regions.add(parts[0]);
+      }
+      if (d.companyName) companies.add(d.companyName);
+      const driverName = (d.match as any)?.driverName || d.match?.driver?.name;
+      if (driverName) drivers.add(driverName);
+    });
+
+    return {
+      regions: Array.from(regions).sort(),
+      companies: Array.from(companies).sort(),
+      drivers: Array.from(drivers).sort(),
+    };
+  }, [dispatches]);
+
+  // Date range
   const today = dayjs().format('YYYY-MM-DD');
   const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
-  // 이번 주: 월~일 기준
-  const weekStart = dayjs().startOf('week').add(1, 'day').format('YYYY-MM-DD'); // 월요일 (dayjs startOf('week') = 일요일)
-  const weekEnd = dayjs().startOf('week').add(7, 'day').format('YYYY-MM-DD'); // 일요일
+  const weekStart = dayjs().startOf('week').add(1, 'day').format('YYYY-MM-DD');
+  const weekEnd = dayjs().startOf('week').add(7, 'day').format('YYYY-MM-DD');
 
-  // Get date range based on filter
-  const getDateRange = (): { start: string; end: string; label: string } => {
+  const getDateRange = (): { start: string; end: string } => {
     switch (dateFilter) {
-      case 'today':
-        return { start: today, end: today, label: '오늘' };
-      case 'tomorrow':
-        return { start: tomorrow, end: tomorrow, label: '내일' };
-      case 'week':
-        return { start: weekStart, end: weekEnd, label: '이번 주' };
-      case 'custom':
-        return { start: customDate, end: customDate, label: dayjs(customDate).format('MM/DD (ddd)') };
+      case 'today': return { start: today, end: today };
+      case 'tomorrow': return { start: tomorrow, end: tomorrow };
+      case 'week': return { start: weekStart, end: weekEnd };
+      case 'range': return { start: dateFrom, end: dateTo };
+      case 'all': return { start: '2000-01-01', end: '2099-12-31' };
     }
   };
 
   const dateRange = getDateRange();
 
-  // Filter dispatches by date range (current ~ future, all statuses except CANCELLED for stats)
-  const filteredDispatches = dispatches.filter(
-    (d) => d.workDate >= dateRange.start && d.workDate <= dateRange.end
-  );
+  // Apply all filters
+  const filteredDispatches = useMemo(() => {
+    let result = dispatches;
 
-  // Active = not cancelled
-  const activeFiltered = filteredDispatches.filter((d) => d.status !== DispatchStatus.CANCELLED);
+    // Date filter
+    result = result.filter(
+      (d) => d.workDate >= dateRange.start && d.workDate <= dateRange.end
+    );
 
-  const stats = {
-    total: activeFiltered.length,
-    open: activeFiltered.filter((d) => d.status === DispatchStatus.OPEN).length,
-    matched: activeFiltered.filter(
-      (d) => d.status === DispatchStatus.MATCHED || d.status === DispatchStatus.DEPARTED
-    ).length,
-    inProgress: activeFiltered.filter((d) => d.status === DispatchStatus.IN_PROGRESS).length,
-    completed: activeFiltered.filter((d) => d.status === DispatchStatus.COMPLETED).length,
+    // Status tab (exclude CANCELLED in 'all')
+    result = result.filter((d) => {
+      switch (statusTab) {
+        case 'open': return d.status === DispatchStatus.OPEN;
+        case 'matched': return d.status === DispatchStatus.MATCHED;
+        case 'departed': return d.status === DispatchStatus.DEPARTED;
+        case 'inProgress': return d.status === DispatchStatus.IN_PROGRESS;
+        case 'completed': return d.status === DispatchStatus.COMPLETED;
+        default: return d.status !== DispatchStatus.CANCELLED;
+      }
+    });
+
+    // Search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter((d) =>
+        d.siteAddress?.toLowerCase().includes(q) ||
+        d.codeNumber?.toLowerCase().includes(q) ||
+        d.workDescription?.toLowerCase().includes(q) ||
+        d.companyName?.toLowerCase().includes(q) ||
+        ((d.match as any)?.driverName || d.match?.driver?.name || '').toLowerCase().includes(q)
+      );
+    }
+
+    // Region
+    if (regionFilter !== 'all') {
+      result = result.filter((d) => d.siteAddress?.startsWith(regionFilter));
+    }
+
+    // Company
+    if (companyFilter !== 'all') {
+      result = result.filter((d) => d.companyName === companyFilter);
+    }
+
+    // Driver
+    if (driverFilter !== 'all') {
+      result = result.filter((d) => {
+        const name = (d.match as any)?.driverName || d.match?.driver?.name;
+        return name === driverFilter;
+      });
+    }
+
+    // Equipment
+    if (equipmentFilter !== 'all') {
+      result = result.filter((d) => d.equipmentType === equipmentFilter);
+    }
+
+    // Price
+    if (priceFilter !== 'all') {
+      result = result.filter((d) => {
+        const price = d.price || 0;
+        switch (priceFilter) {
+          case 'under10': return price < 100000;
+          case '10to30': return price >= 100000 && price < 300000;
+          case '30to50': return price >= 300000 && price < 500000;
+          case 'over50': return price >= 500000;
+          default: return true;
+        }
+      });
+    }
+
+    // Sort
+    result = [...result].sort((a, b) => {
+      switch (sortOption) {
+        case 'newest':
+          return b.workDate.localeCompare(a.workDate) || (b.workTime || '').localeCompare(a.workTime || '');
+        case 'oldest':
+          return a.workDate.localeCompare(b.workDate) || (a.workTime || '').localeCompare(b.workTime || '');
+        case 'priceHigh':
+          return (b.price || 0) - (a.price || 0);
+        case 'priceLow':
+          return (a.price || 0) - (b.price || 0);
+        default:
+          return 0;
+      }
+    });
+
+    return result;
+  }, [dispatches, dateRange.start, dateRange.end, statusTab, searchQuery, regionFilter, companyFilter, driverFilter, equipmentFilter, priceFilter, sortOption]);
+
+  // Stats for tabs (date-filtered only, excluding CANCELLED)
+  const tabStats = useMemo(() => {
+    const dateFiltered = dispatches.filter(
+      (d) => d.workDate >= dateRange.start && d.workDate <= dateRange.end
+    );
+    return {
+      all: dateFiltered.filter((d) => d.status !== DispatchStatus.CANCELLED).length,
+      open: dateFiltered.filter((d) => d.status === DispatchStatus.OPEN).length,
+      matched: dateFiltered.filter((d) => d.status === DispatchStatus.MATCHED).length,
+      departed: dateFiltered.filter((d) => d.status === DispatchStatus.DEPARTED).length,
+      inProgress: dateFiltered.filter((d) => d.status === DispatchStatus.IN_PROGRESS).length,
+      completed: dateFiltered.filter((d) => d.status === DispatchStatus.COMPLETED).length,
+    };
+  }, [dispatches, dateRange.start, dateRange.end]);
+
+  const activeFilterCount = [
+    searchQuery.trim() !== '',
+    regionFilter !== 'all',
+    companyFilter !== 'all',
+    driverFilter !== 'all',
+    equipmentFilter !== 'all',
+    priceFilter !== 'all',
+    sortOption !== 'newest',
+  ].filter(Boolean).length;
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSortOption('newest');
+    setRegionFilter('all');
+    setCompanyFilter('all');
+    setDriverFilter('all');
+    setEquipmentFilter('all');
+    setPriceFilter('all');
   };
 
-  // Overall future stats (for the summary line)
-  const allFutureActive = dispatches.filter(
-    (d) => d.workDate >= today && d.status !== DispatchStatus.CANCELLED
-  );
-
-  // Apply status filter
-  const statusFilteredDispatches = filteredDispatches.filter((d) => {
-    switch (statusFilter) {
-      case 'open':
-        return d.status === DispatchStatus.OPEN;
-      case 'matched':
-        return d.status === DispatchStatus.MATCHED || d.status === DispatchStatus.DEPARTED;
-      case 'inProgress':
-        return d.status === DispatchStatus.IN_PROGRESS;
-      case 'completed':
-        return d.status === DispatchStatus.COMPLETED;
-      default:
-        return true;
+  const handleCancel = async (dispatchId: number) => {
+    if (!confirm('이 배차를 취소하시겠습니까?')) return;
+    setCancelling(dispatchId);
+    try {
+      const res = await cancelDispatch(dispatchId);
+      if (res.success) {
+        setDispatches((prev) =>
+          prev.map((d) =>
+            d.id === dispatchId ? { ...d, status: DispatchStatus.CANCELLED } : d
+          )
+        );
+        if (selectedDispatch?.id === dispatchId) {
+          setSelectedDispatch(null);
+        }
+      } else {
+        alert(res.message || '취소에 실패했습니다.');
+      }
+    } catch {
+      alert('취소에 실패했습니다.');
+    } finally {
+      setCancelling(null);
     }
-  });
-
-  // Sort by workDate then workTime
-  const sortedDispatches = [...statusFilteredDispatches].sort((a, b) => {
-    const dateCompare = a.workDate.localeCompare(b.workDate);
-    if (dateCompare !== 0) return dateCompare;
-    return (a.workTime || '').localeCompare(b.workTime || '');
-  });
+  };
 
   if (loading) {
     return (
@@ -141,70 +284,26 @@ export default function DashboardPage() {
     );
   }
 
+  const statusTabs: { key: StatusTab; label: string; count: number; color: string; activeColor: string }[] = [
+    { key: 'all', label: '전체', count: tabStats.all, color: 'text-blue-600 bg-blue-50', activeColor: 'bg-blue-600 text-white' },
+    { key: 'open', label: '대기', count: tabStats.open, color: 'text-yellow-600 bg-yellow-50', activeColor: 'bg-yellow-500 text-white' },
+    { key: 'matched', label: '매칭', count: tabStats.matched, color: 'text-green-600 bg-green-50', activeColor: 'bg-green-600 text-white' },
+    { key: 'departed', label: '출발', count: tabStats.departed, color: 'text-purple-600 bg-purple-50', activeColor: 'bg-purple-600 text-white' },
+    { key: 'inProgress', label: '작업중', count: tabStats.inProgress, color: 'text-orange-600 bg-orange-50', activeColor: 'bg-orange-500 text-white' },
+    { key: 'completed', label: '완료', count: tabStats.completed, color: 'text-gray-600 bg-gray-50', activeColor: 'bg-gray-600 text-white' },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">대시보드</h1>
-        <p className="text-sm text-gray-500">
-          전체 예정 배차 <span className="font-bold text-blue-600">{allFutureActive.length}</span>건
-        </p>
-      </div>
-
-      {/* Date Filter */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        <DateFilterButton
-          active={dateFilter === 'today'}
-          onClick={() => setDateFilter('today')}
-          label="오늘"
-          sub={dayjs().format('MM/DD')}
-        />
-        <DateFilterButton
-          active={dateFilter === 'tomorrow'}
-          onClick={() => setDateFilter('tomorrow')}
-          label="내일"
-          sub={dayjs().add(1, 'day').format('MM/DD')}
-        />
-        <DateFilterButton
-          active={dateFilter === 'week'}
-          onClick={() => setDateFilter('week')}
-          label="이번 주"
-          sub={`${dayjs().startOf('week').add(1, 'day').format('MM/DD')}~${dayjs().startOf('week').add(7, 'day').format('MM/DD')}`}
-        />
-        <div className="relative flex items-center">
-          <button
-            onClick={() => setDateFilter('custom')}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors min-h-[44px] ${
-              dateFilter === 'custom'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-gray-600 hover:bg-gray-50 border'
-            }`}
-          >
-            <CalendarDays size={16} />
-            날짜 선택
-          </button>
-          {dateFilter === 'custom' && (
-            <input
-              type="date"
-              value={customDate}
-              onChange={(e) => setCustomDate(e.target.value)}
-              className="ml-2 px-3 py-2 border rounded-lg text-sm min-h-[44px] focus:ring-2 focus:ring-blue-500 outline-none"
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <StatCard title="전체" value={stats.total} icon={FileText} color="blue"
-          active={statusFilter === 'all'} onClick={() => setStatusFilter('all')} />
-        <StatCard title="대기 중" value={stats.open} icon={Clock} color="yellow"
-          active={statusFilter === 'open'} onClick={() => setStatusFilter('open')} />
-        <StatCard title="매칭/출발" value={stats.matched} icon={CheckCircle} color="green"
-          active={statusFilter === 'matched'} onClick={() => setStatusFilter('matched')} />
-        <StatCard title="작업 중" value={stats.inProgress} icon={AlertCircle} color="orange"
-          active={statusFilter === 'inProgress'} onClick={() => setStatusFilter('inProgress')} />
-        <StatCard title="완료" value={stats.completed} icon={CheckCircle} color="gray"
-          active={statusFilter === 'completed'} onClick={() => setStatusFilter('completed')} />
+        <Link
+          to="/dispatches"
+          className="text-blue-600 hover:text-blue-700 text-sm font-medium flex items-center gap-1 min-h-[44px]"
+        >
+          배차 관리 <ArrowRight size={16} />
+        </Link>
       </div>
 
       {/* Admin: Pending Drivers Alert */}
@@ -232,50 +331,182 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Date Filter */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <DateFilterButton active={dateFilter === 'all'} onClick={() => setDateFilter('all')} label="전체" sub="기간" />
+        <DateFilterButton active={dateFilter === 'today'} onClick={() => setDateFilter('today')} label="오늘" sub={dayjs().format('MM/DD')} />
+        <DateFilterButton active={dateFilter === 'tomorrow'} onClick={() => setDateFilter('tomorrow')} label="내일" sub={dayjs().add(1, 'day').format('MM/DD')} />
+        <DateFilterButton active={dateFilter === 'week'} onClick={() => setDateFilter('week')} label="이번 주" sub={`${dayjs().startOf('week').add(1, 'day').format('MM/DD')}~${dayjs().startOf('week').add(7, 'day').format('MM/DD')}`} />
+        <button
+          onClick={() => setDateFilter('range')}
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors min-h-[44px] ${
+            dateFilter === 'range'
+              ? 'bg-blue-600 text-white'
+              : 'bg-white text-gray-600 hover:bg-gray-50 border'
+          }`}
+        >
+          <CalendarDays size={16} />
+          기간 선택
+        </button>
+        {dateFilter === 'range' && (
+          <div className="flex items-center gap-1">
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="px-2 py-2 border rounded-lg text-sm min-h-[44px] focus:ring-2 focus:ring-blue-500 outline-none"
+            />
+            <span className="text-gray-400">~</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="px-2 py-2 border rounded-lg text-sm min-h-[44px] focus:ring-2 focus:ring-blue-500 outline-none"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Status Tabs */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {statusTabs.map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setStatusTab(tab.key)}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all min-h-[44px] ${
+              statusTab === tab.key ? tab.activeColor : `bg-white border hover:shadow ${tab.color.split(' ')[0]}`
+            }`}
+          >
+            {tab.label}
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-xs font-bold min-w-[22px] text-center ${
+                statusTab === tab.key ? 'bg-white/25 text-white' : tab.color
+              }`}
+            >
+              {tab.count}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Search + Filter Toggle */}
+      <div className="flex gap-2">
+        <div className="flex-1 relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="주소, 코드번호, 기사명, 발주처 검색..."
+            className="w-full pl-9 pr-8 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <X size={16} />
+            </button>
+          )}
+        </div>
+        <button
+          onClick={() => setShowFilters(!showFilters)}
+          className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border transition-colors min-h-[44px] ${
+            showFilters || activeFilterCount > 0 ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white text-gray-600 hover:bg-gray-50'
+          }`}
+        >
+          <Filter size={16} />
+          필터
+          {activeFilterCount > 0 && (
+            <span className="bg-blue-600 text-white text-xs px-1.5 py-0.5 rounded-full">{activeFilterCount}</span>
+          )}
+          {showFilters ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+      </div>
+
+      {/* Filter Panel */}
+      {showFilters && (
+        <div className="bg-gray-50 border rounded-lg p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-gray-700">상세 필터</span>
+            {activeFilterCount > 0 && (
+              <button onClick={resetFilters} className="flex items-center gap-1 text-xs text-gray-500 hover:text-red-500">
+                <RotateCcw size={12} /> 초기화
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <FilterSelect label="정렬" value={sortOption} onChange={(v) => setSortOption(v as SortOption)} options={[
+              { value: 'newest', label: '최신순' },
+              { value: 'oldest', label: '오래된순' },
+              { value: 'priceHigh', label: '가격 높은순' },
+              { value: 'priceLow', label: '가격 낮은순' },
+            ]} />
+            <FilterSelect label="지역" value={regionFilter} onChange={setRegionFilter} options={[
+              { value: 'all', label: '전체 지역' },
+              ...filterOptions.regions.map((r) => ({ value: r, label: r })),
+            ]} />
+            <FilterSelect label="발주처" value={companyFilter} onChange={setCompanyFilter} options={[
+              { value: 'all', label: '전체 발주처' },
+              ...filterOptions.companies.map((c) => ({ value: c, label: c })),
+            ]} />
+            <FilterSelect label="기사" value={driverFilter} onChange={setDriverFilter} options={[
+              { value: 'all', label: '전체 기사' },
+              ...filterOptions.drivers.map((d) => ({ value: d, label: d })),
+            ]} />
+            <FilterSelect label="장비" value={equipmentFilter} onChange={setEquipmentFilter} options={[
+              { value: 'all', label: '전체 장비' },
+              { value: EquipmentType.AERIAL_PLATFORM, label: '고소작업대' },
+              { value: EquipmentType.HIGH_LIFT_TRUCK, label: '고소작업차' },
+            ]} />
+            <FilterSelect label="가격" value={priceFilter} onChange={(v) => setPriceFilter(v as PriceRange)} options={[
+              { value: 'all', label: '전체 가격' },
+              { value: 'under10', label: '10만 미만' },
+              { value: '10to30', label: '10~30만' },
+              { value: '30to50', label: '30~50만' },
+              { value: 'over50', label: '50만 이상' },
+            ]} />
+          </div>
+        </div>
+      )}
+
       {/* Dispatch List */}
       <div className="bg-white rounded-lg shadow">
         <div className="p-4 border-b flex items-center justify-between">
           <h2 className="font-semibold text-gray-900">
-            {dateRange.label} 배차
-            {statusFilter !== 'all' && (
-              <span className="ml-1 text-blue-600">
-                ({statusFilter === 'open' ? '대기 중' : statusFilter === 'matched' ? '매칭/출발' : statusFilter === 'inProgress' ? '작업 중' : '완료'})
-              </span>
-            )}
+            배차 목록
             <span className="ml-2 text-sm font-normal text-gray-500">
-              {sortedDispatches.length}건
+              {filteredDispatches.length}건
             </span>
           </h2>
-          <Link
-            to="/dispatches"
-            className="text-blue-600 hover:text-blue-700 text-sm font-medium flex items-center gap-1 min-h-[44px]"
-          >
-            전체 보기 <ArrowRight size={16} />
-          </Link>
         </div>
         <div className="divide-y">
-          {sortedDispatches.length === 0 ? (
+          {filteredDispatches.length === 0 ? (
             <div className="p-8 text-center text-gray-500">
-              {dateRange.label}에 해당하는 배차가 없습니다.
+              조건에 해당하는 배차가 없습니다.
             </div>
           ) : (
-            sortedDispatches.map((dispatch) => (
+            filteredDispatches.map((dispatch) => (
               <DispatchRow
                 key={dispatch.id}
                 dispatch={dispatch}
-                showDate={dateFilter === 'week' || dateFilter === 'custom'}
+                showDate={dateFilter !== 'today' && dateFilter !== 'tomorrow'}
                 onClick={() => setSelectedDispatch(dispatch)}
+                onCancel={handleCancel}
+                cancelling={cancelling === dispatch.id}
               />
             ))
           )}
         </div>
       </div>
 
-      {/* 배차 상세 모달 */}
+      {/* Dispatch Detail Modal */}
       {selectedDispatch && (
         <DispatchDetailModal
           dispatch={selectedDispatch}
           onClose={() => setSelectedDispatch(null)}
+          onCancel={
+            (selectedDispatch.status === DispatchStatus.OPEN || selectedDispatch.status === DispatchStatus.MATCHED)
+              ? () => handleCancel(selectedDispatch.id)
+              : undefined
+          }
         />
       )}
     </div>
@@ -308,111 +539,109 @@ function DateFilterButton({
   );
 }
 
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <div>
+      <label className="text-xs text-gray-500 mb-1 block">{label}</label>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full px-2.5 py-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none min-h-[38px]"
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>{opt.label}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function DispatchRow({
   dispatch,
   showDate,
   onClick,
+  onCancel,
+  cancelling,
 }: {
   dispatch: Dispatch;
   showDate: boolean;
   onClick: () => void;
+  onCancel: (id: number) => void;
+  cancelling: boolean;
 }) {
   const driverName = (dispatch.match as any)?.driverName || dispatch.match?.driver?.name;
+  const canCancel = dispatch.status === DispatchStatus.OPEN || dispatch.status === DispatchStatus.MATCHED;
 
   return (
-    <button
-      onClick={onClick}
-      className="block w-full text-left p-4 hover:bg-gray-50 transition-colors cursor-pointer min-h-[44px]"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            {dispatch.codeNumber && (
-              <span className="text-xs text-gray-500 font-mono">#{dispatch.codeNumber}</span>
-            )}
-            <span className="text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded font-medium">
-              {EquipmentTypeLabels[dispatch.equipmentType]}
-            </span>
-            {dispatch.isUrgent && (
-              <span className="text-xs px-1.5 py-0.5 bg-red-100 text-red-700 rounded font-medium flex items-center gap-0.5">
-                <AlertCircle size={10} />긴급
+    <div className="flex items-center gap-2 hover:bg-gray-50 transition-colors">
+      <button
+        onClick={onClick}
+        className="flex-1 text-left p-4 cursor-pointer min-h-[44px]"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              {dispatch.codeNumber && (
+                <span className="text-xs text-gray-500 font-mono">#{dispatch.codeNumber}</span>
+              )}
+              <span className="text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded font-medium">
+                {EquipmentTypeLabels[dispatch.equipmentType]}
               </span>
-            )}
-          </div>
-          <div className="flex items-start gap-1.5 mb-1">
-            <MapPin size={14} className="mt-0.5 text-gray-400 flex-shrink-0" />
-            <p className="font-medium text-gray-900 truncate">{dispatch.siteAddress}</p>
-          </div>
-          <div className="flex items-center gap-3 text-xs text-gray-500">
-            <span className="flex items-center gap-1">
-              <Clock size={12} />
-              {showDate && dayjs(dispatch.workDate).format('MM/DD ')}{dispatch.workTime?.slice(0, 5)}
-            </span>
-            {dispatch.price && (
-              <span className="text-green-600 font-medium">{dispatch.price.toLocaleString()}원</span>
-            )}
-            {driverName && (
+              {dispatch.isUrgent && (
+                <span className="text-xs px-1.5 py-0.5 bg-red-100 text-red-700 rounded font-medium flex items-center gap-0.5">
+                  <AlertCircle size={10} />긴급
+                </span>
+              )}
+            </div>
+            <div className="flex items-start gap-1.5 mb-1">
+              <MapPin size={14} className="mt-0.5 text-gray-400 flex-shrink-0" />
+              <p className="font-medium text-gray-900 truncate">{dispatch.siteAddress}</p>
+            </div>
+            <div className="flex items-center gap-3 text-xs text-gray-500 flex-wrap">
               <span className="flex items-center gap-1">
-                <User size={12} />
-                {driverName}
+                <Clock size={12} />
+                {showDate && dayjs(dispatch.workDate).format('MM/DD ')}{dispatch.workTime?.slice(0, 5)}
               </span>
-            )}
-            {dispatch.companyName && (
-              <span className="text-purple-600">{dispatch.companyName}</span>
-            )}
+              {dispatch.price != null && (
+                <span className="text-green-600 font-medium">{dispatch.price.toLocaleString()}원</span>
+              )}
+              {driverName && (
+                <span className="flex items-center gap-1">
+                  <User size={12} />
+                  {driverName}
+                </span>
+              )}
+              {dispatch.companyName && (
+                <span className="text-purple-600">{dispatch.companyName}</span>
+              )}
+            </div>
           </div>
+          <span
+            className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 ${getStatusStyle(dispatch.status)}`}
+          >
+            {DispatchStatusLabels[dispatch.status]}
+          </span>
         </div>
-        <span
-          className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 ${getStatusStyle(
-            dispatch.status
-          )}`}
+      </button>
+      {canCancel && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onCancel(dispatch.id); }}
+          disabled={cancelling}
+          className="mr-3 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition-colors min-h-[36px] flex-shrink-0 disabled:opacity-50"
         >
-          {DispatchStatusLabels[dispatch.status]}
-        </span>
-      </div>
-    </button>
-  );
-}
-
-function StatCard({
-  title,
-  value,
-  icon: Icon,
-  color,
-  active,
-  onClick,
-}: {
-  title: string;
-  value: number;
-  icon: typeof FileText;
-  color: 'blue' | 'yellow' | 'orange' | 'green' | 'gray';
-  active?: boolean;
-  onClick?: () => void;
-}) {
-  const colors = {
-    blue: 'bg-blue-50 text-blue-600',
-    yellow: 'bg-yellow-50 text-yellow-600',
-    orange: 'bg-orange-50 text-orange-600',
-    green: 'bg-green-50 text-green-600',
-    gray: 'bg-gray-50 text-gray-600',
-  };
-
-  return (
-    <div
-      onClick={onClick}
-      className={`rounded-lg shadow p-3 cursor-pointer transition-all min-h-[44px] ${
-        active ? 'bg-blue-600 ring-2 ring-blue-600' : 'bg-white hover:shadow-md'
-      }`}
-    >
-      <div className="flex items-center gap-3">
-        <div className={`p-2 rounded-lg ${active ? 'bg-white/20' : colors[color]}`}>
-          <Icon size={18} className={active ? 'text-white' : ''} />
-        </div>
-        <div>
-          <p className={`text-xs ${active ? 'text-blue-200' : 'text-gray-500'}`}>{title}</p>
-          <p className={`text-xl font-bold ${active ? 'text-white' : 'text-gray-900'}`}>{value}</p>
-        </div>
-      </div>
+          {cancelling ? '...' : '취소'}
+        </button>
+      )}
     </div>
   );
 }

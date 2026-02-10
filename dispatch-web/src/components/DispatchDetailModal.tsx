@@ -24,9 +24,11 @@ function getStatusStyle(status: string) {
 export default function DispatchDetailModal({
   dispatch,
   onClose,
+  onCancel,
 }: {
   dispatch: Dispatch;
   onClose: () => void;
+  onCancel?: () => void;
 }) {
   const matchStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
@@ -215,6 +217,18 @@ export default function DispatchDetailModal({
           <div className="text-sm text-gray-500">
             등록일: {dayjs(dispatch.createdAt).format('YYYY-MM-DD HH:mm')}
           </div>
+
+          {/* 취소 버튼 */}
+          {onCancel && (
+            <div className="pt-4 border-t">
+              <button
+                onClick={onCancel}
+                className="w-full py-3 bg-red-50 text-red-600 rounded-lg font-medium hover:bg-red-100 transition-colors border border-red-200"
+              >
+                배차 취소
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
