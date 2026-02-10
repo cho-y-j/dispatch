@@ -33,6 +33,11 @@ public class DispatchRequest {
     @JoinColumn(name = "company_id")
     private Company company;
 
+    // 원청 (원청 경유 배차인 경우)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "head_office_id")
+    private HeadOffice headOffice;
+
     // 현장 정보
     @Column(name = "site_address", nullable = false)
     private String siteAddress;

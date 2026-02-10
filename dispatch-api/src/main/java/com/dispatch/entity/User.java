@@ -55,6 +55,11 @@ public class User {
     @JoinColumn(name = "driver_group_id")
     private DriverGroup driverGroup;
 
+    // 원청 직원인 경우 소속 원청
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "head_office_id")
+    private HeadOffice headOffice;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;
@@ -63,10 +68,11 @@ public class User {
     private LocalDateTime updatedAt;
 
     public enum UserRole {
-        DRIVER,     // 기사 (장비 소유자)
-        STAFF,      // 직원 (배차 요청자) - 발주처 소속
-        ADMIN,      // 관리자
-        COMPANY     // 발주처 직원/담당자
+        DRIVER,      // 기사 (장비 소유자)
+        STAFF,       // 직원 (배차 요청자) - 발주처 소속
+        ADMIN,       // 관리자
+        COMPANY,     // 발주처 직원/담당자
+        HEAD_OFFICE  // 원청 직원/담당자
     }
 
     public enum UserStatus {
