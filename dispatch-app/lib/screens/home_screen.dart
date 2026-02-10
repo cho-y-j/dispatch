@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/dispatch_provider.dart';
 import 'login_screen.dart';
 import 'dispatch_list_screen.dart';
 import 'map_screen.dart';
@@ -14,7 +15,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
 
   final _screens = const [
@@ -23,6 +24,26 @@ class _HomeScreenState extends State<HomeScreen> {
     MyDispatchesScreen(),
     ProfileScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // 앱이 포그라운드로 돌아오면 배차 목록 새로고침
+      context.read<DispatchProvider>().loadAvailableDispatches();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

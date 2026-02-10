@@ -1,6 +1,9 @@
 package com.dispatch.service;
 
 import com.dispatch.entity.*;
+import com.drew.imaging.ImageMetadataReader;
+import com.drew.metadata.Metadata;
+import com.drew.metadata.exif.ExifIFD0Directory;
 import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.kernel.colors.ColorConstants;
@@ -22,6 +25,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import javax.imageio.ImageIO;
+import java.awt.geom.AffineTransform;
+import java.awt.image.AffineTransformOp;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -207,7 +215,7 @@ public class PdfGenerationService {
             try {
                 Path photoPath = Paths.get(uploadDir, photoUrl.replace("/uploads/", ""));
                 if (Files.exists(photoPath)) {
-                    byte[] photoBytes = Files.readAllBytes(photoPath);
+                    byte[] photoBytes = correctImageOrientation(Files.readAllBytes(photoPath));
                     Image img = new Image(ImageDataFactory.create(photoBytes))
                             .setMaxWidth(110).setMaxHeight(80)
                             .setHorizontalAlignment(HorizontalAlignment.CENTER);
@@ -244,6 +252,78 @@ public class PdfGenerationService {
             log.warn("Failed to parse work photos for PDF: {}", e.getMessage());
         }
         return result;
+    }
+
+    /**
+     * EXIF 회전 메타데이터를 읽어서 이미지를 올바른 방향으로 보정
+     */
+    private byte[] correctImageOrientation(byte[] imageBytes) {
+        try {
+            Metadata metadata = ImageMetadataReader.readMetadata(new ByteArrayInputStream(imageBytes));
+            ExifIFD0Directory directory = metadata.getFirstDirectoryOfType(ExifIFD0Directory.class);
+            if (directory == null || !directory.containsTag(ExifIFD0Directory.TAG_ORIENTATION)) {
+                return imageBytes;
+            }
+
+            int orientation = directory.getInt(ExifIFD0Directory.TAG_ORIENTATION);
+            if (orientation == 1) return imageBytes; // 정상 방향
+
+            BufferedImage original = ImageIO.read(new ByteArrayInputStream(imageBytes));
+            if (original == null) return imageBytes;
+
+            int w = original.getWidth();
+            int h = original.getHeight();
+            AffineTransform transform = new AffineTransform();
+            int newW = w, newH = h;
+
+            switch (orientation) {
+                case 2: // 좌우 반전
+                    transform.scale(-1, 1);
+                    transform.translate(-w, 0);
+                    break;
+                case 3: // 180도 회전
+                    transform.rotate(Math.PI, w / 2.0, h / 2.0);
+                    break;
+                case 4: // 상하 반전
+                    transform.scale(1, -1);
+                    transform.translate(0, -h);
+                    break;
+                case 5: // 좌우 반전 + 시계 270도
+                    newW = h; newH = w;
+                    transform.rotate(Math.PI / 2);
+                    transform.scale(1, -1);
+                    break;
+                case 6: // 시계 90도 회전
+                    newW = h; newH = w;
+                    transform.rotate(Math.PI / 2);
+                    transform.translate(0, -h);
+                    break;
+                case 7: // 좌우 반전 + 시계 90도
+                    newW = h; newH = w;
+                    transform.rotate(-Math.PI / 2);
+                    transform.scale(1, -1);
+                    transform.translate(0, -w);
+                    break;
+                case 8: // 시계 270도 회전 (반시계 90도)
+                    newW = h; newH = w;
+                    transform.rotate(-Math.PI / 2);
+                    transform.translate(-w, 0);
+                    break;
+                default:
+                    return imageBytes;
+            }
+
+            BufferedImage rotated = new BufferedImage(newW, newH, BufferedImage.TYPE_INT_RGB);
+            AffineTransformOp op = new AffineTransformOp(transform, AffineTransformOp.TYPE_BILINEAR);
+            op.filter(original, rotated);
+
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            ImageIO.write(rotated, "jpg", baos);
+            return baos.toByteArray();
+        } catch (Exception e) {
+            log.debug("EXIF orientation correction failed, using original: {}", e.getMessage());
+            return imageBytes;
+        }
     }
 
     private PdfFont createKoreanFont() throws IOException {

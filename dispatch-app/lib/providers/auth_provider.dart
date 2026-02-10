@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
 import '../models/auth_response.dart';
 import '../services/api_service.dart';
@@ -19,6 +21,52 @@ class AuthProvider with ChangeNotifier {
   bool get isAuthenticated => _user != null;
   String? get error => _error;
   String? get token => _token;
+
+  /// 유저 정보를 SharedPreferences에 캐시
+  Future<void> _saveUserToLocal(User user) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('cached_user', jsonEncode({
+      'id': user.id,
+      'email': user.email,
+      'name': user.name,
+      'phone': user.phone,
+      'role': user.role.name,
+      'status': user.status.name,
+    }));
+  }
+
+  /// SharedPreferences에서 캐시된 유저 복원
+  Future<User?> _loadUserFromLocal() async {
+    final prefs = await SharedPreferences.getInstance();
+    final cached = prefs.getString('cached_user');
+    if (cached == null) return null;
+    try {
+      final data = jsonDecode(cached) as Map<String, dynamic>;
+      return User(
+        id: data['id'],
+        email: data['email'],
+        name: data['name'],
+        phone: data['phone'],
+        role: UserRole.values.firstWhere(
+          (r) => r.name == data['role'],
+          orElse: () => UserRole.DRIVER,
+        ),
+        status: UserStatus.values.firstWhere(
+          (s) => s.name == data['status'],
+          orElse: () => UserStatus.PENDING,
+        ),
+      );
+    } catch (e) {
+      debugPrint('캐시된 유저 복원 실패: $e');
+      return null;
+    }
+  }
+
+  /// 캐시된 유저 삭제
+  Future<void> _clearLocalUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('cached_user');
+  }
 
   Future<bool> register({
     required String email,
@@ -63,6 +111,7 @@ class AuthProvider with ChangeNotifier {
         );
         _token = authResponse.accessToken;
         _user = authResponse.user;
+        await _saveUserToLocal(authResponse.user);
         _isLoading = false;
         notifyListeners();
         return true;
@@ -106,6 +155,7 @@ class AuthProvider with ChangeNotifier {
         );
         _token = authResponse.accessToken;
         _user = authResponse.user;
+        await _saveUserToLocal(authResponse.user);
 
         // FCM 토큰 등록 (실패해도 무시)
         try {
@@ -145,6 +195,7 @@ class AuthProvider with ChangeNotifier {
     }
 
     await _apiService.clearTokens();
+    await _clearLocalUser();
     _user = null;
     _token = null;
     notifyListeners();
@@ -160,11 +211,13 @@ class AuthProvider with ChangeNotifier {
 
     final accessToken = await _apiService.getAccessToken();
     if (accessToken != null) {
+      // 먼저 캐시된 유저 복원 시도
+      final cachedUser = await _loadUserFromLocal();
+
       try {
         final response = await _apiService.getProfile();
         if (response.data['success']) {
           _token = accessToken;
-          // 프로필 응답에서 User 정보 생성
           final data = response.data['data'];
           _user = User(
             id: data['userId'],
@@ -174,13 +227,22 @@ class AuthProvider with ChangeNotifier {
             role: UserRole.DRIVER,
             status: _parseUserStatus(data['verificationStatus']),
           );
+          await _saveUserToLocal(_user!);
           _isLoading = false;
           notifyListeners();
           return true;
         }
       } catch (e) {
         debugPrint('checkAuthStatus error: $e');
-        // 토큰 만료 등
+        // 네트워크 오류 또는 COMPANY 사용자(drivers/profile 없음) →
+        // 캐시된 유저가 있으면 그대로 유지
+        if (cachedUser != null) {
+          _token = accessToken;
+          _user = cachedUser;
+          _isLoading = false;
+          notifyListeners();
+          return true;
+        }
       }
     }
     _token = null;

@@ -45,8 +45,11 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _initializeMap() async {
     await _loadPreferences();
+    if (!mounted) return;
     await _getCurrentLocation();
+    if (!mounted) return;
     await _loadAllDispatches();
+    if (!mounted) return;
     setState(() {
       _isLoading = false;
     });
@@ -73,6 +76,7 @@ class _MapScreenState extends State<MapScreen> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
+          if (!mounted) return;
           setState(() {
             _errorMessage = '위치 권한이 필요합니다';
             _isLoading = false;
@@ -82,6 +86,7 @@ class _MapScreenState extends State<MapScreen> {
       }
 
       if (permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
         setState(() {
           _errorMessage = '설정에서 위치 권한을 허용해주세요';
           _isLoading = false;
@@ -91,6 +96,7 @@ class _MapScreenState extends State<MapScreen> {
 
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
+        if (!mounted) return;
         setState(() {
           _errorMessage = '위치 서비스를 활성화해주세요';
           _isLoading = false;
@@ -102,6 +108,7 @@ class _MapScreenState extends State<MapScreen> {
         desiredAccuracy: LocationAccuracy.high,
       );
 
+      if (!mounted) return;
       setState(() {
         _currentPosition = position;
       });

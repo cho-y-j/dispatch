@@ -84,6 +84,22 @@ export const useAuthStore = create<AuthState>()(
           return;
         }
 
+        // persist에서 이미 복원된 상태가 있으면 로딩 없이 백그라운드 갱신
+        const currentState = get();
+        if (currentState.isAuthenticated && currentState.user) {
+          // 백그라운드에서 프로필 갱신 (실패해도 로그아웃하지 않음)
+          try {
+            const response = await authApi.getProfile();
+            if (response.success && response.data) {
+              set({ user: response.data });
+            }
+          } catch {
+            // 네트워크 오류 등 → persist 상태 유지, 로그아웃 안 함
+          }
+          return;
+        }
+
+        // persist 상태 없음 → 토큰으로 인증 시도
         set({ isLoading: true });
         try {
           const response = await authApi.getProfile();
@@ -95,7 +111,7 @@ export const useAuthStore = create<AuthState>()(
             });
             return;
           }
-        } catch (error) {
+        } catch {
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
         }

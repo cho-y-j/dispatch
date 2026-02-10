@@ -84,13 +84,17 @@ class _DispatchHistoryCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
-        onTap: () {
+        onTap: () async {
           context.read<DispatchProvider>().setCurrentDispatch(dispatch);
-          Navigator.of(context).push(
+          await Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => DispatchDetailScreen(dispatch: dispatch),
             ),
           );
+          // 상세 화면에서 돌아오면 목록 새로고침
+          if (context.mounted) {
+            context.read<DispatchProvider>().loadMyDispatches();
+          }
         },
         borderRadius: BorderRadius.circular(12),
         child: Padding(

@@ -28,7 +28,7 @@ import dayjs from 'dayjs';
 
 type DateFilter = 'today' | 'tomorrow' | 'week' | 'range' | 'all';
 type StatusTab = 'all' | 'open' | 'matched' | 'departed' | 'inProgress' | 'completed';
-type SortOption = 'newest' | 'oldest' | 'priceHigh' | 'priceLow';
+type SortOption = 'regNewest' | 'regOldest' | 'workSoonest' | 'workLatest' | 'priceHigh' | 'priceLow';
 type PriceRange = 'all' | 'under10' | '10to30' | '30to50' | 'over50';
 
 export default function DashboardPage() {
@@ -50,7 +50,7 @@ export default function DashboardPage() {
   // Filters
   const [showFilters, setShowFilters] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortOption, setSortOption] = useState<SortOption>('newest');
+  const [sortOption, setSortOption] = useState<SortOption>('regNewest');
   const [regionFilter, setRegionFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [driverFilter, setDriverFilter] = useState('all');
@@ -86,25 +86,24 @@ export default function DashboardPage() {
     fetchData();
   }, [isAdmin]);
 
+  // 고정 지역 목록 (시/도)
+  const REGIONS = [
+    '서울', '경기', '인천', '강원', '충북', '충남', '세종', '대전',
+    '광주', '전북', '전남', '대구', '경북', '부산', '울산', '경남', '제주',
+  ];
+
   // Extract unique values for filter dropdowns
   const filterOptions = useMemo(() => {
-    const regions = new Set<string>();
     const companies = new Set<string>();
     const drivers = new Set<string>();
 
     dispatches.forEach((d) => {
-      // Extract region (시/도) from address
-      if (d.siteAddress) {
-        const parts = d.siteAddress.split(' ');
-        if (parts.length > 0) regions.add(parts[0]);
-      }
       if (d.companyName) companies.add(d.companyName);
       const driverName = (d.match as any)?.driverName || d.match?.driver?.name;
       if (driverName) drivers.add(driverName);
     });
 
     return {
-      regions: Array.from(regions).sort(),
       companies: Array.from(companies).sort(),
       drivers: Array.from(drivers).sort(),
     };
@@ -201,10 +200,14 @@ export default function DashboardPage() {
     // Sort
     result = [...result].sort((a, b) => {
       switch (sortOption) {
-        case 'newest':
-          return b.workDate.localeCompare(a.workDate) || (b.workTime || '').localeCompare(a.workTime || '');
-        case 'oldest':
+        case 'regNewest':
+          return (b.createdAt || '').localeCompare(a.createdAt || '');
+        case 'regOldest':
+          return (a.createdAt || '').localeCompare(b.createdAt || '');
+        case 'workSoonest':
           return a.workDate.localeCompare(b.workDate) || (a.workTime || '').localeCompare(b.workTime || '');
+        case 'workLatest':
+          return b.workDate.localeCompare(a.workDate) || (b.workTime || '').localeCompare(a.workTime || '');
         case 'priceHigh':
           return (b.price || 0) - (a.price || 0);
         case 'priceLow':
@@ -239,12 +242,12 @@ export default function DashboardPage() {
     driverFilter !== 'all',
     equipmentFilter !== 'all',
     priceFilter !== 'all',
-    sortOption !== 'newest',
+    sortOption !== 'regNewest',
   ].filter(Boolean).length;
 
   const resetFilters = () => {
     setSearchQuery('');
-    setSortOption('newest');
+    setSortOption('regNewest');
     setRegionFilter('all');
     setCompanyFilter('all');
     setDriverFilter('all');
@@ -266,11 +269,13 @@ export default function DashboardPage() {
         if (selectedDispatch?.id === dispatchId) {
           setSelectedDispatch(null);
         }
+        fetchData();
       } else {
         alert(res.message || '취소에 실패했습니다.');
       }
-    } catch {
-      alert('취소에 실패했습니다.');
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || '취소에 실패했습니다.';
+      alert(msg);
     } finally {
       setCancelling(null);
     }
@@ -434,14 +439,16 @@ export default function DashboardPage() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
             <FilterSelect label="정렬" value={sortOption} onChange={(v) => setSortOption(v as SortOption)} options={[
-              { value: 'newest', label: '최신순' },
-              { value: 'oldest', label: '오래된순' },
+              { value: 'regNewest', label: '등록 최신순' },
+              { value: 'regOldest', label: '등록 오래된순' },
+              { value: 'workSoonest', label: '작업일 빠른순' },
+              { value: 'workLatest', label: '작업일 늦은순' },
               { value: 'priceHigh', label: '가격 높은순' },
               { value: 'priceLow', label: '가격 낮은순' },
             ]} />
             <FilterSelect label="지역" value={regionFilter} onChange={setRegionFilter} options={[
               { value: 'all', label: '전체 지역' },
-              ...filterOptions.regions.map((r) => ({ value: r, label: r })),
+              ...REGIONS.map((r) => ({ value: r, label: r })),
             ]} />
             <FilterSelect label="발주처" value={companyFilter} onChange={setCompanyFilter} options={[
               { value: 'all', label: '전체 발주처' },

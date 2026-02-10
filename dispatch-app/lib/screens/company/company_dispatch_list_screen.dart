@@ -12,7 +12,7 @@ class CompanyDispatchListScreen extends StatefulWidget {
   State<CompanyDispatchListScreen> createState() => _CompanyDispatchListScreenState();
 }
 
-class _CompanyDispatchListScreenState extends State<CompanyDispatchListScreen> {
+class _CompanyDispatchListScreenState extends State<CompanyDispatchListScreen> with WidgetsBindingObserver {
   final ApiService _apiService = ApiService();
   List<dynamic> _dispatches = [];
   bool _isLoading = false;
@@ -21,7 +21,21 @@ class _CompanyDispatchListScreenState extends State<CompanyDispatchListScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadDispatches();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadDispatches();
+    }
   }
 
   Future<void> _loadDispatches() async {

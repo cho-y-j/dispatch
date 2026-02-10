@@ -48,6 +48,9 @@ dependencies {
     implementation 'com.itextpdf:itext7-core:7.2.5'
     implementation 'com.itextpdf:html2pdf:4.0.5'
 
+    // EXIF metadata (사진 회전 보정)
+    implementation 'com.drewnoakes:metadata-extractor:2.19.0'
+
     // Firebase Admin SDK (FCM)
     implementation 'com.google.firebase:firebase-admin:9.2.0'
 
