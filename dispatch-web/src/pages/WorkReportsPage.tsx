@@ -4,6 +4,8 @@ import {
   getCompanyWorkReports,
   getAllWorkReports,
   signByCompany,
+  uploadWorkPhoto,
+  deleteWorkPhoto,
 } from '../api/workReport';
 import {
   WorkReport,
@@ -27,6 +29,9 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
+  Camera,
+  Trash2,
+  ImagePlus,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
@@ -604,6 +609,15 @@ function CompanySignModal({
   const [workEndTime, setWorkEndTime] = useState(
     report.completedAt ? dayjs(report.completedAt).format('HH:mm') : ''
   );
+  const [photos, setPhotos] = useState<string[]>(() => {
+    if (!report.workPhotos) return [];
+    try {
+      const parsed = typeof report.workPhotos === 'string' ? JSON.parse(report.workPhotos) : report.workPhotos;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  });
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const totalWorkTime = (() => {
     if (!workStartTime || !workEndTime) return null;
@@ -691,6 +705,43 @@ function CompanySignModal({
     setHasSignature(false);
   };
 
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (photos.length >= 5) { alert('사진은 최대 5장까지 가능합니다.'); return; }
+    setPhotoUploading(true);
+    try {
+      await uploadWorkPhoto(report.dispatchId, file);
+      // re-fetch photos from response or just add locally
+      setPhotos(prev => [...prev, URL.createObjectURL(file)]);
+      // Actually need server URL, re-fetch
+      const { getWorkReport } = await import('../api/workReport');
+      const res = await getWorkReport(report.dispatchId);
+      if (res.success && res.data?.workPhotos) {
+        try {
+          const wp = res.data!.workPhotos!;
+          const parsed = typeof wp === 'string' ? JSON.parse(wp) : wp;
+          setPhotos(Array.isArray(parsed) ? parsed : []);
+        } catch { /* keep local */ }
+      }
+    } catch (err) {
+      alert('사진 업로드에 실패했습니다.');
+    } finally {
+      setPhotoUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handlePhotoDelete = async (photoUrl: string) => {
+    if (!confirm('이 사진을 삭제하시겠습니까?')) return;
+    try {
+      await deleteWorkPhoto(report.dispatchId, photoUrl);
+      setPhotos(prev => prev.filter(u => u !== photoUrl));
+    } catch {
+      alert('사진 삭제에 실패했습니다.');
+    }
+  };
+
   const handleSubmit = async () => {
     if (!signerName.trim()) {
       alert('서명자 이름을 입력해주세요.');
@@ -699,6 +750,11 @@ function CompanySignModal({
 
     if (!hasSignature) {
       alert('서명을 해주세요.');
+      return;
+    }
+
+    if (photos.length === 0) {
+      alert('현장 사진을 먼저 등록해주세요.');
       return;
     }
 
@@ -813,6 +869,60 @@ function CompanySignModal({
             </div>
           </div>
 
+          {/* Work Photos */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              현장 사진 <span className="text-red-500">*</span>
+              <span className="text-gray-400 font-normal ml-2">{photos.length}/5</span>
+            </label>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {photos.map((url, i) => (
+                <div key={i} className="relative group">
+                  <img
+                    src={url.startsWith('blob:') ? url : `${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${url}`}
+                    alt={`현장사진 ${i + 1}`}
+                    className="w-20 h-20 object-cover rounded-lg border"
+                  />
+                  {!url.startsWith('blob:') && (
+                    <button
+                      onClick={() => handlePhotoDelete(url)}
+                      className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            {photos.length < 5 && (
+              <div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={photoUploading}
+                  className="flex items-center gap-2 px-4 py-2 border border-dashed border-gray-300 rounded-lg text-sm text-gray-600 hover:border-blue-400 hover:text-blue-600 transition-colors"
+                >
+                  {photoUploading ? (
+                    <span className="animate-spin w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full" />
+                  ) : (
+                    <ImagePlus size={16} />
+                  )}
+                  사진 추가
+                </button>
+              </div>
+            )}
+            {photos.length === 0 && (
+              <p className="text-red-400 text-xs mt-1">사진을 1장 이상 등록해야 서명할 수 있습니다.</p>
+            )}
+          </div>
+
           {/* Signer Name */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -872,7 +982,7 @@ function CompanySignModal({
             </button>
             <button
               onClick={handleSubmit}
-              disabled={loading || !signerName.trim() || !hasSignature}
+              disabled={loading || !signerName.trim() || !hasSignature || photos.length === 0}
               className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (

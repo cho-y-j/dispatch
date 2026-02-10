@@ -1,9 +1,11 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../services/api_service.dart';
 import '../../models/chat_message.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/dispatch_provider.dart';
 import '../chat_screen.dart';
 import '../driver_ratings_screen.dart';
 
@@ -419,8 +421,13 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
               child: const Text('배차 취소'),
             ),
 
-          // 서명 버튼 (작업 완료 후, 발주처 서명 전)
-          if (matchStatus == 'COMPLETED')
+          // 현장 사진 + 서명 버튼 (작업 완료 후, 발주처 서명 전)
+          if (matchStatus == 'COMPLETED') ...[
+            _CompanyPhotoSection(
+              dispatch: _dispatch!,
+              onRefresh: _loadDispatch,
+            ),
+            const SizedBox(height: 12),
             ElevatedButton.icon(
               onPressed: _showSignDialog,
               icon: const Icon(Icons.edit),
@@ -431,6 +438,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
             ),
+          ],
 
           // 완료 후 평가 버튼 또는 기존 평가 표시
           if (status == 'COMPLETED' && matchStatus == 'SIGNED') ...[
@@ -1674,4 +1682,171 @@ class _SignaturePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SignaturePainter oldDelegate) => true;
+}
+
+// 현장 사진 섹션 (발주처 COMPLETED 상태)
+class _CompanyPhotoSection extends StatefulWidget {
+  final Map<String, dynamic> dispatch;
+  final VoidCallback onRefresh;
+  const _CompanyPhotoSection({required this.dispatch, required this.onRefresh});
+
+  @override
+  State<_CompanyPhotoSection> createState() => _CompanyPhotoSectionState();
+}
+
+class _CompanyPhotoSectionState extends State<_CompanyPhotoSection> {
+  bool _uploading = false;
+  static const _baseUrl = 'https://duckfac.store';
+
+  List<String> get _photos {
+    final match = widget.dispatch['match'];
+    if (match == null) return [];
+    final photos = match['workPhotos'];
+    if (photos == null) return [];
+    return List<String>.from(photos);
+  }
+
+  int get _dispatchId => widget.dispatch['id'];
+
+  Future<void> _pickAndUpload(ImageSource source) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: source, imageQuality: 80, maxWidth: 1200);
+    if (picked == null) return;
+
+    setState(() => _uploading = true);
+    try {
+      final provider = context.read<DispatchProvider>();
+      final success = await provider.uploadWorkPhoto(_dispatchId, picked.path);
+      if (mounted) {
+        if (success) {
+          widget.onRefresh();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(provider.error ?? '업로드 실패')),
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _deletePhoto(String url) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('사진 삭제'),
+        content: const Text('이 사진을 삭제하시겠습니까?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('삭제', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final provider = context.read<DispatchProvider>();
+    final success = await provider.deleteWorkPhoto(_dispatchId, url);
+    if (mounted && success) widget.onRefresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = _photos;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.camera_alt, size: 18),
+              const SizedBox(width: 6),
+              const Text('현장 사진', style: TextStyle(fontWeight: FontWeight.bold)),
+              const Spacer(),
+              Text('${photos.length}/5', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (photos.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: photos.map((url) => ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 80, height: 80,
+                  child: Stack(
+                    children: [
+                      Image.network(
+                        '$_baseUrl$url',
+                        width: 80, height: 80, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          width: 80, height: 80, color: Colors.grey.shade300,
+                          child: const Icon(Icons.broken_image),
+                        ),
+                      ),
+                      Positioned(
+                        top: 2, right: 2,
+                        child: GestureDetector(
+                          onTap: () => _deletePhoto(url),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.5),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.close, size: 14, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )).toList(),
+            ),
+          if (photos.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('사진을 등록해주세요', style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+            ),
+          const SizedBox(height: 8),
+          if (photos.length < 5)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _uploading ? null : () => _pickAndUpload(ImageSource.camera),
+                    icon: const Icon(Icons.camera_alt, size: 18),
+                    label: const Text('촬영'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _uploading ? null : () => _pickAndUpload(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library, size: 18),
+                    label: const Text('앨범'),
+                  ),
+                ),
+              ],
+            ),
+          if (_uploading)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+        ],
+      ),
+    );
+  }
 }

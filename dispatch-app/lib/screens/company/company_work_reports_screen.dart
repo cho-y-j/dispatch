@@ -2,8 +2,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import '../../models/work_report.dart';
 import '../../services/api_service.dart';
+import '../../providers/dispatch_provider.dart';
 
 class CompanyWorkReportsScreen extends StatefulWidget {
   const CompanyWorkReportsScreen({super.key});
@@ -664,8 +667,11 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
   TimeOfDay? _workStartTime;
   TimeOfDay? _workEndTime;
   List<Offset?> _points = [];
+  List<String> _photos = [];
   bool _isLoading = false;
+  bool _photoUploading = false;
   bool get _hasSignature => _points.isNotEmpty && _points.any((p) => p != null);
+  static const _baseUrl = 'https://duckfac.store';
 
   String get _totalWorkTime {
     if (_workStartTime == null || _workEndTime == null) return '-';
@@ -688,6 +694,8 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
       text: price != null ? price.toStringAsFixed(0) : '',
     );
     _notesController = TextEditingController(text: widget.report.workNotes ?? '');
+    // 사진 목록 초기화
+    _photos = _parsePhotos(widget.report.workPhotos);
     if (widget.report.workStartedAt != null) {
       _workStartTime = TimeOfDay(
         hour: widget.report.workStartedAt!.hour,
@@ -708,6 +716,53 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
     _priceController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  List<String> _parsePhotos(String? json) {
+    if (json == null || json.isEmpty) return [];
+    try {
+      final trimmed = json.trim();
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+        final inner = trimmed.substring(1, trimmed.length - 1).trim();
+        if (inner.isEmpty) return [];
+        return inner.split(',').map((s) => s.trim().replaceAll('"', '')).where((s) => s.isNotEmpty).toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<void> _pickAndUpload(ImageSource source) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: source, imageQuality: 80, maxWidth: 1200);
+    if (picked == null) return;
+
+    setState(() => _photoUploading = true);
+    try {
+      final provider = context.read<DispatchProvider>();
+      final success = await provider.uploadWorkPhoto(widget.report.dispatchId, picked.path);
+      if (mounted && success) {
+        final updated = provider.currentDispatch;
+        if (updated != null) {
+          setState(() {
+            _photos = updated.match?.workPhotos ?? _photos;
+          });
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _photoUploading = false);
+    }
+  }
+
+  Future<void> _deletePhoto(String url) async {
+    final provider = context.read<DispatchProvider>();
+    final success = await provider.deleteWorkPhoto(widget.report.dispatchId, url);
+    if (mounted && success) {
+      final updated = provider.currentDispatch;
+      setState(() {
+        _photos = updated?.match?.workPhotos ?? _photos;
+        _photos.remove(url);
+      });
+    }
   }
 
   @override
@@ -864,7 +919,80 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
                   ),
                 ),
               ],
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+
+              // 현장 사진
+              const Text('현장 사진', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              if (_photos.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _photos.map((url) => ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: 70, height: 70,
+                      child: Stack(
+                        children: [
+                          Image.network(
+                            '$_baseUrl$url',
+                            width: 70, height: 70, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: 70, height: 70, color: Colors.grey.shade300,
+                              child: const Icon(Icons.broken_image),
+                            ),
+                          ),
+                          Positioned(
+                            top: 2, right: 2,
+                            child: GestureDetector(
+                              onTap: () => _deletePhoto(url),
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.5),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close, size: 14, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )).toList(),
+                ),
+              if (_photos.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text('사진을 등록해주세요 (서명 전 필수)', style: TextStyle(color: Colors.red.shade400, fontSize: 12)),
+                ),
+              const SizedBox(height: 8),
+              if (_photos.length < 5)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _photoUploading ? null : () => _pickAndUpload(ImageSource.camera),
+                        icon: const Icon(Icons.camera_alt, size: 16),
+                        label: const Text('촬영', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _photoUploading ? null : () => _pickAndUpload(ImageSource.gallery),
+                        icon: const Icon(Icons.photo_library, size: 16),
+                        label: const Text('앨범', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                  ],
+                ),
+              if (_photoUploading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+              const SizedBox(height: 16),
 
               // 서명자 이름
               TextField(
@@ -948,7 +1076,7 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
           child: const Text('취소'),
         ),
         ElevatedButton(
-          onPressed: (_isLoading || !_hasSignature) ? null : _submit,
+          onPressed: (_isLoading || !_hasSignature || _photos.isEmpty) ? null : _submit,
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.blue[600],
             foregroundColor: Colors.white,

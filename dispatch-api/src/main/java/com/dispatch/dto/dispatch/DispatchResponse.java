@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -91,6 +92,7 @@ public class DispatchResponse {
         private String workNotes;
         private BigDecimal finalPrice;
         private String workReportUrl;
+        private List<String> workPhotos;
     }
 
     public static DispatchResponse from(DispatchRequest request) {
@@ -142,9 +144,29 @@ public class DispatchResponse {
                     .finalPrice(match.getFinalPrice())
                     .workReportUrl(match.getWorkReportUrl())
                     .workNotes(match.getWorkNotes())
+                    .workPhotos(parseWorkPhotos(match.getWorkPhotos()))
                     .build());
         }
 
         return builder.build();
+    }
+
+    private static List<String> parseWorkPhotos(String workPhotos) {
+        if (workPhotos == null || workPhotos.isBlank()) return List.of();
+        try {
+            // JSON array: ["url1","url2"]
+            String trimmed = workPhotos.trim();
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                trimmed = trimmed.substring(1, trimmed.length() - 1);
+                if (trimmed.isBlank()) return List.of();
+                return java.util.Arrays.stream(trimmed.split(","))
+                        .map(s -> s.trim().replaceAll("^\"|\"$", ""))
+                        .filter(s -> !s.isBlank())
+                        .toList();
+            }
+            return List.of(workPhotos);
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 }

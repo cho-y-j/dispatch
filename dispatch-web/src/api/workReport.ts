@@ -45,6 +45,22 @@ export const updateWorkDetails = async (
   return response.data;
 };
 
+// 현장 사진 업로드
+export const uploadWorkPhoto = async (dispatchId: number, file: File): Promise<ApiResponse<void>> => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await client.post(`/dispatches/${dispatchId}/photos`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
+// 현장 사진 삭제
+export const deleteWorkPhoto = async (dispatchId: number, photoUrl: string): Promise<ApiResponse<void>> => {
+  const response = await client.delete(`/dispatches/${dispatchId}/photos`, { params: { photoUrl } });
+  return response.data;
+};
+
 // 관리자 - 전체 작업 확인서 목록
 export const getAllWorkReports = async (): Promise<ApiResponse<WorkReport[]>> => {
   const response = await client.get('/admin/work-reports');

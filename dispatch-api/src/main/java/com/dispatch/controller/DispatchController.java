@@ -15,10 +15,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -230,6 +232,32 @@ public class DispatchController {
     public ResponseEntity<ApiResponse<List<DriverResponse>>> getApprovedDrivers() {
         List<DriverResponse> drivers = driverService.getApprovedDrivers();
         return ResponseEntity.ok(ApiResponse.success(drivers));
+    }
+
+    // ========== 현장 사진 API ==========
+
+    @PostMapping(value = "/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('DRIVER', 'COMPANY', 'STAFF', 'ADMIN')")
+    @Operation(summary = "현장 사진 업로드", description = "현장 사진을 업로드합니다 (최대 5장)")
+    public ResponseEntity<ApiResponse<DispatchResponse>> uploadWorkPhoto(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file) {
+
+        DispatchResponse response = dispatchService.uploadWorkPhoto(userDetails.getUserId(), id, file);
+        return ResponseEntity.ok(ApiResponse.success("사진이 업로드되었습니다", response));
+    }
+
+    @DeleteMapping("/{id}/photos")
+    @PreAuthorize("hasAnyRole('DRIVER', 'COMPANY', 'STAFF', 'ADMIN')")
+    @Operation(summary = "현장 사진 삭제", description = "현장 사진을 삭제합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> deleteWorkPhoto(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id,
+            @RequestParam("photoUrl") String photoUrl) {
+
+        DispatchResponse response = dispatchService.deleteWorkPhoto(userDetails.getUserId(), id, photoUrl);
+        return ResponseEntity.ok(ApiResponse.success("사진이 삭제되었습니다", response));
     }
 
     // ========== 작업 확인서 API ==========

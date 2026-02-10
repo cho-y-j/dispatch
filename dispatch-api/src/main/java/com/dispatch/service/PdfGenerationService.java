@@ -17,7 +17,6 @@ import com.itextpdf.layout.element.*;
 import com.itextpdf.layout.properties.HorizontalAlignment;
 import com.itextpdf.layout.properties.TextAlignment;
 import com.itextpdf.layout.properties.UnitValue;
-import com.itextpdf.layout.properties.VerticalAlignment;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,7 +30,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -42,17 +43,17 @@ public class PdfGenerationService {
     @Value("${file.upload-dir:./uploads}")
     private String uploadDir;
 
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy년 MM월 dd일");
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd");
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter DATETIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter DATETIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-    private static final DeviceRgb PRIMARY_COLOR = new DeviceRgb(37, 99, 235); // Blue
-    private static final DeviceRgb HEADER_BG_COLOR = new DeviceRgb(243, 244, 246); // Gray-100
-    private static final DeviceRgb BORDER_COLOR = new DeviceRgb(209, 213, 219); // Gray-300
+    private static final DeviceRgb PRIMARY_COLOR = new DeviceRgb(37, 99, 235);
+    private static final DeviceRgb HEADER_BG = new DeviceRgb(243, 244, 246);
+    private static final DeviceRgb BORDER_COLOR = new DeviceRgb(209, 213, 219);
+    private static final float FONT_S = 7.5f;
+    private static final float FONT_M = 8.5f;
+    private static final float PAD = 4f;
 
-    /**
-     * 작업 확인서 PDF 생성
-     */
     public String generateWorkReport(DispatchMatch match) throws IOException {
         DispatchRequest request = match.getRequest();
         User executor = match.getExecutor();
@@ -62,38 +63,117 @@ public class PdfGenerationService {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         PdfWriter writer = new PdfWriter(baos);
         PdfDocument pdfDoc = new PdfDocument(writer);
-        Document document = new Document(pdfDoc, PageSize.A4);
-        document.setMargins(40, 40, 40, 40);
+        Document doc = new Document(pdfDoc, PageSize.A4);
+        doc.setMargins(25, 30, 20, 30);
 
         try {
-            // 시스템 폰트 사용 (한글 지원)
             PdfFont font = createKoreanFont();
 
-            // 1. 제목
-            addTitle(document, font);
+            // 제목 + 문서번호 (한 줄)
+            Table header = new Table(UnitValue.createPercentArray(new float[]{3, 2})).useAllAvailableWidth().setMarginBottom(8);
+            header.addCell(new Cell().add(new Paragraph("작 업 확 인 서").setFont(font).setFontSize(20).setBold()).setBorder(Border.NO_BORDER));
+            Cell infoCell = new Cell().setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.RIGHT);
+            infoCell.add(new Paragraph("문서번호: WR-" + String.format("%06d", match.getId())).setFont(font).setFontSize(FONT_S));
+            infoCell.add(new Paragraph("발행: " + LocalDateTime.now().format(DATETIME_FORMATTER)).setFont(font).setFontSize(FONT_S));
+            header.addCell(infoCell);
+            doc.add(header);
 
-            // 2. 문서 정보
-            addDocumentInfo(document, font, match);
+            // 배차 정보 + 장비/기사 정보 (2열 나란히)
+            Table twoCol = new Table(UnitValue.createPercentArray(new float[]{1, 1})).useAllAvailableWidth().setMarginBottom(6);
 
-            // 3. 배차 정보
-            addDispatchInfo(document, font, request);
+            // 좌: 배차 정보
+            Cell leftCol = new Cell().setBorder(Border.NO_BORDER).setPaddingRight(5);
+            leftCol.add(sectionTitle("배차 정보", font));
+            Table dispatchTable = new Table(UnitValue.createPercentArray(new float[]{1, 2})).useAllAvailableWidth();
+            addRow(dispatchTable, font, "작업일", request.getWorkDate().format(DATE_FORMATTER));
+            addRow(dispatchTable, font, "작업시간", request.getWorkTime().format(TIME_FORMATTER));
+            addRow(dispatchTable, font, "현장주소", request.getSiteAddress());
+            if (request.getSiteDetail() != null) addRow(dispatchTable, font, "상세위치", request.getSiteDetail());
+            addRow(dispatchTable, font, "담당자", nvl(request.getContactName()));
+            addRow(dispatchTable, font, "연락처", nvl(request.getContactPhone()));
+            leftCol.add(dispatchTable);
+            twoCol.addCell(leftCol);
 
-            // 4. 장비 정보
-            addEquipmentInfo(document, font, equipment, executor, driverGroup);
+            // 우: 장비/기사 정보
+            Cell rightCol = new Cell().setBorder(Border.NO_BORDER).setPaddingLeft(5);
+            rightCol.add(sectionTitle("장비 / 기사", font));
+            Table equipTable = new Table(UnitValue.createPercentArray(new float[]{1, 2})).useAllAvailableWidth();
+            addRow(equipTable, font, "기사명", executor.getName());
+            addRow(equipTable, font, "연락처", executor.getPhone());
+            addRow(equipTable, font, "장비", equipment.getType().getDisplayName());
+            addRow(equipTable, font, "차량번호", equipment.getVehicleNumber());
+            addRow(equipTable, font, "사업자명", driverGroup != null && driverGroup.getBusinessName() != null ? driverGroup.getBusinessName() : "-");
+            addRow(equipTable, font, "사업자번호", driverGroup != null && driverGroup.getBusinessRegistrationNumber() != null ? driverGroup.getBusinessRegistrationNumber() : "-");
+            rightCol.add(equipTable);
+            twoCol.addCell(rightCol);
+            doc.add(twoCol);
 
-            // 5. 작업 내용
-            addWorkDetails(document, font, request, match);
+            // 작업 내용 (1행)
+            doc.add(sectionTitle("작업 내용", font));
+            Table workTable = new Table(UnitValue.createPercentArray(new float[]{1, 2, 1, 1, 1, 1})).useAllAvailableWidth().setMarginBottom(6);
+            addRow(workTable, font, "작업내용", nvl(request.getWorkDescription()));
+            if (match.getWorkStartedAt() != null && match.getCompletedAt() != null) {
+                addRow(workTable, font, "시작", match.getWorkStartedAt().format(DATETIME_FORMATTER));
+                addRow(workTable, font, "완료", match.getCompletedAt().format(DATETIME_FORMATTER));
+                long mins = java.time.Duration.between(match.getWorkStartedAt(), match.getCompletedAt()).toMinutes();
+                // 같은 줄에 작업시간 + 메모
+                Table timeRow = new Table(UnitValue.createPercentArray(new float[]{1, 1, 1, 3})).useAllAvailableWidth().setMarginBottom(4);
+                addRow(timeRow, font, "작업시간", String.format("%d시간 %d분", mins / 60, mins % 60));
+                addRow(timeRow, font, "메모", match.getWorkNotes() != null ? match.getWorkNotes() : "-");
+                doc.add(timeRow);
+            } else {
+                if (match.getWorkNotes() != null && !match.getWorkNotes().isEmpty()) {
+                    addRow(workTable, font, "메모", match.getWorkNotes());
+                }
+            }
+            doc.add(workTable);
 
-            // 6. 요금 정보
-            addPriceInfo(document, font, request, match);
+            // 요금
+            BigDecimal originalPrice = request.getPrice() != null ? request.getPrice() : BigDecimal.ZERO;
+            BigDecimal finalPrice = match.getFinalPrice() != null ? match.getFinalPrice() : originalPrice;
+            Paragraph priceLine = new Paragraph().setFont(font).setFontSize(FONT_M)
+                    .add(new Text("기본요금: " + formatPrice(originalPrice) + "  │  ").setFontColor(ColorConstants.DARK_GRAY))
+                    .add(new Text("최종요금: " + formatPrice(finalPrice)).setBold().setFontColor(PRIMARY_COLOR))
+                    .setMarginBottom(8);
+            doc.add(priceLine);
 
-            // 7. 서명
-            addSignatures(document, font, match);
+            // 현장 사진 + 서명 (나란히)
+            Table bottomTable = new Table(UnitValue.createPercentArray(new float[]{3, 2})).useAllAvailableWidth().setMarginBottom(4);
 
-            // 8. 푸터
-            addFooter(document, font);
+            // 좌: 현장 사진
+            Cell photoCell = new Cell().setBorder(new SolidBorder(BORDER_COLOR, 0.5f)).setPadding(5);
+            photoCell.add(new Paragraph("현장 사진").setFont(font).setFontSize(FONT_M).setBold().setMarginBottom(3));
+            addWorkPhotos(photoCell, font, match);
+            bottomTable.addCell(photoCell);
 
-            document.close();
+            // 우: 발주처 서명
+            Cell signCell = new Cell().setBorder(new SolidBorder(BORDER_COLOR, 0.5f)).setPadding(5);
+            signCell.add(new Paragraph("발주처 확인").setFont(font).setFontSize(FONT_M).setBold().setTextAlignment(TextAlignment.CENTER).setMarginBottom(3));
+            if (match.getCompanySignature() != null && !match.getCompanySignature().isEmpty()) {
+                try {
+                    String sigData = match.getCompanySignature().replace("data:image/png;base64,", "");
+                    byte[] imgBytes = Base64.getDecoder().decode(sigData);
+                    Image sigImg = new Image(ImageDataFactory.create(imgBytes))
+                            .setMaxWidth(120).setMaxHeight(60).setHorizontalAlignment(HorizontalAlignment.CENTER);
+                    signCell.add(sigImg);
+                } catch (Exception e) {
+                    signCell.add(new Paragraph("[서명]").setFont(font).setTextAlignment(TextAlignment.CENTER));
+                }
+            }
+            String signedBy = match.getCompanySignedBy() != null ? match.getCompanySignedBy() : "-";
+            signCell.add(new Paragraph(signedBy).setFont(font).setFontSize(FONT_M).setTextAlignment(TextAlignment.CENTER).setMarginTop(3));
+            if (match.getCompanySignedAt() != null) {
+                signCell.add(new Paragraph(match.getCompanySignedAt().format(DATETIME_FORMATTER))
+                        .setFont(font).setFontSize(FONT_S).setFontColor(ColorConstants.GRAY).setTextAlignment(TextAlignment.CENTER));
+            }
+            bottomTable.addCell(signCell);
+            doc.add(bottomTable);
+
+            // 푸터
+            doc.add(new Paragraph("본 작업확인서는 전자서명법에 의거하여 법적 효력을 가집니다.")
+                    .setFont(font).setFontSize(FONT_S).setFontColor(ColorConstants.GRAY).setTextAlignment(TextAlignment.CENTER).setMarginTop(6));
+
+            doc.close();
 
             // 파일 저장
             String fileName = "work-report-" + match.getId() + "-" + UUID.randomUUID().toString().substring(0, 8) + ".pdf";
@@ -101,7 +181,6 @@ public class PdfGenerationService {
             Files.createDirectories(pdfDir);
             Path filePath = pdfDir.resolve(fileName);
             Files.write(filePath, baos.toByteArray());
-
             log.info("Work report PDF generated: {}", filePath);
             return "/uploads/reports/" + fileName;
 
@@ -111,8 +190,63 @@ public class PdfGenerationService {
         }
     }
 
+    private void addWorkPhotos(Cell cell, PdfFont font, DispatchMatch match) {
+        List<String> photoUrls = parsePhotos(match.getWorkPhotos());
+        if (photoUrls.isEmpty()) {
+            cell.add(new Paragraph("등록된 사진 없음").setFont(font).setFontSize(FONT_S).setFontColor(ColorConstants.GRAY));
+            return;
+        }
+
+        // 사진을 가로로 배치 (최대 5장, 한 줄에 최대 3장)
+        int cols = Math.min(photoUrls.size(), 3);
+        float[] widths = new float[cols];
+        for (int i = 0; i < cols; i++) widths[i] = 1f;
+        Table photoTable = new Table(UnitValue.createPercentArray(widths)).useAllAvailableWidth();
+
+        for (String photoUrl : photoUrls) {
+            try {
+                Path photoPath = Paths.get(uploadDir, photoUrl.replace("/uploads/", ""));
+                if (Files.exists(photoPath)) {
+                    byte[] photoBytes = Files.readAllBytes(photoPath);
+                    Image img = new Image(ImageDataFactory.create(photoBytes))
+                            .setMaxWidth(110).setMaxHeight(80)
+                            .setHorizontalAlignment(HorizontalAlignment.CENTER);
+                    photoTable.addCell(new Cell().add(img).setBorder(Border.NO_BORDER).setPadding(2));
+                }
+            } catch (Exception e) {
+                photoTable.addCell(new Cell().add(new Paragraph("[사진]").setFont(font).setFontSize(FONT_S)).setBorder(Border.NO_BORDER));
+            }
+        }
+        // 빈 셀 채우기 (테이블 행 맞추기)
+        int remainder = photoUrls.size() % cols;
+        if (remainder != 0) {
+            for (int i = 0; i < cols - remainder; i++) {
+                photoTable.addCell(new Cell().setBorder(Border.NO_BORDER));
+            }
+        }
+        cell.add(photoTable);
+    }
+
+    private List<String> parsePhotos(String workPhotos) {
+        List<String> result = new ArrayList<>();
+        if (workPhotos == null || workPhotos.isBlank()) return result;
+        try {
+            String trimmed = workPhotos.trim();
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                trimmed = trimmed.substring(1, trimmed.length() - 1);
+                if (trimmed.isBlank()) return result;
+                for (String s : trimmed.split(",")) {
+                    String url = s.trim().replaceAll("^\"|\"$", "");
+                    if (!url.isBlank()) result.add(url);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to parse work photos for PDF: {}", e.getMessage());
+        }
+        return result;
+    }
+
     private PdfFont createKoreanFont() throws IOException {
-        // 폰트 경로 우선순위: Linux(Docker) → macOS → Windows
         String[] fontPaths = {
             "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,0",
             "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc,1",
@@ -131,264 +265,20 @@ public class PdfGenerationService {
         return PdfFontFactory.createFont();
     }
 
-    private void addTitle(Document document, PdfFont font) {
-        Paragraph title = new Paragraph("작 업 확 인 서")
-                .setFont(font)
-                .setFontSize(24)
-                .setBold()
-                .setTextAlignment(TextAlignment.CENTER)
-                .setMarginBottom(10);
-        document.add(title);
-
-        Paragraph subtitle = new Paragraph("Work Confirmation Report")
-                .setFont(font)
-                .setFontSize(12)
-                .setFontColor(ColorConstants.GRAY)
-                .setTextAlignment(TextAlignment.CENTER)
-                .setMarginBottom(30);
-        document.add(subtitle);
+    private Paragraph sectionTitle(String title, PdfFont font) {
+        return new Paragraph(title).setFont(font).setFontSize(10).setBold()
+                .setFontColor(PRIMARY_COLOR).setBorderBottom(new SolidBorder(PRIMARY_COLOR, 1))
+                .setPaddingBottom(2).setMarginBottom(4).setMarginTop(6);
     }
 
-    private void addDocumentInfo(Document document, PdfFont font, DispatchMatch match) {
-        Table table = new Table(UnitValue.createPercentArray(new float[]{1, 1}))
-                .useAllAvailableWidth()
-                .setMarginBottom(20);
-
-        table.addCell(createInfoCell("문서번호", "WR-" + String.format("%06d", match.getId()), font));
-        table.addCell(createInfoCell("발행일시", LocalDateTime.now().format(DATETIME_FORMATTER), font));
-
-        document.add(table);
+    private void addRow(Table table, PdfFont font, String label, String value) {
+        table.addCell(new Cell().add(new Paragraph(label).setFont(font).setFontSize(FONT_S).setBold())
+                .setBackgroundColor(HEADER_BG).setBorder(new SolidBorder(BORDER_COLOR, 0.5f)).setPadding(PAD));
+        table.addCell(new Cell().add(new Paragraph(value != null ? value : "-").setFont(font).setFontSize(FONT_S))
+                .setBorder(new SolidBorder(BORDER_COLOR, 0.5f)).setPadding(PAD));
     }
 
-    private Cell createInfoCell(String label, String value, PdfFont font) {
-        Paragraph p = new Paragraph()
-                .setFont(font)
-                .setFontSize(10)
-                .add(new Text(label + ": ").setBold())
-                .add(new Text(value));
-        return new Cell().add(p).setBorder(Border.NO_BORDER);
-    }
-
-    private void addDispatchInfo(Document document, PdfFont font, DispatchRequest request) {
-        document.add(createSectionTitle("배차 정보", font));
-
-        Table table = new Table(UnitValue.createPercentArray(new float[]{1, 2, 1, 2}))
-                .useAllAvailableWidth()
-                .setMarginBottom(20);
-
-        addTableRow(table, font, "작업일", request.getWorkDate().format(DATE_FORMATTER));
-        addTableRow(table, font, "작업시간", request.getWorkTime().format(TIME_FORMATTER));
-        addTableRow(table, font, "현장주소", request.getSiteAddress(), 3);
-        if (request.getSiteDetail() != null) {
-            addTableRow(table, font, "상세위치", request.getSiteDetail(), 3);
-        }
-        addTableRow(table, font, "담당자", request.getContactName() != null ? request.getContactName() : "-");
-        addTableRow(table, font, "연락처", request.getContactPhone() != null ? request.getContactPhone() : "-");
-
-        document.add(table);
-    }
-
-    private void addEquipmentInfo(Document document, PdfFont font, Equipment equipment, User executor, DriverGroup driverGroup) {
-        document.add(createSectionTitle("장비 및 기사 정보", font));
-
-        Table table = new Table(UnitValue.createPercentArray(new float[]{1, 2, 1, 2}))
-                .useAllAvailableWidth()
-                .setMarginBottom(20);
-
-        addTableRow(table, font, "기사명", executor.getName());
-        addTableRow(table, font, "연락처", executor.getPhone());
-        addTableRow(table, font, "장비종류", getEquipmentTypeName(equipment.getType()));
-        addTableRow(table, font, "차량번호", equipment.getVehicleNumber());
-        if (equipment.getModel() != null) {
-            addTableRow(table, font, "모델명", equipment.getModel());
-            addTableRow(table, font, "최대높이", equipment.getMaxHeight() != null ? equipment.getMaxHeight() + "m" : "-");
-        }
-        addTableRow(table, font, "사업자명", driverGroup != null && driverGroup.getBusinessName() != null ? driverGroup.getBusinessName() : "-");
-        addTableRow(table, font, "사업자번호", driverGroup != null && driverGroup.getBusinessRegistrationNumber() != null ? driverGroup.getBusinessRegistrationNumber() : "-");
-
-        document.add(table);
-    }
-
-    private void addWorkDetails(Document document, PdfFont font, DispatchRequest request, DispatchMatch match) {
-        document.add(createSectionTitle("작업 내용", font));
-
-        Table table = new Table(UnitValue.createPercentArray(new float[]{1, 3}))
-                .useAllAvailableWidth()
-                .setMarginBottom(20);
-
-        addTableRowFull(table, font, "작업내용", request.getWorkDescription() != null ? request.getWorkDescription() : "-");
-        addTableRowFull(table, font, "예상시간", request.getEstimatedHours() != null ? request.getEstimatedHours() + "시간" : "-");
-
-        if (match.getWorkStartedAt() != null && match.getCompletedAt() != null) {
-            addTableRowFull(table, font, "작업시작", match.getWorkStartedAt().format(DATETIME_FORMATTER));
-            addTableRowFull(table, font, "작업완료", match.getCompletedAt().format(DATETIME_FORMATTER));
-
-            long minutes = java.time.Duration.between(match.getWorkStartedAt(), match.getCompletedAt()).toMinutes();
-            addTableRowFull(table, font, "실제작업시간", String.format("%d시간 %d분", minutes / 60, minutes % 60));
-        }
-
-        if (match.getWorkNotes() != null && !match.getWorkNotes().isEmpty()) {
-            addTableRowFull(table, font, "작업메모", match.getWorkNotes());
-        }
-
-        document.add(table);
-    }
-
-    private void addPriceInfo(Document document, PdfFont font, DispatchRequest request, DispatchMatch match) {
-        document.add(createSectionTitle("요금 정보", font));
-
-        Table table = new Table(UnitValue.createPercentArray(new float[]{1, 1, 1, 1}))
-                .useAllAvailableWidth()
-                .setMarginBottom(20);
-
-        BigDecimal originalPrice = request.getPrice() != null ? request.getPrice() : BigDecimal.ZERO;
-        BigDecimal finalPrice = match.getFinalPrice() != null ? match.getFinalPrice() : originalPrice;
-
-        addTableRow(table, font, "기본요금", formatPrice(originalPrice));
-        addTableRow(table, font, "최종요금", formatPrice(finalPrice));
-
-        document.add(table);
-
-        // 최종 요금 강조
-        Paragraph total = new Paragraph()
-                .setFont(font)
-                .setFontSize(14)
-                .setTextAlignment(TextAlignment.RIGHT)
-                .add(new Text("총 결제금액: ").setBold())
-                .add(new Text(formatPrice(finalPrice)).setBold().setFontColor(PRIMARY_COLOR))
-                .setMarginBottom(20);
-        document.add(total);
-    }
-
-    private void addSignatures(Document document, PdfFont font, DispatchMatch match) {
-        document.add(createSectionTitle("서명", font));
-
-        Table table = new Table(UnitValue.createPercentArray(new float[]{1, 1}))
-                .useAllAvailableWidth()
-                .setMarginBottom(20);
-
-        // 기사 정보 (서명 없이 이름만 표시)
-        Cell driverCell = new Cell()
-                .add(new Paragraph("작업 기사").setFont(font).setBold().setTextAlignment(TextAlignment.CENTER))
-                .setBorder(new SolidBorder(BORDER_COLOR, 1))
-                .setPadding(10);
-
-        driverCell.add(new Paragraph(match.getExecutor().getName())
-                .setFont(font)
-                .setFontSize(14)
-                .setTextAlignment(TextAlignment.CENTER)
-                .setMarginTop(20)
-                .setMarginBottom(20));
-        table.addCell(driverCell);
-
-        // 발주처 서명 (메인 서명)
-        Cell companyCell = new Cell()
-                .add(new Paragraph("발주처 확인").setFont(font).setBold().setTextAlignment(TextAlignment.CENTER))
-                .setBorder(new SolidBorder(BORDER_COLOR, 1))
-                .setPadding(10);
-
-        if (match.getCompanySignature() != null && !match.getCompanySignature().isEmpty()) {
-            try {
-                String signatureData = match.getCompanySignature()
-                        .replace("data:image/png;base64,", "");
-                byte[] imageBytes = Base64.getDecoder().decode(signatureData);
-                Image signatureImg = new Image(ImageDataFactory.create(imageBytes))
-                        .setMaxWidth(150)
-                        .setMaxHeight(80)
-                        .setHorizontalAlignment(HorizontalAlignment.CENTER);
-                companyCell.add(signatureImg);
-            } catch (Exception e) {
-                companyCell.add(new Paragraph("[서명 이미지]").setFont(font).setTextAlignment(TextAlignment.CENTER));
-            }
-        }
-        String companySignedBy = match.getCompanySignedBy() != null ? match.getCompanySignedBy() : "-";
-        companyCell.add(new Paragraph(companySignedBy)
-                .setFont(font)
-                .setTextAlignment(TextAlignment.CENTER)
-                .setMarginTop(5));
-        if (match.getCompanySignedAt() != null) {
-            companyCell.add(new Paragraph(match.getCompanySignedAt().format(DATETIME_FORMATTER))
-                    .setFont(font)
-                    .setFontSize(8)
-                    .setFontColor(ColorConstants.GRAY)
-                    .setTextAlignment(TextAlignment.CENTER));
-        }
-        table.addCell(companyCell);
-
-        document.add(table);
-    }
-
-    private void addFooter(Document document, PdfFont font) {
-        document.add(new Paragraph("\n"));
-
-        Paragraph notice = new Paragraph()
-                .setFont(font)
-                .setFontSize(9)
-                .setFontColor(ColorConstants.GRAY)
-                .setTextAlignment(TextAlignment.CENTER)
-                .add("본 작업확인서는 전자서명법에 의거하여 법적 효력을 가집니다.\n")
-                .add("문의사항이 있으시면 고객센터로 연락해 주시기 바랍니다.");
-        document.add(notice);
-
-        Paragraph generated = new Paragraph()
-                .setFont(font)
-                .setFontSize(8)
-                .setFontColor(ColorConstants.GRAY)
-                .setTextAlignment(TextAlignment.CENTER)
-                .setMarginTop(20)
-                .add("Generated by Dispatch System © 2026");
-        document.add(generated);
-    }
-
-    private Paragraph createSectionTitle(String title, PdfFont font) {
-        return new Paragraph(title)
-                .setFont(font)
-                .setFontSize(14)
-                .setBold()
-                .setFontColor(PRIMARY_COLOR)
-                .setBorderBottom(new SolidBorder(PRIMARY_COLOR, 2))
-                .setPaddingBottom(5)
-                .setMarginBottom(10)
-                .setMarginTop(15);
-    }
-
-    private void addTableRow(Table table, PdfFont font, String label, String value) {
-        addTableRow(table, font, label, value, 1);
-    }
-
-    private void addTableRow(Table table, PdfFont font, String label, String value, int colspan) {
-        Cell labelCell = new Cell()
-                .add(new Paragraph(label).setFont(font).setFontSize(10).setBold())
-                .setBackgroundColor(HEADER_BG_COLOR)
-                .setBorder(new SolidBorder(BORDER_COLOR, 0.5f))
-                .setPadding(8);
-        table.addCell(labelCell);
-
-        Cell valueCell = new Cell(1, colspan)
-                .add(new Paragraph(value != null ? value : "-").setFont(font).setFontSize(10))
-                .setBorder(new SolidBorder(BORDER_COLOR, 0.5f))
-                .setPadding(8);
-        table.addCell(valueCell);
-    }
-
-    private void addTableRowFull(Table table, PdfFont font, String label, String value) {
-        Cell labelCell = new Cell()
-                .add(new Paragraph(label).setFont(font).setFontSize(10).setBold())
-                .setBackgroundColor(HEADER_BG_COLOR)
-                .setBorder(new SolidBorder(BORDER_COLOR, 0.5f))
-                .setPadding(8);
-        table.addCell(labelCell);
-
-        Cell valueCell = new Cell()
-                .add(new Paragraph(value != null ? value : "-").setFont(font).setFontSize(10))
-                .setBorder(new SolidBorder(BORDER_COLOR, 0.5f))
-                .setPadding(8);
-        table.addCell(valueCell);
-    }
-
-    private String getEquipmentTypeName(Equipment.EquipmentType type) {
-        return type.getDisplayName();
-    }
+    private String nvl(String s) { return s != null ? s : "-"; }
 
     private String formatPrice(BigDecimal price) {
         if (price == null) return "0원";

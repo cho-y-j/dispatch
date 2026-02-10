@@ -10,17 +10,27 @@ import com.dispatch.exception.CustomException;
 import com.dispatch.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DispatchService {
+
+    @Value("${file.upload-dir:./uploads}")
+    private String uploadDir;
 
     private final DispatchRequestRepository dispatchRequestRepository;
     private final DispatchMatchRepository dispatchMatchRepository;
@@ -385,6 +395,12 @@ public class DispatchService {
             throw CustomException.badRequest("서명할 수 없는 상태입니다. 작업 완료 후 서명해주세요.");
         }
 
+        // 현장 사진이 1장 이상 있어야 서명 가능
+        List<String> photos = parseWorkPhotos(match.getWorkPhotos());
+        if (photos.isEmpty()) {
+            throw CustomException.badRequest("현장 사진을 먼저 등록해주세요.");
+        }
+
         // 서명 전 작업 내용 수정 반영
         if (request.getFinalPrice() != null) {
             match.setFinalPrice(request.getFinalPrice());
@@ -576,6 +592,118 @@ public class DispatchService {
         notificationService.notifyDispatchCancelled(dispatch);
 
         return DispatchResponse.from(dispatch);
+    }
+
+    // ========== 현장 사진 ==========
+
+    @Transactional
+    public DispatchResponse uploadWorkPhoto(Long userId, Long dispatchId, MultipartFile file) {
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
+                .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
+
+        // COMPLETED 상태에서만 사진 업로드 가능
+        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED) {
+            throw CustomException.badRequest("사진을 업로드할 수 없는 상태입니다");
+        }
+
+        // 권한 확인: 기사이거나 발주처 소속
+        boolean isDriver = match.getExecutor().getId().equals(userId);
+        boolean isCompanyStaff = dispatch.getCompany() != null &&
+                dispatch.getCompany().getEmployees().stream().anyMatch(e -> e.getId().equals(userId));
+        boolean isRequester = dispatch.getRequester().getId().equals(userId);
+        if (!isDriver && !isCompanyStaff && !isRequester) {
+            throw CustomException.forbidden("사진 업로드 권한이 없습니다");
+        }
+
+        // 기존 사진 목록 파싱
+        List<String> photos = parseWorkPhotos(match.getWorkPhotos());
+        if (photos.size() >= 5) {
+            throw CustomException.badRequest("사진은 최대 5장까지 업로드할 수 있습니다");
+        }
+
+        // 파일 저장
+        try {
+            String originalFilename = file.getOriginalFilename();
+            String ext = originalFilename != null && originalFilename.contains(".")
+                    ? originalFilename.substring(originalFilename.lastIndexOf(".")) : ".jpg";
+            String fileName = "work-photo-" + dispatchId + "-" + UUID.randomUUID().toString().substring(0, 8) + ext;
+            Path photoDir = Paths.get(uploadDir, "work-photos").toAbsolutePath();
+            Files.createDirectories(photoDir);
+            Path filePath = photoDir.resolve(fileName);
+            file.transferTo(filePath.toAbsolutePath().toFile());
+
+            String photoUrl = "/uploads/work-photos/" + fileName;
+            photos.add(photoUrl);
+            match.setWorkPhotos(toJsonArray(photos));
+
+            log.info("Work photo uploaded: dispatchId={}, url={}", dispatchId, photoUrl);
+        } catch (Exception e) {
+            log.error("Failed to upload work photo: {}", e.getMessage());
+            throw CustomException.badRequest("사진 업로드에 실패했습니다");
+        }
+
+        return DispatchResponse.from(dispatch, match);
+    }
+
+    @Transactional
+    public DispatchResponse deleteWorkPhoto(Long userId, Long dispatchId, String photoUrl) {
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
+                .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
+
+        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED) {
+            throw CustomException.badRequest("사진을 삭제할 수 없는 상태입니다");
+        }
+
+        List<String> photos = parseWorkPhotos(match.getWorkPhotos());
+        photos.remove(photoUrl);
+        match.setWorkPhotos(toJsonArray(photos));
+
+        // 파일 삭제
+        try {
+            String relativePath = photoUrl.replace("/uploads/", "");
+            Path filePath = Paths.get(uploadDir, relativePath);
+            Files.deleteIfExists(filePath);
+        } catch (Exception e) {
+            log.warn("Failed to delete photo file: {}", e.getMessage());
+        }
+
+        return DispatchResponse.from(dispatch, match);
+    }
+
+    private List<String> parseWorkPhotos(String workPhotos) {
+        List<String> result = new ArrayList<>();
+        if (workPhotos == null || workPhotos.isBlank()) return result;
+        try {
+            String trimmed = workPhotos.trim();
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                trimmed = trimmed.substring(1, trimmed.length() - 1);
+                if (trimmed.isBlank()) return result;
+                for (String s : trimmed.split(",")) {
+                    String url = s.trim().replaceAll("^\"|\"$", "");
+                    if (!url.isBlank()) result.add(url);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to parse work photos: {}", e.getMessage());
+        }
+        return result;
+    }
+
+    private String toJsonArray(List<String> list) {
+        if (list == null || list.isEmpty()) return "[]";
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) sb.append(",");
+            sb.append("\"").append(list.get(i)).append("\"");
+        }
+        sb.append("]");
+        return sb.toString();
     }
 
     private DispatchMatch getMatchForDriver(Long userId, Long dispatchId) {

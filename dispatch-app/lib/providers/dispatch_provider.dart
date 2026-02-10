@@ -282,6 +282,41 @@ class DispatchProvider with ChangeNotifier {
     return false;
   }
 
+  // ========== 현장 사진 ==========
+  Future<bool> uploadWorkPhoto(int dispatchId, String filePath) async {
+    try {
+      final response = await _apiService.uploadWorkPhoto(dispatchId, filePath);
+      if (response.data['success']) {
+        _currentDispatch = Dispatch.fromJson(response.data['data']);
+        notifyListeners();
+        return true;
+      }
+      _error = response.data['message'];
+    } catch (e) {
+      _error = '사진 업로드에 실패했습니다';
+      debugPrint('[DispatchProvider] uploadWorkPhoto 에러: $e');
+    }
+    notifyListeners();
+    return false;
+  }
+
+  Future<bool> deleteWorkPhoto(int dispatchId, String photoUrl) async {
+    try {
+      final response = await _apiService.deleteWorkPhoto(dispatchId, photoUrl);
+      if (response.data['success']) {
+        _currentDispatch = Dispatch.fromJson(response.data['data']);
+        notifyListeners();
+        return true;
+      }
+      _error = response.data['message'];
+    } catch (e) {
+      _error = '사진 삭제에 실패했습니다';
+      debugPrint('[DispatchProvider] deleteWorkPhoto 에러: $e');
+    }
+    notifyListeners();
+    return false;
+  }
+
   void setCurrentDispatch(Dispatch dispatch) {
     _currentDispatch = dispatch;
     notifyListeners();

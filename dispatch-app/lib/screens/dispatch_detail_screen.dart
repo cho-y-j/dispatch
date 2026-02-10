@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:image_picker/image_picker.dart';
 import '../providers/dispatch_provider.dart';
 import '../models/dispatch.dart';
 import '../models/chat_message.dart';
@@ -451,31 +452,7 @@ class DispatchDetailScreen extends StatelessWidget {
             child: const Text('작업 완료', style: TextStyle(fontSize: 16, color: Colors.white)),
           );
         case MatchStatus.COMPLETED:
-          return Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.orange.shade50,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.orange.shade200),
-            ),
-            child: const Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.hourglass_empty, color: Colors.orange),
-                    SizedBox(width: 8),
-                    Text('서명 대기 중', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                SizedBox(height: 8),
-                Text(
-                  '발주처에서 최종 확인 서명을 진행합니다.',
-                  style: TextStyle(color: Colors.orange, fontSize: 12),
-                ),
-              ],
-            ),
-          );
+          return _WorkPhotoSection(dispatch: dispatch);
         case MatchStatus.SIGNED:
           return Container(
             padding: const EdgeInsets.all(16),
@@ -597,5 +574,168 @@ class DispatchDetailScreen extends StatelessWidget {
       ),
     );
   }
+}
 
+// 현장 사진 섹션 (COMPLETED 상태에서 표시)
+class _WorkPhotoSection extends StatefulWidget {
+  final Dispatch dispatch;
+  const _WorkPhotoSection({required this.dispatch});
+
+  @override
+  State<_WorkPhotoSection> createState() => _WorkPhotoSectionState();
+}
+
+class _WorkPhotoSectionState extends State<_WorkPhotoSection> {
+  bool _uploading = false;
+  final _baseUrl = 'https://duckfac.store';
+
+  List<String> get _photos => widget.dispatch.match?.workPhotos ?? [];
+
+  Future<void> _pickAndUpload(ImageSource source) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: source, imageQuality: 80, maxWidth: 1200);
+    if (picked == null) return;
+
+    setState(() => _uploading = true);
+    final provider = context.read<DispatchProvider>();
+    final success = await provider.uploadWorkPhoto(widget.dispatch.id, picked.path);
+    if (mounted) {
+      setState(() => _uploading = false);
+      if (!success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(provider.error ?? '업로드 실패')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deletePhoto(String url) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('사진 삭제'),
+        content: const Text('이 사진을 삭제하시겠습니까?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('삭제', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final provider = context.read<DispatchProvider>();
+    await provider.deleteWorkPhoto(widget.dispatch.id, url);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<DispatchProvider>(
+      builder: (context, provider, _) {
+        final photos = provider.currentDispatch?.match?.workPhotos ?? _photos;
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.orange.shade50,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.orange.shade200),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.hourglass_empty, color: Colors.orange),
+                  SizedBox(width: 8),
+                  Text('서명 대기 중', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Center(
+                child: Text('발주처에서 최종 확인 서명을 진행합니다.', style: TextStyle(color: Colors.orange, fontSize: 12)),
+              ),
+              const Divider(height: 20),
+              Row(
+                children: [
+                  const Icon(Icons.camera_alt, size: 18),
+                  const SizedBox(width: 6),
+                  const Text('현장 사진', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Spacer(),
+                  Text('${photos.length}/5', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (photos.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: photos.map((url) => ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: 80, height: 80,
+                      child: Stack(
+                        children: [
+                          Image.network(
+                            '$_baseUrl$url',
+                            width: 80, height: 80, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: 80, height: 80, color: Colors.grey.shade300,
+                              child: const Icon(Icons.broken_image),
+                            ),
+                          ),
+                          Positioned(
+                            top: 2, right: 2,
+                            child: GestureDetector(
+                              onTap: () => _deletePhoto(url),
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.5),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close, size: 14, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )).toList(),
+                ),
+              const SizedBox(height: 8),
+              if (photos.length < 5)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _uploading ? null : () => _pickAndUpload(ImageSource.camera),
+                        icon: const Icon(Icons.camera_alt, size: 18),
+                        label: const Text('촬영'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _uploading ? null : () => _pickAndUpload(ImageSource.gallery),
+                        icon: const Icon(Icons.photo_library, size: 18),
+                        label: const Text('앨범'),
+                      ),
+                    ),
+                  ],
+                ),
+              if (_uploading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

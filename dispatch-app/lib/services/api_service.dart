@@ -839,4 +839,16 @@ class ApiService {
     debugPrint('[API] updateDriverPreferences 요청 데이터: $data');
     return _dio.put('/drivers/preferences', data: data);
   }
+
+  // ========== 현장 사진 ==========
+  Future<Response> uploadWorkPhoto(int dispatchId, String filePath) {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromFileSync(filePath),
+    });
+    return _dio.post('/dispatches/$dispatchId/photos', data: formData);
+  }
+
+  Future<Response> deleteWorkPhoto(int dispatchId, String photoUrl) {
+    return _dio.delete('/dispatches/$dispatchId/photos', queryParameters: {'photoUrl': photoUrl});
+  }
 }
