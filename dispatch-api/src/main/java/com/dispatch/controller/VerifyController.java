@@ -2,6 +2,7 @@ package com.dispatch.controller;
 
 import com.dispatch.dto.ApiResponse;
 import com.dispatch.dto.verify.CargoVerifyRequest;
+import com.dispatch.dto.verify.OcrExtractResponse;
 import com.dispatch.dto.verify.VerifyResponse;
 import com.dispatch.service.VerifyService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,6 +22,17 @@ import org.springframework.web.multipart.MultipartFile;
 public class VerifyController {
 
     private final VerifyService verifyService;
+
+    @PostMapping(value = "/extract/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('DRIVER', 'ADMIN', 'HEAD_OFFICE', 'COMPANY')")
+    @Operation(summary = "서류 OCR 추출", description = "서류 이미지에서 텍스트를 OCR로 추출합니다")
+    public ResponseEntity<ApiResponse<OcrExtractResponse>> extractFromImage(
+            @PathVariable String type,
+            @RequestParam("image") MultipartFile image) {
+
+        OcrExtractResponse response = verifyService.extractFromImage(type, image);
+        return ResponseEntity.ok(ApiResponse.success("OCR 추출 완료", response));
+    }
 
     @PostMapping("/cargo")
     @PreAuthorize("hasAnyRole('DRIVER', 'ADMIN', 'HEAD_OFFICE')")
@@ -57,13 +69,13 @@ public class VerifyController {
     @PostMapping("/driver-license")
     @PreAuthorize("hasAnyRole('DRIVER', 'ADMIN', 'HEAD_OFFICE')")
     @Operation(summary = "운전면허 검증",
-            description = "운전면허의 진위여부를 검증합니다 (미구현)")
+            description = "운전면허의 진위여부를 RIMS API를 통해 검증합니다")
     public ResponseEntity<ApiResponse<VerifyResponse>> verifyDriverLicense(
             @RequestParam String licenseNumber,
             @RequestParam String name,
-            @RequestParam String birth) {
+            @RequestParam(defaultValue = "12") String licenseTypeCode) {
 
-        VerifyResponse response = verifyService.verifyDriverLicense(licenseNumber, name, birth);
+        VerifyResponse response = verifyService.verifyDriverLicense(licenseNumber, name, licenseTypeCode);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

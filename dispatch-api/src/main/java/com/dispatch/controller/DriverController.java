@@ -5,9 +5,17 @@ import com.dispatch.dto.driver.DriverRegisterRequest;
 import com.dispatch.dto.driver.DriverResponse;
 import com.dispatch.dto.driver.LocationUpdateRequest;
 import com.dispatch.dto.statistics.DriverStatistics;
+import com.dispatch.dto.verify.DriverVerificationResponse;
+import com.dispatch.dto.verify.DriverVerificationSummary;
+import com.dispatch.dto.verify.OcrExtractResponse;
+import com.dispatch.dto.verify.VerificationSubmitRequest;
+import com.dispatch.entity.Driver;
+import com.dispatch.exception.CustomException;
+import com.dispatch.repository.DriverRepository;
 import com.dispatch.security.CustomUserDetails;
 import com.dispatch.service.DriverService;
 import com.dispatch.service.StatisticsService;
+import com.dispatch.service.VerifyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -20,6 +28,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/drivers")
 @RequiredArgsConstructor
@@ -28,6 +38,8 @@ public class DriverController {
 
     private final DriverService driverService;
     private final StatisticsService statisticsService;
+    private final VerifyService verifyService;
+    private final DriverRepository driverRepository;
 
     @PostMapping("/register")
     @PreAuthorize("hasRole('DRIVER')")
@@ -105,5 +117,61 @@ public class DriverController {
 
         DriverStatistics statistics = statisticsService.getMyDriverStatistics(userDetails.getUserId());
         return ResponseEntity.ok(ApiResponse.success(statistics));
+    }
+
+    // ===== 기사 서류 검증 (본인용) =====
+
+    @PostMapping(value = "/verifications/extract/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "서류 OCR 추출", description = "기사 본인 서류 이미지를 업로드하여 OCR 추출합니다")
+    public ResponseEntity<ApiResponse<OcrExtractResponse>> extractMyDocument(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable String type,
+            @RequestParam("image") MultipartFile image) {
+
+        OcrExtractResponse response = verifyService.extractFromImage(type, image);
+        return ResponseEntity.ok(ApiResponse.success("OCR 추출 완료", response));
+    }
+
+    @PostMapping("/verifications/verify/{type}")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "서류 검증 제출", description = "추출된 데이터로 검증을 요청합니다")
+    public ResponseEntity<ApiResponse<DriverVerificationResponse>> verifyMyDocument(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable String type,
+            @Valid @RequestBody VerificationSubmitRequest request) {
+
+        Driver driver = driverRepository.findByUserId(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+
+        DriverVerificationResponse response = verifyService.verifyWithData(
+                driver.getId(), type, request, userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("검증이 완료되었습니다", response));
+    }
+
+    @GetMapping("/verifications/summary")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "내 검증 요약", description = "기사 본인의 검증 상태 요약을 조회합니다")
+    public ResponseEntity<ApiResponse<DriverVerificationSummary>> getMyVerificationSummary(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        Driver driver = driverRepository.findByUserId(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+
+        DriverVerificationSummary response = verifyService.getVerificationSummary(driver.getId());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/verifications")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "내 검증 이력", description = "기사 본인의 검증 이력을 조회합니다")
+    public ResponseEntity<ApiResponse<List<DriverVerificationResponse>>> getMyVerificationHistory(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        Driver driver = driverRepository.findByUserId(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+
+        List<DriverVerificationResponse> response = verifyService.getVerificationHistory(driver.getId());
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

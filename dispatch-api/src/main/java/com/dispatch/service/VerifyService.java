@@ -48,7 +48,9 @@ public class VerifyService {
 
     /**
      * OCR 추출 - 이미지에서 텍스트/필드 추출
+     * verify-api는 flat map을 반환하므로 Map으로 받아서 OcrExtractResponse로 변환
      */
+    @SuppressWarnings("unchecked")
     public OcrExtractResponse extractFromImage(String type, MultipartFile image) {
         log.info("OCR extraction requested: type={}, filename={}", type, image.getOriginalFilename());
 
@@ -71,11 +73,35 @@ public class VerifyService {
 
             HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
-            String url = verifyApiUrl + "/api/verify/extract/" + type;
-            ResponseEntity<OcrExtractResponse> response = restTemplate.exchange(
-                    url, HttpMethod.POST, entity, OcrExtractResponse.class);
+            String url = verifyApiUrl + "/verify/ocr/extract/" + type;
+            log.debug("Calling OCR API: {}", url);
 
-            return response.getBody();
+            // verify-api returns flat map: { "businessNumber": "123", "maskedImageBase64": "..." }
+            ResponseEntity<Map> response = restTemplate.exchange(
+                    url, HttpMethod.POST, entity, Map.class);
+
+            Map<String, Object> rawMap = response.getBody();
+            if (rawMap == null) {
+                return OcrExtractResponse.error("OCR 응답이 비어있습니다");
+            }
+
+            log.info("OCR extraction result: type={}, fields={}", type, rawMap.keySet());
+
+            // flat map → OcrExtractResponse 변환
+            Map<String, String> extractedFields = new HashMap<>();
+            for (Map.Entry<String, Object> entry : rawMap.entrySet()) {
+                String key = entry.getKey();
+                // maskedImageBase64와 error는 extractedFields에서 제외
+                if (!"maskedImageBase64".equals(key) && !"error".equals(key) && entry.getValue() != null) {
+                    extractedFields.put(key, entry.getValue().toString());
+                }
+            }
+
+            return OcrExtractResponse.builder()
+                    .type(type)
+                    .extractedFields(extractedFields)
+                    .build();
+
         } catch (IOException e) {
             log.error("OCR extraction failed - file read error: {}", e.getMessage());
             return OcrExtractResponse.error("파일 읽기 실패: " + e.getMessage());
@@ -262,7 +288,7 @@ public class VerifyService {
 
             HttpEntity<CargoVerifyRequest> entity = new HttpEntity<>(request, headers);
 
-            String url = verifyApiUrl + "/api/verify/cargo";
+            String url = verifyApiUrl + "/verify/cargo";
             log.debug("Calling verify API: {}", url);
 
             ResponseEntity<VerifyResponse> response = restTemplate.postForEntity(
@@ -304,7 +330,7 @@ public class VerifyService {
 
             HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
-            String url = verifyApiUrl + "/api/verify/kosha";
+            String url = verifyApiUrl + "/verify/kosha/upload";
             log.debug("Calling verify API: {}", url);
 
             ResponseEntity<VerifyResponse> response = restTemplate.exchange(
@@ -324,12 +350,15 @@ public class VerifyService {
     }
 
     /**
-     * 사업자등록번호 검증
+     * 사업자등록번호 검증 (verify-api의 NTS API 연동)
      */
     public VerifyResponse verifyBusinessRegistration(String businessNumber) {
         log.info("Verifying business registration: {}", businessNumber);
 
-        if (businessNumber == null || !businessNumber.matches("\\d{10}")) {
+        // 하이픈 제거
+        String cleaned = businessNumber != null ? businessNumber.replaceAll("-", "") : "";
+
+        if (!cleaned.matches("\\d{10}")) {
             return VerifyResponse.builder()
                     .result(VerifyResponse.VerifyResult.INVALID)
                     .reasonCode("INVALID_FORMAT")
@@ -337,7 +366,7 @@ public class VerifyService {
                     .build();
         }
 
-        if (!validateBusinessNumberChecksum(businessNumber)) {
+        if (!validateBusinessNumberChecksum(cleaned)) {
             return VerifyResponse.builder()
                     .result(VerifyResponse.VerifyResult.INVALID)
                     .reasonCode("INVALID_CHECKSUM")
@@ -345,24 +374,68 @@ public class VerifyService {
                     .build();
         }
 
-        return VerifyResponse.builder()
-                .result(VerifyResponse.VerifyResult.UNKNOWN)
-                .reasonCode("NOT_IMPLEMENTED")
-                .message("사업자등록상태 조회 API 연동 대기 중")
-                .build();
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            if (verifyApiKey != null && !verifyApiKey.isEmpty()) {
+                headers.set("X-API-KEY", verifyApiKey);
+            }
+
+            Map<String, String> body = new HashMap<>();
+            body.put("bizNo", cleaned);
+
+            HttpEntity<Map<String, String>> entity = new HttpEntity<>(body, headers);
+
+            String url = verifyApiUrl + "/verify/biz";
+            log.debug("Calling biz verify API: {}", url);
+
+            ResponseEntity<VerifyResponse> response = restTemplate.postForEntity(
+                    url, entity, VerifyResponse.class);
+
+            VerifyResponse result = response.getBody();
+            log.info("Business verification result: {}", result != null ? result.getResult() : "null");
+            return result;
+
+        } catch (RestClientException e) {
+            log.error("Business verification failed: {}", e.getMessage());
+            return VerifyResponse.error("사업자 검증 서버 연결 실패: " + e.getMessage());
+        }
     }
 
     /**
-     * 운전면허 검증
+     * 운전면허 검증 (verify-api의 RIMS API 연동)
      */
-    public VerifyResponse verifyDriverLicense(String licenseNumber, String name, String birth) {
-        log.info("Verifying driver license: {}", licenseNumber);
+    public VerifyResponse verifyDriverLicense(String licenseNumber, String name, String licenseTypeCode) {
+        log.info("Verifying driver license: licenseNumber={}, name={}", licenseNumber, name);
 
-        return VerifyResponse.builder()
-                .result(VerifyResponse.VerifyResult.UNKNOWN)
-                .reasonCode("NOT_IMPLEMENTED")
-                .message("운전면허 검증 API 연동 대기 중")
-                .build();
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            if (verifyApiKey != null && !verifyApiKey.isEmpty()) {
+                headers.set("X-API-KEY", verifyApiKey);
+            }
+
+            Map<String, String> body = new HashMap<>();
+            body.put("f_license_no", licenseNumber);
+            body.put("f_resident_name", name);
+            body.put("f_licn_con_code", licenseTypeCode != null ? licenseTypeCode : "12");
+
+            HttpEntity<Map<String, String>> entity = new HttpEntity<>(body, headers);
+
+            String url = verifyApiUrl + "/verify/rims/license";
+            log.debug("Calling RIMS verify API: {}", url);
+
+            ResponseEntity<VerifyResponse> response = restTemplate.postForEntity(
+                    url, entity, VerifyResponse.class);
+
+            VerifyResponse result = response.getBody();
+            log.info("Driver license verification result: {}", result != null ? result.getResult() : "null");
+            return result;
+
+        } catch (RestClientException e) {
+            log.error("Driver license verification failed: {}", e.getMessage());
+            return VerifyResponse.error("운전면허 검증 서버 연결 실패: " + e.getMessage());
+        }
     }
 
     private boolean validateBusinessNumberChecksum(String number) {
