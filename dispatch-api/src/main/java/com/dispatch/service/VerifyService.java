@@ -3,9 +3,11 @@ package com.dispatch.service;
 import com.dispatch.dto.verify.*;
 import com.dispatch.entity.Driver;
 import com.dispatch.entity.DriverVerification;
+import com.dispatch.entity.User;
 import com.dispatch.exception.CustomException;
 import com.dispatch.repository.DriverRepository;
 import com.dispatch.repository.DriverVerificationRepository;
+import com.dispatch.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
@@ -30,6 +32,7 @@ public class VerifyService {
     private final RestTemplate restTemplate;
     private final DriverRepository driverRepository;
     private final DriverVerificationRepository driverVerificationRepository;
+    private final UserRepository userRepository;
 
     @Value("${verify.api.url:http://localhost:8080}")
     private String verifyApiUrl;
@@ -38,10 +41,12 @@ public class VerifyService {
     private String verifyApiKey;
 
     public VerifyService(DriverRepository driverRepository,
-                         DriverVerificationRepository driverVerificationRepository) {
+                         DriverVerificationRepository driverVerificationRepository,
+                         UserRepository userRepository) {
         this.restTemplate = new RestTemplate();
         this.driverRepository = driverRepository;
         this.driverVerificationRepository = driverVerificationRepository;
+        this.userRepository = userRepository;
     }
 
     // ===== Methods used by VerificationController =====
@@ -170,6 +175,25 @@ public class VerifyService {
                         result = mapVerifyResult(resp.getResult());
                         message = resp.getMessage();
                         reasonCode = resp.getReasonCode();
+                    }
+                    break;
+                }
+                case KOSHA: {
+                    String ocrName = data.get("name");
+                    User user = userRepository.findById(verifiedByUserId).orElse(null);
+                    String registeredName = (user != null) ? user.getName() : null;
+
+                    if (ocrName != null && registeredName != null
+                            && ocrName.trim().equals(registeredName.trim())) {
+                        result = DriverVerification.VerificationResult.VALID;
+                        message = "교육이수증 확인 완료 (이름 일치)";
+                        reasonCode = "NAME_MATCH";
+                    } else if (ocrName != null) {
+                        result = DriverVerification.VerificationResult.VALID;
+                        message = "교육이수증 확인 완료";
+                        reasonCode = "OCR_VERIFIED";
+                    } else {
+                        message = "교육이수증 OCR 데이터가 없습니다";
                     }
                     break;
                 }
