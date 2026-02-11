@@ -33,6 +33,7 @@ public class VerifyService {
     private final DriverRepository driverRepository;
     private final DriverVerificationRepository driverVerificationRepository;
     private final UserRepository userRepository;
+    private final LocalStorageService localStorageService;
 
     @Value("${verify.api.url:http://localhost:8080}")
     private String verifyApiUrl;
@@ -42,11 +43,13 @@ public class VerifyService {
 
     public VerifyService(DriverRepository driverRepository,
                          DriverVerificationRepository driverVerificationRepository,
-                         UserRepository userRepository) {
+                         UserRepository userRepository,
+                         LocalStorageService localStorageService) {
         this.restTemplate = new RestTemplate();
         this.driverRepository = driverRepository;
         this.driverVerificationRepository = driverVerificationRepository;
         this.userRepository = userRepository;
+        this.localStorageService = localStorageService;
     }
 
     // ===== Methods used by VerificationController =====
@@ -58,6 +61,17 @@ public class VerifyService {
     @SuppressWarnings("unchecked")
     public OcrExtractResponse extractFromImage(String type, MultipartFile image) {
         log.info("OCR extraction requested: type={}, filename={}", type, image.getOriginalFilename());
+
+        // 파일 저장
+        String fileKey = null;
+        try {
+            String subDir = "verifications/" + type.toLowerCase();
+            String relativePath = localStorageService.storeFile(image, subDir);
+            fileKey = localStorageService.getFileUrl(relativePath);
+            log.info("Verification file stored: type={}, fileKey={}", type, fileKey);
+        } catch (Exception e) {
+            log.warn("Failed to store verification file: {}", e.getMessage());
+        }
 
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -104,14 +118,26 @@ public class VerifyService {
 
             return OcrExtractResponse.builder()
                     .type(type)
+                    .fileKey(fileKey)
                     .extractedFields(extractedFields)
                     .build();
 
         } catch (IOException e) {
             log.error("OCR extraction failed - file read error: {}", e.getMessage());
+            // OCR 실패해도 파일이 저장되었으면 fileKey 반환
+            if (fileKey != null) {
+                return OcrExtractResponse.builder()
+                        .type(type).fileKey(fileKey)
+                        .message("OCR 실패, 파일은 저장됨").build();
+            }
             return OcrExtractResponse.error("파일 읽기 실패: " + e.getMessage());
         } catch (RestClientException e) {
             log.error("OCR extraction failed: {}", e.getMessage());
+            if (fileKey != null) {
+                return OcrExtractResponse.builder()
+                        .type(type).fileKey(fileKey)
+                        .message("OCR 서버 연결 실패, 파일은 저장됨").build();
+            }
             return OcrExtractResponse.error("OCR 서버 연결 실패: " + e.getMessage());
         }
     }
