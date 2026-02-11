@@ -5,6 +5,7 @@ import '../providers/dispatch_provider.dart';
 import '../providers/auth_provider.dart';
 import '../models/dispatch.dart';
 import '../services/api_service.dart';
+import '../services/dispatch_filter_service.dart';
 import 'dispatch_detail_screen.dart';
 import 'driver_preferences_screen.dart';
 
@@ -17,7 +18,7 @@ class DispatchListScreen extends StatefulWidget {
 
 class _DispatchListScreenState extends State<DispatchListScreen> {
   final ApiService _api = ApiService();
-  Map<String, dynamic>? _preferences;
+  FilterParams? _filterParams;
 
   @override
   void initState() {
@@ -33,7 +34,7 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
       final response = await _api.getDriverPreferences();
       if (response.data['success'] == true) {
         setState(() {
-          _preferences = response.data['data'];
+          _filterParams = DispatchFilterService.parsePreferences(response.data['data']);
         });
       }
     } catch (e) {
@@ -52,9 +53,21 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
       MaterialPageRoute(builder: (_) => const DriverPreferencesScreen()),
     );
     if (result == true) {
-      // 필터 설정 저장 후 배차 목록도 새로고침
       await _refresh();
     }
+  }
+
+  List<Dispatch> _getFilteredDispatches(List<Dispatch> all) {
+    if (_filterParams == null) return all;
+    return DispatchFilterService.applyFilters(
+      dispatches: all,
+      filterEnabled: _filterParams!.filterEnabled,
+      preferredEquipmentTypes: _filterParams!.preferredEquipmentTypes,
+      preferredRegions: _filterParams!.preferredRegions,
+      baseLatitude: _filterParams!.baseLatitude,
+      baseLongitude: _filterParams!.baseLongitude,
+      maxDistanceKm: _filterParams!.maxDistanceKm,
+    );
   }
 
   @override
@@ -97,7 +110,7 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
             onRefresh: _refresh,
             child: ListView(
               children: [
-                _buildFilterBar(),
+                _buildFilterBar(provider.availableDispatches.length, provider.availableDispatches.length),
                 const SizedBox(height: 100),
                 Center(
                   child: Column(
@@ -122,24 +135,33 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
           );
         }
 
-        if (provider.availableDispatches.isEmpty) {
+        final allDispatches = provider.availableDispatches;
+        final filteredDispatches = _getFilteredDispatches(allDispatches);
+
+        if (filteredDispatches.isEmpty) {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
               children: [
-                _buildFilterBar(),
+                _buildFilterBar(filteredDispatches.length, allDispatches.length),
                 const SizedBox(height: 100),
-                const Center(
+                Center(
                   child: Column(
                     children: [
-                      Icon(Icons.inbox, size: 64, color: Colors.grey),
-                      SizedBox(height: 16),
-                      Text(
-                        '현재 배차 요청이 없습니다',
-                        style: TextStyle(color: Colors.grey),
+                      Icon(
+                        _filterParams?.filterEnabled == true ? Icons.filter_list_off : Icons.inbox,
+                        size: 64,
+                        color: Colors.grey,
                       ),
-                      SizedBox(height: 8),
+                      const SizedBox(height: 16),
                       Text(
+                        _filterParams?.filterEnabled == true
+                            ? '필터 조건에 맞는 배차가 없습니다'
+                            : '현재 배차 요청이 없습니다',
+                        style: const TextStyle(color: Colors.grey),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
                         '당겨서 새로고침',
                         style: TextStyle(color: Colors.grey, fontSize: 12),
                       ),
@@ -155,13 +177,13 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
           onRefresh: _refresh,
           child: Column(
             children: [
-              _buildFilterBar(),
+              _buildFilterBar(filteredDispatches.length, allDispatches.length),
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: provider.availableDispatches.length,
+                  itemCount: filteredDispatches.length,
                   itemBuilder: (context, index) {
-                    final dispatch = provider.availableDispatches[index];
+                    final dispatch = filteredDispatches[index];
                     return _DispatchCard(dispatch: dispatch);
                   },
                 ),
@@ -173,11 +195,13 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
     );
   }
 
-  Widget _buildFilterBar() {
-    final equipmentTypes = _preferences?['preferredEquipmentTypes'] as List<dynamic>? ?? [];
-    final regions = _preferences?['preferredRegions'] as List<dynamic>? ?? [];
+  Widget _buildFilterBar(int filteredCount, int totalCount) {
+    final isActive = _filterParams?.filterEnabled == true;
+    final equipmentTypes = _filterParams?.preferredEquipmentTypes ?? [];
+    final regions = _filterParams?.preferredRegions ?? [];
 
-    final hasActiveFilter = equipmentTypes.isNotEmpty || regions.isNotEmpty;
+    final hasActiveFilter = isActive && (equipmentTypes.isNotEmpty || regions.isNotEmpty ||
+        (_filterParams?.baseLatitude != null && _filterParams?.baseLongitude != null));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -200,7 +224,7 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
             Expanded(
               child: hasActiveFilter
                   ? Text(
-                      _buildFilterSummary(equipmentTypes, regions),
+                      '$filteredCount/$totalCount건 · ${_buildFilterSummary(equipmentTypes, regions)}',
                       style: const TextStyle(fontSize: 13, color: Colors.blue),
                       overflow: TextOverflow.ellipsis,
                     )
@@ -220,7 +244,7 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
     );
   }
 
-  String _buildFilterSummary(List<dynamic> equipmentTypes, List<dynamic> regions) {
+  String _buildFilterSummary(List<String> equipmentTypes, List<String> regions) {
     final parts = <String>[];
 
     if (equipmentTypes.isNotEmpty) {
@@ -245,10 +269,14 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
 
     if (regions.isNotEmpty) {
       if (regions.length <= 2) {
-        parts.add(regions.join(', '));
+        parts.add(regions.map((r) => DispatchFilterService.getShortName(r)).join(', '));
       } else {
-        parts.add('${regions.first} 외 ${regions.length - 1}개 지역');
+        parts.add('${DispatchFilterService.getShortName(regions.first)} 외 ${regions.length - 1}개 지역');
       }
+    }
+
+    if (_filterParams?.baseLatitude != null) {
+      parts.add('${_filterParams!.maxDistanceKm}km');
     }
 
     return parts.isEmpty ? '필터 설정됨' : parts.join(' · ');

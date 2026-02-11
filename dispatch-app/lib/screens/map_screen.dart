@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/dispatch_provider.dart';
 import '../models/dispatch.dart';
 import '../services/api_service.dart';
+import '../services/dispatch_filter_service.dart';
 import '../widgets/kakao_map_webview.dart';
 import 'dispatch_detail_screen.dart';
 import 'driver_preferences_screen.dart';
@@ -28,6 +29,8 @@ class _MapScreenState extends State<MapScreen> {
   double? _baseLongitude;
   int _maxDistanceKm = 50;
   bool _filterEnabled = false;
+  List<String> _preferredRegions = [];
+  List<String> _preferredEquipmentTypes = [];
 
   // 거리 측정 모드
   bool _measureMode = false;
@@ -36,6 +39,7 @@ class _MapScreenState extends State<MapScreen> {
 
   // 배차 목록 (OPEN + MATCHED)
   List<Dispatch> _allDispatches = [];
+  List<Dispatch> _filteredDispatches = [];
 
   @override
   void initState() {
@@ -50,6 +54,7 @@ class _MapScreenState extends State<MapScreen> {
     if (!mounted) return;
     await _loadAllDispatches();
     if (!mounted) return;
+    _applyFilters();
     setState(() {
       _isLoading = false;
     });
@@ -58,15 +63,21 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _loadPreferences() async {
     try {
       final response = await _api.getDriverPreferences();
+      debugPrint('[MAP] preferences response: ${response.data}');
       if (response.data['success'] == true) {
-        final data = response.data['data'];
-        _baseLatitude = data['baseLatitude']?.toDouble();
-        _baseLongitude = data['baseLongitude']?.toDouble();
-        _maxDistanceKm = data['maxDistanceKm'] ?? 50;
-        _filterEnabled = data['filterEnabled'] ?? false;
+        final params = DispatchFilterService.parsePreferences(response.data['data']);
+        _baseLatitude = params.baseLatitude;
+        _baseLongitude = params.baseLongitude;
+        _maxDistanceKm = params.maxDistanceKm;
+        _filterEnabled = params.filterEnabled;
+        _preferredRegions = params.preferredRegions;
+        _preferredEquipmentTypes = params.preferredEquipmentTypes;
+        debugPrint('[MAP] loaded: filterEnabled=$_filterEnabled, regions=$_preferredRegions, equipment=$_preferredEquipmentTypes, maxDist=$_maxDistanceKm');
+      } else {
+        debugPrint('[MAP] preferences API returned success=false');
       }
     } catch (e) {
-      debugPrint('선호 설정 로드 오류: $e');
+      debugPrint('[MAP] 선호 설정 로드 오류: $e');
     }
   }
 
@@ -136,6 +147,19 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
+  void _applyFilters() {
+    _filteredDispatches = DispatchFilterService.applyFilters(
+      dispatches: _allDispatches,
+      filterEnabled: _filterEnabled,
+      preferredEquipmentTypes: _preferredEquipmentTypes,
+      preferredRegions: _preferredRegions,
+      baseLatitude: _baseLatitude,
+      baseLongitude: _baseLongitude,
+      maxDistanceKm: _maxDistanceKm,
+    );
+    debugPrint('[MAP] 필터 적용: ${_allDispatches.length}건 → ${_filteredDispatches.length}건 (enabled=$_filterEnabled, regions=$_preferredRegions, equipment=$_preferredEquipmentTypes, baseLat=$_baseLatitude)');
+  }
+
   void _onMapReady() {
     _updateMarkers();
   }
@@ -143,6 +167,9 @@ class _MapScreenState extends State<MapScreen> {
   void _updateMarkers() {
     final mapState = _mapKey.currentState;
     if (mapState == null) return;
+
+    // 필터 적용
+    _applyFilters();
 
     List<WebViewMapMarker> markers = [];
 
@@ -166,8 +193,8 @@ class _MapScreenState extends State<MapScreen> {
       ));
     }
 
-    // 배차 마커들 (좌표 있으면 좌표, 없으면 주소로 지오코딩)
-    for (final dispatch in _allDispatches) {
+    // 필터링된 배차 마커들
+    for (final dispatch in _filteredDispatches) {
       markers.add(WebViewMapMarker(
         id: 'dispatch_${dispatch.id}',
         latitude: dispatch.latitude,
@@ -204,9 +231,10 @@ class _MapScreenState extends State<MapScreen> {
     if (id.startsWith('dispatch_')) {
       final dispatchId = int.tryParse(id.replaceFirst('dispatch_', ''));
       if (dispatchId != null) {
-        final dispatch = _allDispatches.firstWhere(
+        final dispatches = _filteredDispatches.isNotEmpty ? _filteredDispatches : _allDispatches;
+        final dispatch = dispatches.firstWhere(
           (d) => d.id == dispatchId,
-          orElse: () => _allDispatches.first,
+          orElse: () => dispatches.first,
         );
         _showDispatchBottomSheet(dispatch);
       }
@@ -295,11 +323,13 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _refresh() async {
-    setState(() => _isLoading = true);
     await _loadPreferences();
     await _loadAllDispatches();
-    setState(() => _isLoading = false);
-    _updateMarkers();
+    _applyFilters();
+    if (mounted) {
+      setState(() {});
+      _updateMarkers();
+    }
   }
 
   Future<void> _openFilterSettings() async {
@@ -502,6 +532,29 @@ class _MapScreenState extends State<MapScreen> {
             ],
           ),
         ),
+        // 필터 상태 배너 (디버그 포함)
+        Positioned(
+          bottom: 16,
+          left: 16,
+          right: 80,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: _filterEnabled ? Colors.blue.shade700 : Colors.grey.shade700,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'F:${_filterEnabled ? "ON" : "OFF"} '
+              '${_filteredDispatches.length}/${_allDispatches.length} '
+              'E:${_preferredEquipmentTypes.join(",")} '
+              'R:${_preferredRegions.join(",")} '
+              'D:${_baseLatitude != null ? "${_maxDistanceKm}km" : "없음"}',
+              style: const TextStyle(color: Colors.white, fontSize: 10),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
         // 측정 모드 안내
         if (_measureMode)
           Positioned(
@@ -557,6 +610,21 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+  String _buildFilterSummary() {
+    List<String> parts = [];
+    if (_baseLatitude != null) {
+      parts.add('${_maxDistanceKm}km 이내');
+    }
+    if (_preferredRegions.isNotEmpty) {
+      final count = _preferredRegions.length;
+      parts.add('지역 ${count}개');
+    }
+    if (_preferredEquipmentTypes.isNotEmpty) {
+      parts.add('장비 ${_preferredEquipmentTypes.length}종');
+    }
+    return parts.isEmpty ? '필터 활성' : parts.join(' / ');
+  }
+
   Widget _buildLegend() {
     return Container(
       padding: const EdgeInsets.all(10),
@@ -578,16 +646,16 @@ class _MapScreenState extends State<MapScreen> {
           _legendItem(Colors.blue, '배차 대기'),
           _legendItem(Colors.orange, '매칭 완료'),
           _legendItem(Colors.amber, '내 위치'),
-          if (_filterEnabled && _baseLatitude != null) ...[
-            _legendItem(Colors.red, '기준 위치'),
-            if (_maxDistanceKm < 9999)
-              Padding(
-                padding: const EdgeInsets.only(left: 18, top: 2),
-                child: Text(
-                  '${_maxDistanceKm}km 범위',
-                  style: TextStyle(fontSize: 10, color: Colors.blue.shade700),
-                ),
+          if (_filterEnabled) ...[
+            if (_baseLatitude != null)
+              _legendItem(Colors.red, '기준 위치'),
+            Padding(
+              padding: const EdgeInsets.only(left: 18, top: 2),
+              child: Text(
+                _buildFilterSummary(),
+                style: TextStyle(fontSize: 10, color: Colors.blue.shade700),
               ),
+            ),
           ],
         ],
       ),
@@ -616,8 +684,12 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Widget _buildDispatchCount() {
-    final openCount = _allDispatches.where((d) => d.status == DispatchStatus.OPEN).length;
-    final matchedCount = _allDispatches.where((d) => d.status == DispatchStatus.MATCHED).length;
+    final displayList = _filteredDispatches;
+    final openCount = displayList.where((d) => d.status == DispatchStatus.OPEN).length;
+    final matchedCount = displayList.where((d) => d.status == DispatchStatus.MATCHED).length;
+    final totalCount = _allDispatches.length;
+    final filteredCount = displayList.length;
+    final isFiltered = _filterEnabled && filteredCount != totalCount;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -635,6 +707,14 @@ class _MapScreenState extends State<MapScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (isFiltered)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '$filteredCount/$totalCount',
+                style: TextStyle(fontSize: 10, color: Colors.blue.shade700),
+              ),
+            ),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [

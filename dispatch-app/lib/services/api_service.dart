@@ -6,7 +6,7 @@ class ApiService {
   // static const String baseUrl = 'http://3.37.75.111:8080/api'; // AWS 서버
   // static const String baseUrl = 'http://10.0.2.2:8080/api'; // Android 에뮬레이터
   // static const String baseUrl = 'http://localhost:8080/api'; // iOS 시뮬레이터
-  static const String baseUrl = 'https://duckfac.store/api'; // 운영 서버
+  static const String baseUrl = 'https://sk.on1.kr/api'; // 운영 서버
 
   late final Dio _dio;
   final FlutterSecureStorage _storage = const FlutterSecureStorage(

@@ -42,6 +42,7 @@ public class DispatchService {
     private final PartnershipRepository partnershipRepository;
     private final NotificationService notificationService;
     private final PdfGenerationService pdfGenerationService;
+    private final KakaoGeocodingService kakaoGeocodingService;
 
     // ========== 직원용 API ==========
 
@@ -135,6 +136,20 @@ public class DispatchService {
                 .designatedDriverId(request.getDesignatedDriverId())
                 .status(DispatchRequest.DispatchStatus.OPEN)
                 .build();
+
+        // 좌표가 없으면 카카오 지오코딩으로 자동 변환
+        if (dispatch.getLatitude() == null && dispatch.getSiteAddress() != null) {
+            try {
+                double[] coords = kakaoGeocodingService.geocode(dispatch.getSiteAddress());
+                if (coords != null) {
+                    dispatch.setLatitude(coords[0]);
+                    dispatch.setLongitude(coords[1]);
+                    log.info("Auto-geocoded: {} → [{}, {}]", dispatch.getSiteAddress(), coords[0], coords[1]);
+                }
+            } catch (Exception e) {
+                log.warn("Geocoding failed for address: {}, error: {}", dispatch.getSiteAddress(), e.getMessage());
+            }
+        }
 
         dispatchRequestRepository.save(dispatch);
 

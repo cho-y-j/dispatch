@@ -14,6 +14,9 @@ import com.dispatch.exception.CustomException;
 import com.dispatch.repository.DriverRepository;
 import com.dispatch.security.CustomUserDetails;
 import com.dispatch.dto.rating.RatingResponse;
+import com.dispatch.dto.driver.DriverPreferenceRequest;
+import com.dispatch.dto.driver.DriverPreferenceResponse;
+import com.dispatch.service.DriverPreferenceService;
 import com.dispatch.service.DriverService;
 import com.dispatch.service.RatingService;
 import com.dispatch.service.StatisticsService;
@@ -39,6 +42,7 @@ import java.util.List;
 public class DriverController {
 
     private final DriverService driverService;
+    private final DriverPreferenceService preferenceService;
     private final RatingService ratingService;
     private final StatisticsService statisticsService;
     private final VerifyService verifyService;
@@ -135,6 +139,29 @@ public class DriverController {
 
         DriverStatistics statistics = statisticsService.getMyDriverStatistics(userDetails.getUserId());
         return ResponseEntity.ok(ApiResponse.success(statistics));
+    }
+
+    // ===== 배차 선호 설정 =====
+
+    @GetMapping("/preferences")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "배차 선호 설정 조회", description = "기사 본인의 배차 선호 설정을 조회합니다")
+    public ResponseEntity<ApiResponse<DriverPreferenceResponse>> getPreferences(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        DriverPreferenceResponse response = preferenceService.getPreference(userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PutMapping("/preferences")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "배차 선호 설정 수정", description = "기사 본인의 배차 선호 설정을 수정합니다")
+    public ResponseEntity<ApiResponse<DriverPreferenceResponse>> updatePreferences(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody DriverPreferenceRequest request) {
+
+        DriverPreferenceResponse response = preferenceService.updatePreference(userDetails.getUserId(), request);
+        return ResponseEntity.ok(ApiResponse.success("설정이 저장되었습니다", response));
     }
 
     // ===== 기사 서류 검증 (본인용) =====

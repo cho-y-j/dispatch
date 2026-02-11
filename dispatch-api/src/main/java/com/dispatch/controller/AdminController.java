@@ -15,6 +15,8 @@ import com.dispatch.dto.statistics.DriverStatistics;
 import com.dispatch.entity.Driver;
 import com.dispatch.entity.Warning;
 import com.dispatch.security.CustomUserDetails;
+import com.dispatch.entity.DispatchRequest;
+import com.dispatch.repository.DispatchRequestRepository;
 import com.dispatch.service.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,6 +44,8 @@ public class AdminController {
     private final StatisticsService statisticsService;
     private final SystemSettingService systemSettingService;
     private final DispatchService dispatchService;
+    private final KakaoGeocodingService kakaoGeocodingService;
+    private final DispatchRequestRepository dispatchRequestRepository;
 
     // ==================== 기사 관리 ====================
 
@@ -325,5 +329,41 @@ public class AdminController {
     public ResponseEntity<ApiResponse<WorkReportResponse>> getWorkReportDetail(@PathVariable Long dispatchId) {
         WorkReportResponse report = dispatchService.getWorkReport(dispatchId);
         return ResponseEntity.ok(ApiResponse.success(report));
+    }
+
+    // ==================== 지오코딩 ====================
+
+    @PostMapping("/geocode/backfill")
+    @Operation(summary = "좌표 일괄 변환", description = "좌표가 없는 배차의 주소를 위도/경도로 일괄 변환합니다")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> geocodeBackfill() {
+        List<DispatchRequest> nullCoords = dispatchRequestRepository.findByLatitudeIsNull();
+        int total = nullCoords.size();
+        int success = 0;
+        int failed = 0;
+
+        for (DispatchRequest dispatch : nullCoords) {
+            try {
+                double[] coords = kakaoGeocodingService.geocode(dispatch.getSiteAddress());
+                if (coords != null) {
+                    dispatch.setLatitude(coords[0]);
+                    dispatch.setLongitude(coords[1]);
+                    dispatchRequestRepository.save(dispatch);
+                    success++;
+                } else {
+                    failed++;
+                }
+                // Kakao API rate limit 대응
+                Thread.sleep(50);
+            } catch (Exception e) {
+                failed++;
+            }
+        }
+
+        Map<String, Object> result = Map.of(
+                "total", total,
+                "success", success,
+                "failed", failed
+        );
+        return ResponseEntity.ok(ApiResponse.success("좌표 변환 완료", result));
     }
 }
