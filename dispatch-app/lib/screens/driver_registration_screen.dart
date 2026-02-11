@@ -170,37 +170,9 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
       imageQuality: 85,
     );
     if (pickedFile != null) {
-      // 이미지 크롭
-      final croppedFile = await ImageCropper().cropImage(
-        sourcePath: pickedFile.path,
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: '이미지 자르기',
-            toolbarColor: Theme.of(context).primaryColor,
-            toolbarWidgetColor: Colors.white,
-            initAspectRatio: CropAspectRatioPreset.original,
-            lockAspectRatio: false,
-            aspectRatioPresets: [
-              CropAspectRatioPreset.original,
-              CropAspectRatioPreset.square,
-              CropAspectRatioPreset.ratio3x2,
-              CropAspectRatioPreset.ratio4x3,
-            ],
-          ),
-          IOSUiSettings(
-            title: '이미지 자르기',
-            aspectRatioPresets: [
-              CropAspectRatioPreset.original,
-              CropAspectRatioPreset.square,
-              CropAspectRatioPreset.ratio3x2,
-              CropAspectRatioPreset.ratio4x3,
-            ],
-          ),
-        ],
-      );
-      if (croppedFile != null) {
-        onPicked(File(croppedFile.path));
-      }
+      final file = File(pickedFile.path);
+      if (!mounted) return;
+      _showImagePreview(file, onPicked);
     }
   }
 
@@ -220,9 +192,141 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
       allowedExtensions: ['jpg', 'jpeg', 'png', 'heic'],
     );
     if (result != null && result.files.single.path != null) {
-      final pickedPath = result.files.single.path!;
+      final file = File(result.files.single.path!);
+      if (!mounted) return;
+      _showImagePreview(file, onPicked);
+    }
+  }
+
+  void _showImagePreview(File file, Function(File) onPicked) {
+    showDialog(
+      context: context,
+      useSafeArea: false,
+      builder: (ctx) => Dialog.fullscreen(
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+            title: const Text('사진 확인'),
+            leading: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ),
+          body: Column(
+            children: [
+              Expanded(
+                child: InteractiveViewer(
+                  minScale: 0.5,
+                  maxScale: 4.0,
+                  child: Center(
+                    child: Image.file(file, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.crop),
+                          label: const Text('자르기'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white54),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _cropAndReplace(file, onPicked);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          icon: const Icon(Icons.check),
+                          label: const Text('이대로 사용'),
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            onPicked(file);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showDocumentImageViewer(File file, String title, VoidCallback onReplace) {
+    showDialog(
+      context: context,
+      useSafeArea: false,
+      builder: (ctx) => Dialog.fullscreen(
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+            title: Text(title),
+            leading: IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ),
+          body: Column(
+            children: [
+              Expanded(
+                child: InteractiveViewer(
+                  minScale: 0.5,
+                  maxScale: 4.0,
+                  child: Center(
+                    child: Image.file(file, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('사진 교체'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        onReplace();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _cropAndReplace(File file, Function(File) onResult) async {
+    try {
       final croppedFile = await ImageCropper().cropImage(
-        sourcePath: pickedPath,
+        sourcePath: file.path,
         uiSettings: [
           AndroidUiSettings(
             toolbarTitle: '이미지 자르기',
@@ -249,7 +353,13 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
         ],
       );
       if (croppedFile != null) {
-        onPicked(File(croppedFile.path));
+        onResult(File(croppedFile.path));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('이미지 처리 중 오류가 발생했습니다')),
+        );
       }
     }
   }
@@ -689,17 +799,36 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
 
   // ========== Step 3: 고소작업차 서류 업로드 ==========
 
+  bool _isVehicleRegOcrLoading = false;
+
   Future<void> _uploadEquipmentDocument(String docType, File file) async {
+    if (docType == 'REGISTRATION') {
+      setState(() => _isVehicleRegOcrLoading = true);
+    }
     try {
       final response = await _apiService.uploadAndExtractDocument('EQUIPMENT_$docType', file.path);
       final data = response.data;
       if (data['success'] == true && data['data'] != null) {
         final fileKey = data['data']['fileKey'] as String?;
+        final extracted = data['data']['extractedFields'] as Map<String, dynamic>? ?? {};
 
         setState(() {
           switch (docType) {
             case 'REGISTRATION':
               _vehicleRegistrationFileKey = fileKey;
+              // OCR 결과로 장비 정보 자동입력
+              if (extracted['vehicleNumber'] != null && _vehicleNumberController.text.isEmpty) {
+                _vehicleNumberController.text = extracted['vehicleNumber'];
+              }
+              if (extracted['modelName'] != null && _equipmentModelController.text.isEmpty) {
+                _equipmentModelController.text = extracted['modelName'];
+              }
+              if (extracted['productionYear'] != null && _productionYearController.text.isEmpty) {
+                _productionYearController.text = extracted['productionYear'].toString();
+              }
+              if (extracted['registrationDate'] != null && _registrationDateController.text.isEmpty) {
+                _registrationDateController.text = extracted['registrationDate'];
+              }
               break;
             case 'INSURANCE':
               _insuranceFileKey = fileKey;
@@ -714,8 +843,11 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
         });
       }
     } catch (e) {
-      // 업로드 실패해도 로컬 파일은 유지
       debugPrint('[DriverRegistration] Equipment document upload failed: $e');
+    } finally {
+      if (docType == 'REGISTRATION') {
+        setState(() => _isVehicleRegOcrLoading = false);
+      }
     }
   }
 
@@ -1470,6 +1602,27 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
         ),
         const SizedBox(height: 16),
 
+        // 고소작업차: 자동차 등록증 (장비 종류 바로 밑)
+        if (isHighLiftTruck) ...[
+          _buildEquipmentDocUploader(
+            title: '자동차 등록증',
+            icon: Icons.directions_car,
+            file: _vehicleRegistrationFile,
+            fileKey: _vehicleRegistrationFileKey,
+            isLoading: _isVehicleRegOcrLoading,
+            onTap: () => _showFilePickerOptions((file) {
+              setState(() => _vehicleRegistrationFile = file);
+              _uploadEquipmentDocument('REGISTRATION', file);
+            }),
+          ),
+          if (_isVehicleRegOcrLoading)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('자동차 등록증 분석 중... 차량번호, 연식 등이 자동 입력됩니다.', style: TextStyle(fontSize: 12, color: Colors.blue)),
+            ),
+          const SizedBox(height: 16),
+        ],
+
         // 모델명
         TextFormField(
           controller: _equipmentModelController,
@@ -1534,19 +1687,6 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
             style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 16),
-
-          // 자동차 등록증
-          _buildEquipmentDocUploader(
-            title: '자동차 등록증',
-            icon: Icons.directions_car,
-            file: _vehicleRegistrationFile,
-            fileKey: _vehicleRegistrationFileKey,
-            onTap: () => _showFilePickerOptions((file) {
-              setState(() => _vehicleRegistrationFile = file);
-              _uploadEquipmentDocument('REGISTRATION', file);
-            }),
-          ),
-          const SizedBox(height: 12),
 
           // 보험
           _buildEquipmentDocUploader(
@@ -1656,6 +1796,71 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
       );
     }
 
+    final isImage = hasFile && (file.path.endsWith('.jpg') || file.path.endsWith('.jpeg') || file.path.endsWith('.png') || file.path.endsWith('.heic'));
+
+    // 이미지가 있으면 미리보기 표시
+    if (hasFile && isImage) {
+      return GestureDetector(
+        onTap: () => _showDocumentImageViewer(file, title, onTap),
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: isUploaded ? Colors.green.shade400 : Colors.blue.shade300,
+              width: isUploaded ? 2 : 1,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              // 헤더
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(icon, color: isUploaded ? Colors.green : Colors.blue, size: 20),
+                    const SizedBox(width: 8),
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    const Spacer(),
+                    if (isUploaded)
+                      const Icon(Icons.check_circle, color: Colors.green, size: 20)
+                    else
+                      Icon(Icons.cloud_upload, color: Colors.blue.shade400, size: 20),
+                  ],
+                ),
+              ),
+              // 이미지 미리보기
+              ClipRRect(
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(12),
+                  bottomRight: Radius.circular(12),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 200),
+                  child: Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      Image.file(file, fit: BoxFit.contain, width: double.infinity),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        color: Colors.black54,
+                        child: const Text(
+                          '탭하여 크게 보기',
+                          style: TextStyle(color: Colors.white, fontSize: 11),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // PDF이거나 파일 없을 때 → 기존 스타일 (제목만)
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -1942,9 +2147,18 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GestureDetector(
-          onTap: isLoading ? null : onTap,
+          onTap: isLoading
+              ? null
+              : (file != null && isImage)
+                  ? () => _showDocumentImageViewer(file, title, onTap)
+                  : onTap,
           child: Container(
-            height: file != null ? (isImage ? 180 : 80) : 120,
+            constraints: (file != null && isImage)
+                ? const BoxConstraints(minHeight: 100, maxHeight: 250)
+                : BoxConstraints(
+                    minHeight: file != null ? 80 : 120,
+                    maxHeight: file != null ? 80 : 120,
+                  ),
             width: double.infinity,
             decoration: BoxDecoration(
               border: Border.all(
@@ -1970,21 +2184,23 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(8),
                             child: Stack(
-                              fit: StackFit.expand,
+                              alignment: Alignment.bottomCenter,
                               children: [
-                                Image.file(file, fit: BoxFit.cover),
-                                Positioned(
-                                  bottom: 0,
-                                  left: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                                Image.file(file, fit: BoxFit.contain, width: double.infinity),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                                  decoration: const BoxDecoration(
                                     color: Colors.black54,
-                                    child: Text(
-                                      '탭하여 다시 선택',
-                                      style: const TextStyle(color: Colors.white, fontSize: 11),
-                                      textAlign: TextAlign.center,
+                                    borderRadius: BorderRadius.only(
+                                      bottomLeft: Radius.circular(8),
+                                      bottomRight: Radius.circular(8),
                                     ),
+                                  ),
+                                  child: const Text(
+                                    '탭하여 크게 보기',
+                                    style: TextStyle(color: Colors.white, fontSize: 11),
+                                    textAlign: TextAlign.center,
                                   ),
                                 ),
                               ],

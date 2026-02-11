@@ -66,18 +66,21 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
     return '$baseUrl$url';
   }
 
-  Color _getResultColor(String? result) {
+  Color _getResultColor(String? result, {bool hasFile = false}) {
     switch (result) {
       case 'VALID':
         return Colors.green;
       case 'INVALID':
         return Colors.red;
+      case 'PENDING':
+      case 'UNKNOWN':
+        return Colors.blue;
       default:
-        return Colors.orange;
+        return hasFile ? Colors.blue : Colors.orange;
     }
   }
 
-  String _getResultText(String? result) {
+  String _getResultText(String? result, {bool hasFile = false}) {
     switch (result) {
       case 'VALID':
         return '유효';
@@ -85,8 +88,10 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
         return '무효';
       case 'UNKNOWN':
         return '확인 대기';
+      case 'PENDING':
+        return '제출 완료 (검토 중)';
       default:
-        return '미제출';
+        return hasFile ? '제출 완료' : '미제출';
     }
   }
 
@@ -209,13 +214,14 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
                     final fileUrl = verification?['documentFileUrl'] as String?;
                     final verifiedAt = verification?['verifiedAt'] as String?;
                     final resolvedUrl = _resolveFileUrl(fileUrl);
+                    final hasFile = fileUrl != null && fileUrl.isNotEmpty;
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
-                          color: _getResultColor(result).withOpacity(0.3),
+                          color: _getResultColor(result, hasFile: hasFile).withOpacity(0.3),
                         ),
                       ),
                       child: InkWell(
@@ -250,13 +256,13 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
                                         Icon(
                                           _getResultIcon(result),
                                           size: 16,
-                                          color: _getResultColor(result),
+                                          color: _getResultColor(result, hasFile: hasFile),
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          _getResultText(result),
+                                          _getResultText(result, hasFile: hasFile),
                                           style: TextStyle(
-                                            color: _getResultColor(result),
+                                            color: _getResultColor(result, hasFile: hasFile),
                                             fontSize: 13,
                                             fontWeight: FontWeight.w500,
                                           ),
