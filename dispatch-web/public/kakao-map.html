@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  * { margin: 0; padding: 0; }
+  html, body, #map { width: 100%; height: 100%; overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=b256aadcae01d73437bd117f8162382f&libraries=services&autoload=false"></script>
+<script>
+var map;
+var markers = [];
+var geocoder;
+var initLat = 37.5665;
+var initLng = 126.9780;
+var initZoom = 13;
+
+// URL 파라미터 파싱
+var params = new URLSearchParams(window.location.search);
+if (params.get('lat')) initLat = parseFloat(params.get('lat'));
+if (params.get('lng')) initLng = parseFloat(params.get('lng'));
+if (params.get('zoom')) initZoom = parseInt(params.get('zoom'));
+
+kakao.maps.load(function() {
+  var container = document.getElementById('map');
+  var options = {
+    center: new kakao.maps.LatLng(initLat, initLng),
+    level: initZoom
+  };
+  map = new kakao.maps.Map(container, options);
+  geocoder = new kakao.maps.services.Geocoder();
+
+  kakao.maps.event.addListener(map, 'click', function(mouseEvent) {
+    var latlng = mouseEvent.latLng;
+    sendToFlutter({
+      type: 'mapTap',
+      latitude: latlng.getLat(),
+      longitude: latlng.getLng()
+    });
+  });
+
+  sendToFlutter({ type: 'mapReady' });
+});
+
+function sendToFlutter(data) {
+  if (window.FlutterBridge) {
+    FlutterBridge.postMessage(JSON.stringify(data));
+  }
+}
+
+function moveCamera(lat, lng, level) {
+  if (!map) return;
+  map.setCenter(new kakao.maps.LatLng(lat, lng));
+  if (level) map.setLevel(level);
+}
+
+function clearMarkers() {
+  for (var i = 0; i < markers.length; i++) {
+    markers[i].setMap(null);
+  }
+  markers = [];
+}
+
+function addMarkerToMap(id, lat, lng, color, label) {
+  var position = new kakao.maps.LatLng(lat, lng);
+  var size = (id === 'current_location') ? 14 : 12;
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (size*2) + '" height="' + (size*2) + '">'
+    + '<circle cx="' + size + '" cy="' + size + '" r="' + (size-2) + '" fill="' + color + '" stroke="white" stroke-width="2"/>'
+    + '</svg>';
+  var imgSrc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+
+  var markerImage = new kakao.maps.MarkerImage(
+    imgSrc,
+    new kakao.maps.Size(size*2, size*2),
+    { offset: new kakao.maps.Point(size, size) }
+  );
+
+  var marker = new kakao.maps.Marker({
+    position: position,
+    image: markerImage,
+    map: map,
+    clickable: true
+  });
+
+  marker._id = id;
+  marker._lat = lat;
+  marker._lng = lng;
+
+  kakao.maps.event.addListener(marker, 'click', function() {
+    sendToFlutter({
+      type: 'markerTap',
+      id: marker._id,
+      latitude: marker._lat,
+      longitude: marker._lng
+    });
+  });
+
+  markers.push(marker);
+}
+
+function setMarkers(markerData) {
+  clearMarkers();
+  for (var i = 0; i < markerData.length; i++) {
+    var m = markerData[i];
+    if (m.latitude && m.longitude) {
+      var color = getMarkerColor(m.id, m.status);
+      addMarkerToMap(m.id, m.latitude, m.longitude, color, m.label || '');
+    }
+  }
+}
+
+function setMarkersWithGeocode(markerData) {
+  clearMarkers();
+  for (var i = 0; i < markerData.length; i++) {
+    (function(m) {
+      if (m.latitude && m.longitude) {
+        var color = getMarkerColor(m.id, m.status);
+        addMarkerToMap(m.id, m.latitude, m.longitude, color, m.label || '');
+      } else if (m.address && geocoder) {
+        geocoder.addressSearch(m.address, function(result, status) {
+          if (status === kakao.maps.services.Status.OK && result.length > 0) {
+            var lat = parseFloat(result[0].y);
+            var lng = parseFloat(result[0].x);
+            var color = getMarkerColor(m.id, m.status);
+            addMarkerToMap(m.id, lat, lng, color, m.label || '');
+          }
+        });
+      }
+    })(markerData[i]);
+  }
+}
+
+function getMarkerColor(id, status) {
+  if (id === 'current_location') return '#FFC107';
+  if (id === 'base_location') return '#F44336';
+  if (status === 'MATCHED') return '#FF9800';
+  return '#2196F3';
+}
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/dispatch_provider.dart';
 import '../models/dispatch.dart';
 import '../services/api_service.dart';
-import '../widgets/native_kakao_map.dart';
+import '../widgets/kakao_map_webview.dart';
 import 'dispatch_detail_screen.dart';
 import 'driver_preferences_screen.dart';
 
@@ -18,7 +18,7 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   final ApiService _api = ApiService();
-  final GlobalKey<NativeKakaoMapState> _mapKey = GlobalKey();
+  final GlobalKey<KakaoMapWebViewState> _mapKey = GlobalKey();
   Position? _currentPosition;
   bool _isLoading = true;
   String? _errorMessage;
@@ -119,31 +119,20 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _loadAllDispatches() async {
     try {
-      await context.read<DispatchProvider>().loadAvailableDispatches(
-        latitude: _currentPosition?.latitude,
-        longitude: _currentPosition?.longitude,
-      );
-
-      final openDispatches = context.read<DispatchProvider>().availableDispatches;
-
-      try {
-        final response = await _api.getAllDispatches();
-        if (response.data['success'] == true) {
-          final List<dynamic> data = response.data['data'] ?? [];
-          final allFromApi = data.map((d) => Dispatch.fromJson(d)).toList();
-
-          _allDispatches = allFromApi.where((d) =>
-            d.status == DispatchStatus.OPEN ||
-            d.status == DispatchStatus.MATCHED
-          ).toList();
-        } else {
-          _allDispatches = openDispatches;
-        }
-      } catch (e) {
-        _allDispatches = openDispatches;
+      // 지도용: 위치 필터 없이 전체 OPEN 배차 로드 (DB 좌표 NULL이면 Haversine 필터에서 제외되므로)
+      final response = await _api.getAvailableDispatches();
+      if (response.data['success'] == true) {
+        final List<dynamic> data = response.data['data'] ?? [];
+        _allDispatches = data.map((d) => Dispatch.fromJson(d)).toList();
+        debugPrint('지도 배차 로드: ${_allDispatches.length}건');
       }
     } catch (e) {
       debugPrint('배차 목록 로드 오류: $e');
+      // fallback: provider 통해서라도 로드
+      try {
+        await context.read<DispatchProvider>().loadAvailableDispatches();
+        _allDispatches = context.read<DispatchProvider>().availableDispatches;
+      } catch (_) {}
     }
   }
 
@@ -155,28 +144,49 @@ class _MapScreenState extends State<MapScreen> {
     final mapState = _mapKey.currentState;
     if (mapState == null) return;
 
-    List<MapMarker> markers = [];
+    List<WebViewMapMarker> markers = [];
 
     // 현재 위치 마커
     if (_currentPosition != null) {
-      markers.add(MapMarker(
+      markers.add(WebViewMapMarker(
         id: 'current_location',
         latitude: _currentPosition!.latitude,
         longitude: _currentPosition!.longitude,
+        status: 'CURRENT',
       ));
     }
 
-    // 배차 마커들
+    // 기준 위치 마커
+    if (_filterEnabled && _baseLatitude != null && _baseLongitude != null) {
+      markers.add(WebViewMapMarker(
+        id: 'base_location',
+        latitude: _baseLatitude,
+        longitude: _baseLongitude,
+        status: 'BASE',
+      ));
+    }
+
+    // 배차 마커들 (좌표 있으면 좌표, 없으면 주소로 지오코딩)
     for (final dispatch in _allDispatches) {
-      if (dispatch.latitude == null || dispatch.longitude == null) continue;
-      markers.add(MapMarker(
+      markers.add(WebViewMapMarker(
         id: 'dispatch_${dispatch.id}',
-        latitude: dispatch.latitude!,
-        longitude: dispatch.longitude!,
+        latitude: dispatch.latitude,
+        longitude: dispatch.longitude,
+        address: dispatch.siteAddress,
+        status: dispatch.status.name,
+        label: dispatch.equipmentTypeName,
       ));
     }
 
-    mapState.setMarkers(markers);
+    // 좌표 없는 마커가 있으면 지오코딩 포함 버전 사용
+    final hasGeocodeNeeded = markers.any((m) =>
+      (m.latitude == null || m.longitude == null) && m.address != null);
+
+    if (hasGeocodeNeeded) {
+      mapState.setMarkersWithGeocode(markers);
+    } else {
+      mapState.setMarkers(markers);
+    }
   }
 
   void _onMapTap(double lat, double lng) {
@@ -411,7 +421,7 @@ class _MapScreenState extends State<MapScreen> {
 
     return Stack(
       children: [
-        NativeKakaoMap(
+        KakaoMapWebView(
           key: _mapKey,
           latitude: lat,
           longitude: lng,
