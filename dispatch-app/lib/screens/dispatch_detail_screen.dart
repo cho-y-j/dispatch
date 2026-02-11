@@ -329,7 +329,9 @@ class DispatchDetailScreen extends StatelessWidget {
   }
 
   Widget _buildActionButton(BuildContext context, DispatchProvider provider, Dispatch dispatch) {
-    final loading = provider.isLoading;
+    if (provider.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
     // 배차 상태에 따른 버튼
     if (dispatch.status == DispatchStatus.OPEN) {
@@ -384,19 +386,17 @@ class DispatchDetailScreen extends StatelessWidget {
         return Column(
           children: [
             ElevatedButton(
-              onPressed: loading ? null : () => _acceptDispatch(context, provider, dispatch.id),
+              onPressed: () => _acceptDispatch(context, provider, dispatch.id),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 backgroundColor: Colors.green,
                 minimumSize: const Size(double.infinity, 50),
               ),
-              child: loading
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text('배차 수락', style: TextStyle(fontSize: 16, color: Colors.white)),
+              child: const Text('배차 수락', style: TextStyle(fontSize: 16, color: Colors.white)),
             ),
             const SizedBox(height: 12),
             OutlinedButton(
-              onPressed: loading ? null : () => _rejectPreferredDispatch(context, provider, dispatch.id),
+              onPressed: () => _rejectPreferredDispatch(context, provider, dispatch.id),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 minimumSize: const Size(double.infinity, 50),
@@ -410,14 +410,12 @@ class DispatchDetailScreen extends StatelessWidget {
       }
 
       return ElevatedButton(
-        onPressed: loading ? null : () => _acceptDispatch(context, provider, dispatch.id),
+        onPressed: () => _acceptDispatch(context, provider, dispatch.id),
         style: ElevatedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 16),
           backgroundColor: Colors.green,
         ),
-        child: loading
-            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-            : const Text('배차 수락', style: TextStyle(fontSize: 16, color: Colors.white)),
+        child: const Text('배차 수락', style: TextStyle(fontSize: 16, color: Colors.white)),
       );
     }
 
@@ -425,41 +423,33 @@ class DispatchDetailScreen extends StatelessWidget {
       switch (dispatch.match!.status) {
         case MatchStatus.ACCEPTED:
           return ElevatedButton(
-            onPressed: loading ? null : () => _updateStatus(context, provider, dispatch.id, 'depart'),
+            onPressed: () => _updateStatus(context, provider, dispatch.id, 'depart'),
             style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-            child: loading
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('출발하기', style: TextStyle(fontSize: 16)),
+            child: const Text('출발하기', style: TextStyle(fontSize: 16)),
           );
         case MatchStatus.EN_ROUTE:
           return ElevatedButton(
-            onPressed: loading ? null : () => _updateStatus(context, provider, dispatch.id, 'arrive'),
+            onPressed: () => _updateStatus(context, provider, dispatch.id, 'arrive'),
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
               backgroundColor: Colors.orange,
             ),
-            child: loading
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Text('현장 도착', style: TextStyle(fontSize: 16, color: Colors.white)),
+            child: const Text('현장 도착', style: TextStyle(fontSize: 16, color: Colors.white)),
           );
         case MatchStatus.ARRIVED:
           return ElevatedButton(
-            onPressed: loading ? null : () => _updateStatus(context, provider, dispatch.id, 'start'),
+            onPressed: () => _updateStatus(context, provider, dispatch.id, 'start'),
             style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-            child: loading
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('작업 시작', style: TextStyle(fontSize: 16)),
+            child: const Text('작업 시작', style: TextStyle(fontSize: 16)),
           );
         case MatchStatus.WORKING:
           return ElevatedButton(
-            onPressed: loading ? null : () => _updateStatus(context, provider, dispatch.id, 'complete'),
+            onPressed: () => _updateStatus(context, provider, dispatch.id, 'complete'),
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
               backgroundColor: Colors.blue,
             ),
-            child: loading
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Text('작업 완료', style: TextStyle(fontSize: 16, color: Colors.white)),
+            child: const Text('작업 완료', style: TextStyle(fontSize: 16, color: Colors.white)),
           );
         case MatchStatus.COMPLETED:
           return _WorkPhotoSection(dispatch: dispatch);
@@ -606,7 +596,7 @@ class _WorkPhotoSectionState extends State<_WorkPhotoSection> {
   Future<void> _pickAndUpload(ImageSource source) async {
     final picker = ImagePicker();
     final picked = await picker.pickImage(source: source, imageQuality: 80, maxWidth: 1200);
-    if (picked == null || !mounted) return;
+    if (picked == null) return;
 
     setState(() => _uploading = true);
     final provider = context.read<DispatchProvider>();

@@ -40,9 +40,33 @@ public class EquipmentService {
         return driverGroup;
     }
 
+    private DriverGroup getOrCreateDriverGroupForUser(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+        DriverGroup driverGroup = user.getDriverGroup();
+        if (driverGroup == null) {
+            driverGroup = DriverGroup.builder()
+                    .name(user.getName() + " 운송")
+                    .verificationStatus(DriverGroup.VerificationStatus.PENDING)
+                    .status(DriverGroup.DriverGroupStatus.PENDING)
+                    .build();
+            driverGroupRepository.save(driverGroup);
+            user.setDriverGroup(driverGroup);
+            user.setOrgRole(User.OrgRole.MASTER);
+            userRepository.save(user);
+            log.info("Auto-created DriverGroup for user: userId={}, groupId={}", userId, driverGroup.getId());
+        }
+        return driverGroup;
+    }
+
     @Transactional(readOnly = true)
     public List<DriverResponse.EquipmentInfo> getMyEquipments(Long userId) {
-        DriverGroup driverGroup = getDriverGroupForUser(userId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+        DriverGroup driverGroup = user.getDriverGroup();
+        if (driverGroup == null) {
+            return List.of();
+        }
 
         return equipmentRepository.findByDriverGroup(driverGroup).stream()
                 .map(this::toEquipmentInfo)
@@ -54,7 +78,7 @@ public class EquipmentService {
                                                       String model, String tonnage,
                                                       Double maxHeight, String vehicleNumber,
                                                       Integer productionYear, java.time.LocalDate registrationDate) {
-        DriverGroup driverGroup = getDriverGroupForUser(userId);
+        DriverGroup driverGroup = getOrCreateDriverGroupForUser(userId);
 
         Equipment equipment = Equipment.builder()
                 .driverGroup(driverGroup)

@@ -170,6 +170,53 @@ public class DriverService {
     }
 
     @Transactional
+    public DriverResponse updateProfile(Long userId, String businessRegistrationNumber,
+                                         String businessName, String driverLicenseNumber) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        Driver driver = driverRepository.findByUserId(userId).orElse(null);
+        if (driver == null) {
+            driver = Driver.builder()
+                    .user(user)
+                    .verificationStatus(Driver.VerificationStatus.PENDING)
+                    .isActive(false)
+                    .build();
+            driverRepository.save(driver);
+        }
+
+        if (driverLicenseNumber != null && !driverLicenseNumber.isEmpty()) {
+            driver.setDriverLicenseNumber(driverLicenseNumber);
+        }
+
+        // DriverGroup 처리
+        DriverGroup driverGroup = user.getDriverGroup();
+        if (driverGroup == null) {
+            driverGroup = DriverGroup.builder()
+                    .name(businessName != null ? businessName : user.getName() + " 운송")
+                    .businessRegistrationNumber(businessRegistrationNumber)
+                    .businessName(businessName)
+                    .verificationStatus(DriverGroup.VerificationStatus.PENDING)
+                    .status(DriverGroup.DriverGroupStatus.PENDING)
+                    .build();
+            driverGroupRepository.save(driverGroup);
+            user.setDriverGroup(driverGroup);
+            user.setOrgRole(User.OrgRole.MASTER);
+            userRepository.save(user);
+        } else {
+            if (businessRegistrationNumber != null && !businessRegistrationNumber.isEmpty()) {
+                driverGroup.setBusinessRegistrationNumber(businessRegistrationNumber);
+            }
+            if (businessName != null && !businessName.isEmpty()) {
+                driverGroup.setBusinessName(businessName);
+            }
+        }
+
+        log.info("Driver profile updated: userId={}", userId);
+        return DriverResponse.from(driver);
+    }
+
+    @Transactional
     public DriverResponse updateLocation(Long userId, LocationUpdateRequest request) {
         Driver driver = getDriverByUserId(userId);
 

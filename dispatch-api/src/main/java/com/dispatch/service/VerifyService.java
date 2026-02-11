@@ -197,6 +197,16 @@ public class VerifyService {
                     }
                     break;
                 }
+                case HEALTH_CHECK:
+                case EQUIPMENT_REGISTRATION:
+                case EQUIPMENT_INSURANCE:
+                case EQUIPMENT_NDT:
+                case EQUIPMENT_SAFETY: {
+                    result = DriverVerification.VerificationResult.PENDING;
+                    message = "서류 제출 완료 (관리자 검토 대기)";
+                    reasonCode = "FILE_SUBMITTED";
+                    break;
+                }
                 default:
                     message = "지원하지 않는 검증 유형입니다";
                     break;
@@ -206,12 +216,16 @@ public class VerifyService {
             message = "검증 API 호출 실패: " + e.getMessage();
         }
 
+        // fileKey를 documentFilePath로 저장
+        String documentFilePath = request.getFileKey();
+
         DriverVerification verification = DriverVerification.builder()
                 .driver(driver)
                 .verificationType(verificationType)
                 .result(result)
                 .reasonCode(reasonCode)
                 .message(message)
+                .documentFilePath(documentFilePath)
                 .verifiedBy(verifiedByUserId)
                 .build();
 
@@ -219,7 +233,7 @@ public class VerifyService {
         log.info("Verification record created: id={}, driverId={}, type={}, result={}",
                 saved.getId(), driverId, type, result);
 
-        return DriverVerificationResponse.from(saved, null);
+        return DriverVerificationResponse.from(saved, saved.getDocumentFilePath());
     }
 
     private DriverVerification.VerificationResult mapVerifyResult(VerifyResponse.VerifyResult verifyResult) {

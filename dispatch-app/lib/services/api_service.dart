@@ -288,11 +288,6 @@ class ApiService {
     return _dio.get('/dispatches');
   }
 
-  // 작업 코드 조회
-  Future<Response> lookupWorkCode(String code) {
-    return _dio.get('/work-codes/lookup/$code');
-  }
-
   // 발주처용 배차 등록
   Future<Response> createDispatch({
     required String siteAddress,
@@ -310,7 +305,6 @@ class ApiService {
     int? minDriverRating,
     int? minVehicleYear,
     int? preferredDriverId,
-    String? workCode,
   }) {
     return _dio.post('/dispatches', data: {
       'siteAddress': siteAddress,
@@ -328,7 +322,6 @@ class ApiService {
       if (minDriverRating != null) 'minDriverRating': minDriverRating,
       if (minVehicleYear != null) 'minVehicleYear': minVehicleYear,
       if (preferredDriverId != null) 'preferredDriverId': preferredDriverId,
-      if (workCode != null && workCode.isNotEmpty) 'workCode': workCode,
     });
   }
 
@@ -337,9 +330,9 @@ class ApiService {
     return _dio.get('/drivers/available');
   }
 
-  // 지정배차용 승인된 기사 목록 (웹과 동일)
-  Future<Response> getApprovedDriversForDispatch() {
-    return _dio.get('/dispatches/approved-drivers');
+  // 지정 배차용 기사 검색
+  Future<Response> searchDrivers(String keyword) {
+    return _dio.get('/drivers/search', queryParameters: {'keyword': keyword});
   }
 
   // 발주처용 배차 목록
@@ -433,13 +426,6 @@ class ApiService {
   // 발주처 통계
   Future<Response> getCompanyStatistics() {
     return _dio.get('/companies/statistics');
-  }
-
-  Future<Response> uploadProfileImage(String filePath) {
-    final formData = FormData.fromMap({
-      'file': MultipartFile.fromFileSync(filePath),
-    });
-    return _dio.post('/users/profile-image', data: formData);
   }
 
   // 디바이스 토큰 (FCM)
@@ -852,17 +838,5 @@ class ApiService {
 
     debugPrint('[API] updateDriverPreferences 요청 데이터: $data');
     return _dio.put('/drivers/preferences', data: data);
-  }
-
-  // ========== 현장 사진 ==========
-  Future<Response> uploadWorkPhoto(int dispatchId, String filePath) {
-    final formData = FormData.fromMap({
-      'file': MultipartFile.fromFileSync(filePath),
-    });
-    return _dio.post('/dispatches/$dispatchId/photos', data: formData);
-  }
-
-  Future<Response> deleteWorkPhoto(int dispatchId, String photoUrl) {
-    return _dio.delete('/dispatches/$dispatchId/photos', queryParameters: {'photoUrl': photoUrl});
   }
 }

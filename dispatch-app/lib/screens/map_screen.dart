@@ -1,13 +1,13 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import '../config/app_config.dart';
 import '../providers/dispatch_provider.dart';
 import '../models/dispatch.dart';
-import '../services/api_service.dart';
-import '../widgets/native_kakao_map.dart';
 import 'dispatch_detail_screen.dart';
-import 'driver_preferences_screen.dart';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -17,25 +17,10 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> {
-  final ApiService _api = ApiService();
-  final GlobalKey<NativeKakaoMapState> _mapKey = GlobalKey();
+  WebViewController? _webViewController;
   Position? _currentPosition;
   bool _isLoading = true;
   String? _errorMessage;
-
-  // 필터 설정
-  double? _baseLatitude;
-  double? _baseLongitude;
-  int _maxDistanceKm = 50;
-  bool _filterEnabled = false;
-
-  // 거리 측정 모드
-  bool _measureMode = false;
-  List<LatLngPoint> _measurePoints = [];
-  double _totalDistance = 0;
-
-  // 배차 목록 (OPEN + MATCHED)
-  List<Dispatch> _allDispatches = [];
 
   @override
   void initState() {
@@ -44,30 +29,9 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Future<void> _initializeMap() async {
-    await _loadPreferences();
-    if (!mounted) return;
     await _getCurrentLocation();
-    if (!mounted) return;
-    await _loadAllDispatches();
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-    });
-  }
-
-  Future<void> _loadPreferences() async {
-    try {
-      final response = await _api.getDriverPreferences();
-      if (response.data['success'] == true) {
-        final data = response.data['data'];
-        _baseLatitude = data['baseLatitude']?.toDouble();
-        _baseLongitude = data['baseLongitude']?.toDouble();
-        _maxDistanceKm = data['maxDistanceKm'] ?? 50;
-        _filterEnabled = data['filterEnabled'] ?? false;
-      }
-    } catch (e) {
-      debugPrint('선호 설정 로드 오류: $e');
-    }
+    await _loadDispatches();
+    _initWebView();
   }
 
   Future<void> _getCurrentLocation() async {
@@ -76,7 +40,6 @@ class _MapScreenState extends State<MapScreen> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          if (!mounted) return;
           setState(() {
             _errorMessage = '위치 권한이 필요합니다';
             _isLoading = false;
@@ -86,7 +49,6 @@ class _MapScreenState extends State<MapScreen> {
       }
 
       if (permission == LocationPermission.deniedForever) {
-        if (!mounted) return;
         setState(() {
           _errorMessage = '설정에서 위치 권한을 허용해주세요';
           _isLoading = false;
@@ -96,7 +58,6 @@ class _MapScreenState extends State<MapScreen> {
 
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        if (!mounted) return;
         setState(() {
           _errorMessage = '위치 서비스를 활성화해주세요';
           _isLoading = false;
@@ -108,7 +69,6 @@ class _MapScreenState extends State<MapScreen> {
         desiredAccuracy: LocationAccuracy.high,
       );
 
-      if (!mounted) return;
       setState(() {
         _currentPosition = position;
       });
@@ -117,116 +77,151 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
-  Future<void> _loadAllDispatches() async {
+  Future<void> _loadDispatches() async {
     try {
       await context.read<DispatchProvider>().loadAvailableDispatches(
         latitude: _currentPosition?.latitude,
         longitude: _currentPosition?.longitude,
       );
-
-      final openDispatches = context.read<DispatchProvider>().availableDispatches;
-
-      try {
-        final response = await _api.getAllDispatches();
-        if (response.data['success'] == true) {
-          final List<dynamic> data = response.data['data'] ?? [];
-          final allFromApi = data.map((d) => Dispatch.fromJson(d)).toList();
-
-          _allDispatches = allFromApi.where((d) =>
-            d.status == DispatchStatus.OPEN ||
-            d.status == DispatchStatus.MATCHED
-          ).toList();
-        } else {
-          _allDispatches = openDispatches;
-        }
-      } catch (e) {
-        _allDispatches = openDispatches;
-      }
     } catch (e) {
       debugPrint('배차 목록 로드 오류: $e');
     }
   }
 
-  void _onMapReady() {
-    _updateMarkers();
-  }
+  void _initWebView() {
+    final dispatches = context.read<DispatchProvider>().availableDispatches;
+    final html = _generateMapHtml(dispatches);
 
-  void _updateMarkers() {
-    final mapState = _mapKey.currentState;
-    if (mapState == null) return;
+    _webViewController = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'FlutterChannel',
+        onMessageReceived: (message) {
+          _handleMarkerTap(message.message);
+        },
+      )
+      ..loadHtmlString(html);
 
-    List<MapMarker> markers = [];
-
-    // 현재 위치 마커
-    if (_currentPosition != null) {
-      markers.add(MapMarker(
-        id: 'current_location',
-        latitude: _currentPosition!.latitude,
-        longitude: _currentPosition!.longitude,
-      ));
-    }
-
-    // 배차 마커들
-    for (final dispatch in _allDispatches) {
-      if (dispatch.latitude == null || dispatch.longitude == null) continue;
-      markers.add(MapMarker(
-        id: 'dispatch_${dispatch.id}',
-        latitude: dispatch.latitude!,
-        longitude: dispatch.longitude!,
-      ));
-    }
-
-    mapState.setMarkers(markers);
-  }
-
-  void _onMapTap(double lat, double lng) {
-    if (_measureMode) {
-      _addMeasurePoint(lat, lng);
-    }
-  }
-
-  void _onMarkerTap(String id, double lat, double lng) {
-    if (_measureMode) {
-      _addMeasurePoint(lat, lng);
-      return;
-    }
-
-    if (id.startsWith('dispatch_')) {
-      final dispatchId = int.tryParse(id.replaceFirst('dispatch_', ''));
-      if (dispatchId != null) {
-        final dispatch = _allDispatches.firstWhere(
-          (d) => d.id == dispatchId,
-          orElse: () => _allDispatches.first,
-        );
-        _showDispatchBottomSheet(dispatch);
-      }
-    }
-  }
-
-  void _addMeasurePoint(double lat, double lng) {
     setState(() {
-      _measurePoints.add(LatLngPoint(lat, lng));
-
-      if (_measurePoints.length >= 2) {
-        _totalDistance = 0;
-        for (int i = 1; i < _measurePoints.length; i++) {
-          _totalDistance += Geolocator.distanceBetween(
-            _measurePoints[i - 1].latitude,
-            _measurePoints[i - 1].longitude,
-            _measurePoints[i].latitude,
-            _measurePoints[i].longitude,
-          );
-        }
-      }
+      _isLoading = false;
     });
   }
 
-  String _formatDistance(double meters) {
-    if (meters < 1000) {
-      return '${meters.toStringAsFixed(0)}m';
-    } else {
-      return '${(meters / 1000).toStringAsFixed(1)}km';
+  String _generateMapHtml(List<Dispatch> dispatches) {
+    final lat = _currentPosition?.latitude ?? 37.5665;
+    final lng = _currentPosition?.longitude ?? 126.9780;
+
+    final markersJson = dispatches.map((d) => {
+      'id': d.id,
+      'lat': d.latitude,
+      'lng': d.longitude,
+      'title': d.equipmentTypeName,
+      'address': d.siteAddress,
+      'price': d.price?.toStringAsFixed(0) ?? '협의',
+    }).toList();
+
+    return '''
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    * { margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; }
+    #map { width: 100%; height: 100%; }
+    .info-window {
+      padding: 8px;
+      font-size: 12px;
+      line-height: 1.4;
     }
+    .info-title {
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=${AppConfig.kakaoAppKey}&autoload=false"></script>
+  <script>
+    kakao.maps.load(function() {
+      var container = document.getElementById('map');
+      var options = {
+        center: new kakao.maps.LatLng($lat, $lng),
+        level: 5
+      };
+      var map = new kakao.maps.Map(container, options);
+
+      // 현재 위치 마커
+      var currentMarker = new kakao.maps.Marker({
+        map: map,
+        position: new kakao.maps.LatLng($lat, $lng),
+        image: new kakao.maps.MarkerImage(
+          'https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/markerStar.png',
+          new kakao.maps.Size(24, 35)
+        )
+      });
+
+      // 배차 마커들
+      var dispatches = ${jsonEncode(markersJson)};
+      var bounds = new kakao.maps.LatLngBounds();
+      bounds.extend(new kakao.maps.LatLng($lat, $lng));
+
+      dispatches.forEach(function(d) {
+        var position = new kakao.maps.LatLng(d.lat, d.lng);
+        bounds.extend(position);
+
+        var marker = new kakao.maps.Marker({
+          map: map,
+          position: position
+        });
+
+        var infoContent = '<div class="info-window">' +
+          '<div class="info-title">' + d.title + '</div>' +
+          '<div>' + d.address + '</div>' +
+          '<div>' + d.price + '원</div>' +
+          '</div>';
+
+        var infowindow = new kakao.maps.InfoWindow({
+          content: infoContent
+        });
+
+        kakao.maps.event.addListener(marker, 'click', function() {
+          if (window.FlutterChannel) {
+            FlutterChannel.postMessage(d.id.toString());
+          }
+        });
+
+        kakao.maps.event.addListener(marker, 'mouseover', function() {
+          infowindow.open(map, marker);
+        });
+
+        kakao.maps.event.addListener(marker, 'mouseout', function() {
+          infowindow.close();
+        });
+      });
+
+      if (dispatches.length > 0) {
+        map.setBounds(bounds);
+      }
+    });
+  </script>
+</body>
+</html>
+''';
+  }
+
+  void _handleMarkerTap(String dispatchIdStr) {
+    final dispatchId = int.tryParse(dispatchIdStr);
+    if (dispatchId == null) return;
+
+    final dispatches = context.read<DispatchProvider>().availableDispatches;
+    final dispatch = dispatches.firstWhere(
+      (d) => d.id == dispatchId,
+      orElse: () => dispatches.first,
+    );
+    _showDispatchBottomSheet(dispatch);
   }
 
   void _showDispatchBottomSheet(Dispatch dispatch) {
@@ -286,84 +281,8 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _refresh() async {
     setState(() => _isLoading = true);
-    await _loadPreferences();
-    await _loadAllDispatches();
-    setState(() => _isLoading = false);
-    _updateMarkers();
-  }
-
-  Future<void> _openFilterSettings() async {
-    final result = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => const DriverPreferencesScreen()),
-    );
-    if (result == true) {
-      _refresh();
-    }
-  }
-
-  void _toggleMeasureMode() {
-    setState(() {
-      _measureMode = !_measureMode;
-      if (!_measureMode) {
-        _clearMeasure();
-      }
-    });
-
-    if (_measureMode) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('지도를 터치하여 거리를 측정하세요'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  void _clearMeasure() {
-    setState(() {
-      _measurePoints.clear();
-      _totalDistance = 0;
-    });
-  }
-
-  Future<void> _setCurrentAsBase() async {
-    if (_currentPosition == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('현재 위치를 가져올 수 없습니다')),
-      );
-      return;
-    }
-
-    final address = '현재 위치 (${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)})';
-
-    try {
-      await _api.updateDriverPreferences(
-        baseLatitude: _currentPosition!.latitude,
-        baseLongitude: _currentPosition!.longitude,
-        baseAddress: address,
-      );
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('현재 위치가 기준 위치로 설정되었습니다'),
-          backgroundColor: Colors.green,
-        ),
-      );
-      _refresh();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('설정 실패: $e'), backgroundColor: Colors.red),
-      );
-    }
-  }
-
-  void _moveToCurrentLocation() {
-    if (_currentPosition != null) {
-      _mapKey.currentState?.moveCamera(
-        _currentPosition!.latitude,
-        _currentPosition!.longitude,
-      );
-    }
+    await _loadDispatches();
+    _initWebView();
   }
 
   @override
@@ -383,107 +302,38 @@ class _MapScreenState extends State<MapScreen> {
 
     if (_errorMessage != null) {
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.map_outlined, size: 64, color: Colors.grey[400]),
-              const SizedBox(height: 16),
-              Text(
-                _errorMessage!,
-                style: const TextStyle(fontSize: 16),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _initializeMap,
-                child: const Text('다시 시도'),
-              ),
-            ],
-          ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.location_off, size: 64, color: Colors.grey[400]),
+            const SizedBox(height: 16),
+            Text(_errorMessage!, style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _initializeMap,
+              child: const Text('다시 시도'),
+            ),
+          ],
         ),
       );
     }
 
-    final lat = _currentPosition?.latitude ?? 37.5665;
-    final lng = _currentPosition?.longitude ?? 126.9780;
-
     return Stack(
       children: [
-        NativeKakaoMap(
-          key: _mapKey,
-          latitude: lat,
-          longitude: lng,
-          zoomLevel: 13,
-          onMapReady: _onMapReady,
-          onMapTap: _onMapTap,
-          onMarkerTap: _onMarkerTap,
-        ),
+        if (_webViewController != null)
+          WebViewWidget(controller: _webViewController!),
         // 범례
         Positioned(
           top: 16,
           left: 16,
           child: _buildLegend(),
         ),
-        // 배차 개수 표시
-        Positioned(
-          top: 16,
-          right: 16,
-          child: _buildDispatchCount(),
-        ),
         // 컨트롤 버튼들
         Positioned(
           bottom: 16,
           right: 16,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              // 거리 측정 버튼
-              FloatingActionButton.small(
-                heroTag: 'measure',
-                onPressed: _toggleMeasureMode,
-                backgroundColor: _measureMode ? Colors.red : null,
-                child: Icon(
-                  _measureMode ? Icons.close : Icons.straighten,
-                  color: _measureMode ? Colors.white : null,
-                ),
-              ),
-              if (_measureMode) ...[
-                const SizedBox(height: 8),
-                FloatingActionButton.small(
-                  heroTag: 'clearMeasure',
-                  onPressed: _clearMeasure,
-                  backgroundColor: Colors.orange,
-                  child: const Icon(Icons.refresh, color: Colors.white),
-                ),
-              ],
-              const SizedBox(height: 8),
-              // 필터 설정 버튼
-              FloatingActionButton.small(
-                heroTag: 'filter',
-                onPressed: _openFilterSettings,
-                backgroundColor: _filterEnabled ? Colors.blue : null,
-                child: Icon(
-                  Icons.tune,
-                  color: _filterEnabled ? Colors.white : null,
-                ),
-              ),
-              const SizedBox(height: 8),
-              // 현재 위치를 기준으로 설정
-              FloatingActionButton.small(
-                heroTag: 'setBase',
-                onPressed: _setCurrentAsBase,
-                child: const Icon(Icons.my_location),
-              ),
-              const SizedBox(height: 8),
-              // 현재 위치로 이동
-              FloatingActionButton.small(
-                heroTag: 'moveToMe',
-                onPressed: _moveToCurrentLocation,
-                child: const Icon(Icons.gps_fixed),
-              ),
-              const SizedBox(height: 8),
               FloatingActionButton.small(
                 heroTag: 'refresh',
                 onPressed: _refresh,
@@ -492,64 +342,47 @@ class _MapScreenState extends State<MapScreen> {
             ],
           ),
         ),
-        // 측정 모드 안내
-        if (_measureMode)
-          Positioned(
-            top: 80,
-            left: 16,
-            right: 16,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.red.shade200),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.straighten, color: Colors.red.shade700, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '거리 측정 모드 - 지도나 마커를 터치하세요',
-                      style: TextStyle(color: Colors.red.shade700, fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        // 측정 결과 표시
-        if (_measureMode && _measurePoints.length >= 2)
-          Positioned(
-            bottom: 80,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        // 배차 개수 표시
+        Positioned(
+          top: 16,
+          right: 16,
+          child: Consumer<DispatchProvider>(
+            builder: (context, provider, child) {
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.8),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
                 ),
-                child: Text(
-                  '총 거리: ${_formatDistance(_totalDistance)}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.local_shipping, size: 18, color: Colors.green),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${provider.availableDispatches.length}건',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
                 ),
-              ),
-            ),
+              );
+            },
           ),
+        ),
       ],
     );
   }
 
   Widget _buildLegend() {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -565,20 +398,9 @@ class _MapScreenState extends State<MapScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _legendItem(Colors.blue, '배차 대기'),
+          _legendItem(Colors.green, '배차 대기'),
           _legendItem(Colors.orange, '매칭 완료'),
           _legendItem(Colors.amber, '내 위치'),
-          if (_filterEnabled && _baseLatitude != null) ...[
-            _legendItem(Colors.red, '기준 위치'),
-            if (_maxDistanceKm < 9999)
-              Padding(
-                padding: const EdgeInsets.only(left: 18, top: 2),
-                child: Text(
-                  '${_maxDistanceKm}km 범위',
-                  style: TextStyle(fontSize: 10, color: Colors.blue.shade700),
-                ),
-              ),
-          ],
         ],
       ),
     );
@@ -604,55 +426,6 @@ class _MapScreenState extends State<MapScreen> {
       ),
     );
   }
-
-  Widget _buildDispatchCount() {
-    final openCount = _allDispatches.where((d) => d.status == DispatchStatus.OPEN).length;
-    final matchedCount = _allDispatches.where((d) => d.status == DispatchStatus.MATCHED).length;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle)),
-              const SizedBox(width: 4),
-              Text('$openCount건', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.orange, shape: BoxShape.circle)),
-              const SizedBox(width: 4),
-              Text('$matchedCount건', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class LatLngPoint {
-  final double latitude;
-  final double longitude;
-
-  LatLngPoint(this.latitude, this.longitude);
 }
 
 class _DispatchInfoSheet extends StatelessWidget {
@@ -689,17 +462,6 @@ class _DispatchInfoSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final distance = _calculateDistance();
 
-    Color statusColor;
-    String statusText;
-
-    if (dispatch.status == DispatchStatus.MATCHED) {
-      statusColor = Colors.orange;
-      statusText = '매칭 완료';
-    } else {
-      statusColor = Colors.green;
-      statusText = dispatch.statusText;
-    }
-
     return Container(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -711,11 +473,11 @@ class _DispatchInfoSheet extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: statusColor,
+                  color: Colors.green,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  statusText,
+                  dispatch.statusText,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,

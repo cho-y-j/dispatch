@@ -65,6 +65,7 @@ public class DriverVerification {
     public enum VerificationResult {
         VALID,
         INVALID,
+        PENDING,
         UNKNOWN
     }
 }

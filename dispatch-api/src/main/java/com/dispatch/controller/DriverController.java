@@ -13,7 +13,9 @@ import com.dispatch.entity.Driver;
 import com.dispatch.exception.CustomException;
 import com.dispatch.repository.DriverRepository;
 import com.dispatch.security.CustomUserDetails;
+import com.dispatch.dto.rating.RatingResponse;
 import com.dispatch.service.DriverService;
+import com.dispatch.service.RatingService;
 import com.dispatch.service.StatisticsService;
 import com.dispatch.service.VerifyService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,6 +39,7 @@ import java.util.List;
 public class DriverController {
 
     private final DriverService driverService;
+    private final RatingService ratingService;
     private final StatisticsService statisticsService;
     private final VerifyService verifyService;
     private final DriverRepository driverRepository;
@@ -84,6 +87,21 @@ public class DriverController {
 
         DriverResponse response = driverService.getProfile(userDetails.getUserId());
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PutMapping("/profile")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "내 프로필 수정", description = "기사 본인의 프로필 정보를 수정합니다")
+    public ResponseEntity<ApiResponse<DriverResponse>> updateProfile(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody java.util.Map<String, String> request) {
+
+        DriverResponse response = driverService.updateProfile(
+                userDetails.getUserId(),
+                request.get("businessRegistrationNumber"),
+                request.get("businessName"),
+                request.get("driverLicenseNumber"));
+        return ResponseEntity.ok(ApiResponse.success("프로필이 수정되었습니다", response));
     }
 
     @PutMapping("/location")
@@ -173,5 +191,35 @@ public class DriverController {
 
         List<DriverVerificationResponse> response = verifyService.getVerificationHistory(driver.getId());
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    // ===== 내 평가 (기사 본인) =====
+
+    @GetMapping("/me/ratings")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "내 평가 목록", description = "기사 본인이 받은 평가 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<List<RatingResponse>>> getMyRatings(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        Driver driver = driverRepository.findByUserId(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+
+        List<RatingResponse> ratings = ratingService.getRatingsByDriver(driver.getId());
+        return ResponseEntity.ok(ApiResponse.success(ratings));
+    }
+
+    @GetMapping("/me/rating-summary")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "내 평가 요약", description = "기사 본인의 평균 평점과 총 평가 수를 조회합니다")
+    public ResponseEntity<ApiResponse<?>> getMyRatingSummary(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        Driver driver = driverRepository.findByUserId(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+
+        return ResponseEntity.ok(ApiResponse.success(java.util.Map.of(
+                "overallAverageRating", driver.getAverageRating() != null ? driver.getAverageRating() : 0.0,
+                "totalRatingCount", driver.getTotalRatings() != null ? driver.getTotalRatings() : 0
+        )));
     }
 }
