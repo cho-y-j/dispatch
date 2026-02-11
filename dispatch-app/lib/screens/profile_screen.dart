@@ -1,12 +1,81 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
 import '../providers/auth_provider.dart';
 import '../models/user.dart';
+import '../services/api_service.dart';
 import 'driver_registration_screen.dart';
 import 'statistics_screen.dart';
+import 'verification_screen.dart';
+import 'my_vehicle_screen.dart';
+import 'my_documents_screen.dart';
+import 'notification_settings_screen.dart';
+import 'my_ratings_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final ApiService _apiService = ApiService();
+  final ImagePicker _picker = ImagePicker();
+  bool _uploadingImage = false;
+
+  Future<void> _pickAndUploadImage() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('카메라'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('갤러리'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+
+    final picked = await _picker.pickImage(source: source, maxWidth: 512, maxHeight: 512, imageQuality: 80);
+    if (picked == null) return;
+
+    setState(() => _uploadingImage = true);
+    try {
+      final response = await _apiService.uploadProfileImage(picked.path);
+      if (response.data['success'] == true) {
+        final imageUrl = response.data['data']['profileImageUrl'] as String;
+        if (mounted) {
+          final authProvider = context.read<AuthProvider>();
+          final currentUser = authProvider.user;
+          if (currentUser != null) {
+            authProvider.updateUser(currentUser.copyWith(profileImageUrl: imageUrl));
+          }
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('프로필 사진이 변경되었습니다')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('사진 업로드에 실패했습니다')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingImage = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,12 +95,42 @@ class ProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 50,
-                    backgroundColor: Theme.of(context).primaryColor,
-                    child: Text(
-                      user.name.isNotEmpty ? user.name[0] : '?',
-                      style: const TextStyle(fontSize: 36, color: Colors.white),
+                  GestureDetector(
+                    onTap: _uploadingImage ? null : _pickAndUploadImage,
+                    child: Stack(
+                      children: [
+                        CircleAvatar(
+                          radius: 50,
+                          backgroundColor: Theme.of(context).primaryColor,
+                          backgroundImage: user.profileImageUrl != null
+                              ? NetworkImage('https://duckfac.store/uploads/${user.profileImageUrl}')
+                              : null,
+                          child: user.profileImageUrl == null
+                              ? Text(
+                                  user.name.isNotEmpty ? user.name[0] : '?',
+                                  style: const TextStyle(fontSize: 36, color: Colors.white),
+                                )
+                              : null,
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).primaryColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: _uploadingImage
+                                ? const SizedBox(
+                                    width: 14, height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white))
+                                : const Icon(Icons.camera_alt, size: 14, color: Colors.white),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -100,6 +199,20 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  leading: const Icon(Icons.star),
+                  title: const Text('내 평가'),
+                  subtitle: const Text('받은 평가 내역 확인'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MyRatingsScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.description),
                   title: const Text('기사 등록 / 서류 관리'),
                   trailing: const Icon(Icons.chevron_right),
@@ -113,12 +226,54 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.settings),
-                  title: const Text('설정'),
+                  leading: const Icon(Icons.verified_user),
+                  title: const Text('서류 검증'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('설정 화면 (개발 예정)')),
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const VerificationScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.folder_shared),
+                  title: const Text('내 서류'),
+                  subtitle: const Text('제출한 서류 확인 및 검증 현황'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MyDocumentsScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.local_shipping),
+                  title: const Text('내 차량'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MyVehicleScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.notifications),
+                  title: const Text('알림 설정'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const NotificationSettingsScreen(),
+                      ),
                     );
                   },
                 ),

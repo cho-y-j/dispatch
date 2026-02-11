@@ -26,14 +26,18 @@ dependencies:
   # 위치
   geolocator: ^13.0.2
 
-  # 지도 - 카카오맵 (웹뷰 방식)
-  webview_flutter: ^4.4.0
+  # 지도 - 카카오맵 네이티브 SDK (Android PlatformView로 직접 구현)
 
   # 카카오내비 연동
   url_launcher: ^6.2.2
 
-  # 이미지 선택 / 편집
+  # 이미지 선택
   image_picker: ^1.0.7
+
+  # 파일 선택
+  file_picker: ^8.0.0
+
+  # 이미지 크롭
   image_cropper: ^8.0.2
 
   # 전자서명
@@ -49,9 +53,6 @@ dependencies:
   # WebSocket
   stomp_dart_client: ^2.0.0
   web_socket_channel: ^3.0.2
-
-  # 파일 선택
-  file_picker: ^8.0.0
 
   # 유틸
   intl: ^0.20.2

@@ -72,6 +72,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
       ),
       body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
         currentIndex: _currentIndex,
         onTap: (index) {
           setState(() {
@@ -79,6 +80,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
           });
         },
         selectedItemColor: Colors.orange[600],
+        unselectedItemColor: Colors.grey,
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.list_alt),

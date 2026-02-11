@@ -92,7 +92,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final averageRating = (_stats!['averageRating'] ?? 0.0).toDouble();
     final totalRatings = _stats!['totalRatings'] ?? 0;
     final totalEarnings = _stats!['totalEarnings'] ?? 0;
+    final thisMonthEarnings = _stats!['thisMonthEarnings'] ?? 0;
+    final thisMonthDispatches = _stats!['thisMonthDispatches'] ?? 0;
+    final thisMonthCompleted = _stats!['thisMonthCompleted'] ?? 0;
     final grade = _stats!['grade'] ?? 'GRADE_3';
+    final monthlyStats = _stats!['monthlyStats'] as List<dynamic>? ?? [];
 
     return RefreshIndicator(
       onRefresh: _loadStatistics,
@@ -106,6 +110,10 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             _buildGradeCard(grade, averageRating, totalRatings),
             const SizedBox(height: 16),
 
+            // 이번 달 요약
+            _buildThisMonthCard(thisMonthDispatches, thisMonthCompleted, thisMonthEarnings, priceFormat),
+            const SizedBox(height: 16),
+
             // 배차 통계 카드
             _buildDispatchStatsCard(
               totalDispatches,
@@ -116,6 +124,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
             // 수익 카드
             _buildEarningsCard(totalEarnings, priceFormat),
+            const SizedBox(height: 16),
+
+            // 월별 통계 차트
+            if (monthlyStats.isNotEmpty)
+              _buildMonthlyStatsCard(monthlyStats, priceFormat),
             const SizedBox(height: 16),
 
             // 최근 배차 목록
@@ -212,6 +225,88 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     );
   }
 
+  Widget _buildThisMonthCard(int dispatches, int completed, dynamic earnings, NumberFormat priceFormat) {
+    final earningsValue = earnings is int ? earnings : (earnings as num).toInt();
+
+    return Card(
+      color: Colors.blue[50],
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.calendar_month, color: Colors.blue[700]),
+                const SizedBox(width: 8),
+                Text(
+                  '이번 달 현황',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.blue[700],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '$dispatches건',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue[700],
+                        ),
+                      ),
+                      const Text('총 배차'),
+                    ],
+                  ),
+                ),
+                Container(width: 1, height: 40, color: Colors.blue[200]),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '$completed건',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green[700],
+                        ),
+                      ),
+                      const Text('완료'),
+                    ],
+                  ),
+                ),
+                Container(width: 1, height: 40, color: Colors.blue[200]),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '${priceFormat.format(earningsValue)}원',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue[700],
+                        ),
+                      ),
+                      const Text('수익'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildDispatchStatsCard(
     int total,
     int completed,
@@ -226,7 +321,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '배차 통계',
+              '전체 배차 통계',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -327,7 +422,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     );
   }
 
-  Widget _buildEarningsCard(int totalEarnings, NumberFormat priceFormat) {
+  Widget _buildEarningsCard(dynamic totalEarnings, NumberFormat priceFormat) {
+    final earningsValue = totalEarnings is int ? totalEarnings : (totalEarnings as num).toInt();
+
     return Card(
       color: Colors.green[50],
       child: Padding(
@@ -350,7 +447,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                       ),
                     ),
                     Text(
-                      '${priceFormat.format(totalEarnings)}원',
+                      '${priceFormat.format(earningsValue)}원',
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
@@ -360,6 +457,87 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   ],
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMonthlyStatsCard(List<dynamic> monthlyStats, NumberFormat priceFormat) {
+    // 최대 수익 찾기 (차트 높이 계산용)
+    double maxEarnings = 0;
+    for (var stat in monthlyStats) {
+      final earnings = (stat['earnings'] ?? 0).toDouble();
+      if (earnings > maxEarnings) maxEarnings = earnings;
+    }
+    if (maxEarnings == 0) maxEarnings = 1;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '월별 수익 추이',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 150,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: monthlyStats.map((stat) {
+                  final month = stat['month'] ?? '';
+                  final earnings = (stat['earnings'] ?? 0).toDouble();
+                  final dispatches = stat['dispatches'] ?? 0;
+                  final height = maxEarnings > 0 ? (earnings / maxEarnings * 100) : 0.0;
+
+                  // 월 표시 (예: "2026-01" -> "1월")
+                  String monthLabel = month;
+                  if (month.length >= 7) {
+                    monthLabel = '${int.parse(month.substring(5, 7))}월';
+                  }
+
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            '$dispatches건',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            height: height.clamp(4.0, 100.0),
+                            decoration: BoxDecoration(
+                              color: Colors.blue,
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            monthLabel,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey[700],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
           ],
         ),
@@ -432,12 +610,17 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   Color _getStatusColor(String status) {
     switch (status) {
       case 'COMPLETED':
+      case 'SIGNED':
         return Colors.green;
       case 'CANCELLED':
         return Colors.red;
       case 'IN_PROGRESS':
+      case 'WORKING':
+      case 'ARRIVED':
+      case 'EN_ROUTE':
         return Colors.orange;
       case 'MATCHED':
+      case 'ACCEPTED':
         return Colors.blue;
       default:
         return Colors.grey;
@@ -447,12 +630,19 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   IconData _getStatusIcon(String status) {
     switch (status) {
       case 'COMPLETED':
+      case 'SIGNED':
         return Icons.check_circle;
       case 'CANCELLED':
         return Icons.cancel;
       case 'IN_PROGRESS':
+      case 'WORKING':
         return Icons.construction;
+      case 'ARRIVED':
+        return Icons.location_on;
+      case 'EN_ROUTE':
+        return Icons.directions_car;
       case 'MATCHED':
+      case 'ACCEPTED':
         return Icons.handshake;
       default:
         return Icons.hourglass_empty;
@@ -463,11 +653,19 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     switch (status) {
       case 'COMPLETED':
         return '완료';
+      case 'SIGNED':
+        return '서명완료';
       case 'CANCELLED':
         return '취소';
       case 'IN_PROGRESS':
-        return '진행중';
+      case 'WORKING':
+        return '작업중';
+      case 'ARRIVED':
+        return '도착';
+      case 'EN_ROUTE':
+        return '이동중';
       case 'MATCHED':
+      case 'ACCEPTED':
         return '매칭됨';
       case 'OPEN':
         return '대기중';
