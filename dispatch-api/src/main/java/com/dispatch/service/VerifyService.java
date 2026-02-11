@@ -112,7 +112,7 @@ public class VerifyService {
     }
 
     /**
-     * 수정된 데이터로 검증 수행
+     * 수정된 데이터로 검증 수행 - 외부 API 호출 후 결과 저장
      */
     @Transactional
     public DriverVerificationResponse verifyWithData(Long driverId, String type,
@@ -130,20 +130,81 @@ public class VerifyService {
             throw CustomException.badRequest("잘못된 검증 유형: " + type);
         }
 
-        // TODO: Call external verification API with the submitted fields
-        // For now, create a verification record with UNKNOWN result
+        Map<String, String> data = request.getFields();
+        DriverVerification.VerificationResult result = DriverVerification.VerificationResult.UNKNOWN;
+        String message = "검증 처리 대기 중";
+        String reasonCode = null;
+
+        try {
+            switch (verificationType) {
+                case LICENSE: {
+                    String licenseNumber = data.get("licenseNumber");
+                    String name = data.get("name");
+                    String licenseTypeCode = data.getOrDefault("licenseTypeCode", "12");
+                    VerifyResponse resp = verifyDriverLicense(licenseNumber, name, licenseTypeCode);
+                    if (resp != null) {
+                        result = mapVerifyResult(resp.getResult());
+                        message = resp.getMessage();
+                        reasonCode = resp.getReasonCode();
+                    }
+                    break;
+                }
+                case BUSINESS: {
+                    String businessNumber = data.get("businessNumber");
+                    VerifyResponse resp = verifyBusinessRegistration(businessNumber);
+                    if (resp != null) {
+                        result = mapVerifyResult(resp.getResult());
+                        message = resp.getMessage();
+                        reasonCode = resp.getReasonCode();
+                    }
+                    break;
+                }
+                case CARGO: {
+                    CargoVerifyRequest cargoReq = new CargoVerifyRequest();
+                    cargoReq.setName(data.get("name"));
+                    cargoReq.setBirth(data.getOrDefault("birth", "1900-01-01"));
+                    cargoReq.setLcnsNo(data.get("lcnsNo"));
+                    cargoReq.setArea(data.get("area"));
+                    VerifyResponse resp = verifyCargo(cargoReq);
+                    if (resp != null) {
+                        result = mapVerifyResult(resp.getResult());
+                        message = resp.getMessage();
+                        reasonCode = resp.getReasonCode();
+                    }
+                    break;
+                }
+                default:
+                    message = "지원하지 않는 검증 유형입니다";
+                    break;
+            }
+        } catch (Exception e) {
+            log.error("Verification API call failed: type={}, error={}", type, e.getMessage());
+            message = "검증 API 호출 실패: " + e.getMessage();
+        }
+
         DriverVerification verification = DriverVerification.builder()
                 .driver(driver)
                 .verificationType(verificationType)
-                .result(DriverVerification.VerificationResult.UNKNOWN)
-                .message("검증 처리 대기 중")
+                .result(result)
+                .reasonCode(reasonCode)
+                .message(message)
                 .verifiedBy(verifiedByUserId)
                 .build();
 
         DriverVerification saved = driverVerificationRepository.save(verification);
-        log.info("Verification record created: id={}, driverId={}, type={}", saved.getId(), driverId, type);
+        log.info("Verification record created: id={}, driverId={}, type={}, result={}",
+                saved.getId(), driverId, type, result);
 
         return DriverVerificationResponse.from(saved, null);
+    }
+
+    private DriverVerification.VerificationResult mapVerifyResult(VerifyResponse.VerifyResult verifyResult) {
+        if (verifyResult == null) return DriverVerification.VerificationResult.UNKNOWN;
+        switch (verifyResult) {
+            case VALID: return DriverVerification.VerificationResult.VALID;
+            case INVALID: return DriverVerification.VerificationResult.INVALID;
+            default: return DriverVerification.VerificationResult.UNKNOWN;
+        }
     }
 
     /**

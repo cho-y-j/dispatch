@@ -17,7 +17,7 @@ public class CargoVerifyRequest {
     private String name;
 
     @NotBlank(message = "생년월일은 필수입니다")
-    @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}", message = "생년월일 형식은 YYYY-MM-DD여야 합니다")
+    @Pattern(regexp = "\\d{6}|\\d{8}|\\d{4}-\\d{2}-\\d{2}", message = "생년월일 형식은 YYMMDD, YYYYMMDD 또는 YYYY-MM-DD여야 합니다")
     private String birth;
 
     @NotBlank(message = "자격증번호는 필수입니다")
