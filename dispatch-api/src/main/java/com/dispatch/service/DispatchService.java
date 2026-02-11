@@ -63,49 +63,52 @@ public class DispatchService {
         WorkCode workCodeEntity = null;
         HeadOffice headOffice = null;
         if (request.getWorkCode() != null && !request.getWorkCode().isBlank()) {
-            workCodeEntity = workCodeRepository.findByCode(request.getWorkCode())
-                    .orElseThrow(() -> CustomException.notFound("작업 코드를 찾을 수 없습니다: " + request.getWorkCode()));
+            var workCodeOpt = workCodeRepository.findByCode(request.getWorkCode());
 
-            // 상태 검증
-            if (workCodeEntity.getStatus() != WorkCode.WorkCodeStatus.AVAILABLE) {
-                throw CustomException.badRequest("이미 사용되었거나 만료된 작업 코드입니다");
-            }
+            if (workCodeOpt.isPresent()) {
+                workCodeEntity = workCodeOpt.get();
 
-            // 발주처 권한 검증
-            if (workCodeEntity.getTargetCompany() != null) {
-                // 특정 발주처 지정된 경우 → 요청자의 회사와 일치해야 함
-                if (company == null || !company.getId().equals(workCodeEntity.getTargetCompany().getId())) {
-                    throw CustomException.forbidden("이 작업 코드는 지정된 발주처만 사용할 수 있습니다");
+                // 상태 검증
+                if (workCodeEntity.getStatus() != WorkCode.WorkCodeStatus.AVAILABLE) {
+                    throw CustomException.badRequest("이미 사용되었거나 만료된 작업 코드입니다");
                 }
-            } else if (company != null) {
-                // 미지정 → 원청과 계약 관계 확인
-                boolean hasPartnership = partnershipRepository.existsByHeadOfficeIdAndCompanyIdAndStatus(
-                        workCodeEntity.getHeadOffice().getId(), company.getId(), Partnership.PartnershipStatus.ACTIVE);
-                if (!hasPartnership) {
-                    throw CustomException.forbidden("해당 원청과 계약 관계가 없습니다");
+
+                // 발주처 권한 검증
+                if (workCodeEntity.getTargetCompany() != null) {
+                    if (company == null || !company.getId().equals(workCodeEntity.getTargetCompany().getId())) {
+                        throw CustomException.forbidden("이 작업 코드는 지정된 발주처만 사용할 수 있습니다");
+                    }
+                } else if (company != null) {
+                    boolean hasPartnership = partnershipRepository.existsByHeadOfficeIdAndCompanyIdAndStatus(
+                            workCodeEntity.getHeadOffice().getId(), company.getId(), Partnership.PartnershipStatus.ACTIVE);
+                    if (!hasPartnership) {
+                        throw CustomException.forbidden("해당 원청과 계약 관계가 없습니다");
+                    }
                 }
+
+                headOffice = workCodeEntity.getHeadOffice();
+
+                // 작업 코드 정보로 자동 채움 (Override)
+                if (workCodeEntity.getWorkDate() != null) request.setWorkDate(workCodeEntity.getWorkDate());
+                if (workCodeEntity.getWorkTime() != null) request.setWorkTime(workCodeEntity.getWorkTime());
+                if (workCodeEntity.getSiteAddress() != null) request.setSiteAddress(workCodeEntity.getSiteAddress());
+                if (workCodeEntity.getSiteDetail() != null) request.setSiteDetail(workCodeEntity.getSiteDetail());
+                if (workCodeEntity.getEquipmentType() != null) request.setEquipmentType(workCodeEntity.getEquipmentType());
+                if (workCodeEntity.getEquipmentHeight() != null) request.setMinHeight(workCodeEntity.getEquipmentHeight());
+                if (workCodeEntity.getPrice() != null) request.setPrice(workCodeEntity.getPrice());
+                if (workCodeEntity.getWorkDescription() != null) request.setWorkDescription(workCodeEntity.getWorkDescription());
+
+                // 작업 코드 사용 처리
+                workCodeEntity.setStatus(WorkCode.WorkCodeStatus.USED);
+                workCodeRepository.save(workCodeEntity);
+
+                request.setCodeNumber(workCodeEntity.getCode());
+                log.info("Work code applied: {} for dispatch by user: {}", workCodeEntity.getCode(), staff.getEmail());
+            } else {
+                // DB에 없는 코드 → codeNumber에 텍스트로 저장
+                request.setCodeNumber(request.getWorkCode());
+                log.info("Work code not found in DB, saved as codeNumber: {}", request.getWorkCode());
             }
-
-            headOffice = workCodeEntity.getHeadOffice();
-
-            // 작업 코드 정보로 자동 채움 (Override)
-            if (workCodeEntity.getWorkDate() != null) request.setWorkDate(workCodeEntity.getWorkDate());
-            if (workCodeEntity.getWorkTime() != null) request.setWorkTime(workCodeEntity.getWorkTime());
-            if (workCodeEntity.getSiteAddress() != null) request.setSiteAddress(workCodeEntity.getSiteAddress());
-            if (workCodeEntity.getSiteDetail() != null) request.setSiteDetail(workCodeEntity.getSiteDetail());
-            if (workCodeEntity.getEquipmentType() != null) request.setEquipmentType(workCodeEntity.getEquipmentType());
-            if (workCodeEntity.getEquipmentHeight() != null) request.setMinHeight(workCodeEntity.getEquipmentHeight());
-            if (workCodeEntity.getPrice() != null) request.setPrice(workCodeEntity.getPrice());
-            if (workCodeEntity.getWorkDescription() != null) request.setWorkDescription(workCodeEntity.getWorkDescription());
-
-            // 작업 코드 사용 처리
-            workCodeEntity.setStatus(WorkCode.WorkCodeStatus.USED);
-            workCodeRepository.save(workCodeEntity);
-
-            // codeNumber에 작업 코드 저장
-            request.setCodeNumber(workCodeEntity.getCode());
-
-            log.info("Work code applied: {} for dispatch by user: {}", workCodeEntity.getCode(), staff.getEmail());
         }
 
         DispatchRequest dispatch = DispatchRequest.builder()

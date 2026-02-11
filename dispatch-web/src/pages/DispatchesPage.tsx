@@ -1101,6 +1101,10 @@ function CreateDispatchModal({
     e.preventDefault();
     setLoading(true);
     const submitData = { ...formData };
+    // 작업 코드: 조회 여부와 관계없이 입력값이 있으면 전달
+    if (workCodeInput.trim() && !submitData.workCode) {
+      submitData.workCode = workCodeInput.trim().toUpperCase();
+    }
     if (selectedDriver) {
       (submitData as any).designatedDriverId = selectedDriver.id;
     }
