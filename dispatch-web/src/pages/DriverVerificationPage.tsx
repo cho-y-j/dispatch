@@ -3,8 +3,8 @@ import { useParams } from 'react-router-dom';
 import {
   getDriverVerificationSummary,
   getDriverVerificationHistory,
-  manualApproveVerification,
-  manualRejectVerification,
+  approveDriver,
+  rejectDriver,
 } from '../api/admin';
 import {
   DriverVerificationSummary,
@@ -45,6 +45,7 @@ export default function DriverVerificationPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   const fetchData = async () => {
     if (!driverId) return;
@@ -76,17 +77,15 @@ export default function DriverVerificationPage() {
     fetchData();
   }, [driverId]);
 
-  const handleApprove = async (type: string) => {
+  const handleApproveDriver = async () => {
     if (!driverId) return;
+    if (!confirm('이 기사를 승인하시겠습니까?')) return;
 
-    const message = window.prompt('승인 메시지 (선택사항):');
-    if (message === null) return; // 취소됨
-
-    setActionLoading(type);
+    setActionLoading('approve');
     try {
-      const res = await manualApproveVerification(Number(driverId), type, message || undefined);
+      const res = await approveDriver(Number(driverId));
       if (res.success) {
-        alert('승인되었습니다.');
+        alert('승인이 완료되었습니다.');
         fetchData();
       } else {
         alert('승인 실패: ' + (res.message || '알 수 없는 오류'));
@@ -99,20 +98,16 @@ export default function DriverVerificationPage() {
     }
   };
 
-  const handleReject = async (type: string) => {
+  const handleRejectDriver = async () => {
     if (!driverId) return;
+    const reason = window.prompt('거절 사유를 입력해주세요:');
+    if (reason === null) return;
 
-    const message = window.prompt('거절 사유를 입력하세요:');
-    if (!message) {
-      alert('거절 사유를 입력해야 합니다.');
-      return;
-    }
-
-    setActionLoading(type);
+    setActionLoading('reject');
     try {
-      const res = await manualRejectVerification(Number(driverId), type, message);
+      const res = await rejectDriver(Number(driverId), reason);
       if (res.success) {
-        alert('거절되었습니다.');
+        alert('거절 처리가 완료되었습니다.');
         fetchData();
       } else {
         alert('거절 실패: ' + (res.message || '알 수 없는 오류'));
@@ -246,7 +241,7 @@ export default function DriverVerificationPage() {
                     </div>
                   </div>
 
-                  {/* Actions */}
+                  {/* File Link */}
                   <div className="flex items-center gap-2">
                     {verification?.documentFileUrl && (
                       <a
@@ -259,30 +254,6 @@ export default function DriverVerificationPage() {
                         파일 보기
                       </a>
                     )}
-                    <button
-                      onClick={() => handleApprove(type)}
-                      disabled={actionLoading === type}
-                      className="flex items-center gap-1 px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 text-sm"
-                    >
-                      {actionLoading === type ? (
-                        <Loader2 className="animate-spin" size={16} />
-                      ) : (
-                        <CheckCircle size={16} />
-                      )}
-                      승인
-                    </button>
-                    <button
-                      onClick={() => handleReject(type)}
-                      disabled={actionLoading === type}
-                      className="flex items-center gap-1 px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 text-sm"
-                    >
-                      {actionLoading === type ? (
-                        <Loader2 className="animate-spin" size={16} />
-                      ) : (
-                        <XCircle size={16} />
-                      )}
-                      거절
-                    </button>
                   </div>
                 </div>
 
@@ -300,7 +271,8 @@ export default function DriverVerificationPage() {
                       <img
                         src={verification.documentFileUrl}
                         alt={VerificationTypeLabels[type]}
-                        className="max-w-full h-auto max-h-96 mx-auto"
+                        className="max-w-full h-auto max-h-96 mx-auto cursor-pointer hover:opacity-80 transition-opacity"
+                        onClick={() => setPreviewImage(verification.documentFileUrl!)}
                       />
                     ) : verification.documentFileUrl.match(/\.pdf$/i) ? (
                       <div className="p-4 bg-gray-100 text-center">
@@ -340,7 +312,38 @@ export default function DriverVerificationPage() {
           })}
         </div>
 
-        {/* History */}
+        {/* Approve / Reject Buttons */}
+        <div className="bg-white rounded-lg shadow-sm p-6 mt-6">
+          <div className="flex gap-4">
+            <button
+              onClick={handleApproveDriver}
+              disabled={actionLoading !== null}
+              className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 text-lg font-medium transition-colors"
+            >
+              {actionLoading === 'approve' ? (
+                <Loader2 className="animate-spin" size={20} />
+              ) : (
+                <CheckCircle size={20} />
+              )}
+              승인
+            </button>
+            <button
+              onClick={handleRejectDriver}
+              disabled={actionLoading !== null}
+              className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 text-lg font-medium transition-colors"
+            >
+              {actionLoading === 'reject' ? (
+                <Loader2 className="animate-spin" size={20} />
+              ) : (
+                <XCircle size={20} />
+              )}
+              거절
+            </button>
+          </div>
+        </div>
+
+        {/* History - 주석 처리 */}
+        {/*
         {history.length > 0 && (
           <div className="bg-white rounded-lg shadow-sm p-6 mt-6">
             <h3 className="font-semibold text-gray-900 mb-4">검증 이력</h3>
@@ -366,7 +369,30 @@ export default function DriverVerificationPage() {
             </div>
           </div>
         )}
+        */}
       </div>
+
+      {/* Image Preview Modal */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(255, 255, 255, 0.92)' }}
+          onClick={() => setPreviewImage(null)}
+        >
+          <button
+            onClick={() => setPreviewImage(null)}
+            className="absolute top-4 right-4 p-2 bg-gray-200 hover:bg-gray-300 rounded-full transition-colors"
+          >
+            <XCircle size={24} className="text-gray-600" />
+          </button>
+          <img
+            src={previewImage}
+            alt="서류 미리보기"
+            className="max-w-[90vw] max-h-[90vh] object-contain rounded-lg shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
     </div>
   );
 }

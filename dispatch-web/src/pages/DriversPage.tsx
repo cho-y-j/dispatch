@@ -308,8 +308,20 @@ function PendingDriverCard({
   onReject: () => void;
   processing: boolean;
 }) {
+  const handleCardClick = () => {
+    const width = 900;
+    const height = 800;
+    const left = (window.screen.width - width) / 2;
+    const top = (window.screen.height - height) / 2;
+    window.open(
+      `/drivers/${driver.id}/verification`,
+      `driver_${driver.id}`,
+      `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
+    );
+  };
+
   return (
-    <div className="bg-white rounded-lg shadow p-4">
+    <div className="bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition-shadow" onClick={handleCardClick}>
       <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
         <div className="flex-1 space-y-3">
           <div className="flex items-center gap-3">
@@ -382,7 +394,7 @@ function PendingDriverCard({
 
         <div className="flex lg:flex-col gap-2">
           <button
-            onClick={onApprove}
+            onClick={(e) => { e.stopPropagation(); onApprove(); }}
             disabled={processing}
             className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
           >
@@ -390,7 +402,7 @@ function PendingDriverCard({
             승인
           </button>
           <button
-            onClick={onReject}
+            onClick={(e) => { e.stopPropagation(); onReject(); }}
             disabled={processing}
             className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
           >
