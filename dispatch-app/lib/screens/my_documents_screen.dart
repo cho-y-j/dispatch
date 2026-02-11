@@ -259,12 +259,15 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
                                           color: _getResultColor(result, hasFile: hasFile),
                                         ),
                                         const SizedBox(width: 4),
-                                        Text(
-                                          _getResultText(result, hasFile: hasFile),
-                                          style: TextStyle(
-                                            color: _getResultColor(result, hasFile: hasFile),
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w500,
+                                        Flexible(
+                                          child: Text(
+                                            _getResultText(result, hasFile: hasFile),
+                                            style: TextStyle(
+                                              color: _getResultColor(result, hasFile: hasFile),
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                       ],
