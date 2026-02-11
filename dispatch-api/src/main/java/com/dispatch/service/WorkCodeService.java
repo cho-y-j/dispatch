@@ -58,8 +58,16 @@ public class WorkCodeService {
             }
         }
 
-        // 코드 생성
-        String code = generateUniqueCode(headOffice);
+        // 코드: 수기 입력 또는 자동 생성
+        String code;
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            code = request.getCode().trim().toUpperCase();
+            if (workCodeRepository.existsByCode(code)) {
+                throw CustomException.conflict("이미 존재하는 코드입니다: " + code);
+            }
+        } else {
+            code = generateUniqueCode(headOffice);
+        }
 
         WorkCode workCode = WorkCode.builder()
                 .code(code)

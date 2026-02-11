@@ -547,6 +547,7 @@ export interface WorkCode {
 }
 
 export interface CreateWorkCodeRequest {
+  code?: string;
   targetCompanyId?: number;
   workDate?: string;
   workTime?: string;
