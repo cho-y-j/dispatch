@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade } from '../api/admin';
 import { Driver, VerificationStatus, EquipmentTypeLabels, DriverGrade, DriverGradeLabels } from '../types';
-import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye } from 'lucide-react';
+import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Search } from 'lucide-react';
 import dayjs from 'dayjs';
 
 type TabType = 'all' | 'pending';
@@ -14,6 +14,7 @@ export default function DriversPage() {
   const [showGradeModal, setShowGradeModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const fetchDrivers = async () => {
     setLoading(true);
@@ -96,6 +97,29 @@ export default function DriversPage() {
     }
   };
 
+  // 검색 필터 적용
+  const filteredDrivers = drivers.filter((driver) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (driver.name || '').toLowerCase().includes(q) ||
+      (driver.phone || '').toLowerCase().includes(q) ||
+      (driver.email || '').toLowerCase().includes(q) ||
+      (driver.businessName || '').toLowerCase().includes(q) ||
+      (driver.businessRegistrationNumber || '').toLowerCase().includes(q) ||
+      (driver.driverGroupName || '').toLowerCase().includes(q) ||
+      (driver.equipments || []).some((eq) =>
+        (EquipmentTypeLabels[eq.type] || '').toLowerCase().includes(q) ||
+        (eq.vehicleNumber || '').toLowerCase().includes(q)
+      )
+    );
+  });
+
+  // 최신 가입순 정렬 (가장 늦게 가입한 사람이 위로)
+  const sortedDrivers = [...filteredDrivers].sort((a, b) => {
+    return (b.createdAt || '').localeCompare(a.createdAt || '');
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -105,7 +129,7 @@ export default function DriversPage() {
       {/* Tabs */}
       <div className="flex gap-4">
         <button
-          onClick={() => setActiveTab('pending')}
+          onClick={() => { setActiveTab('pending'); setSearchQuery(''); }}
           className={`px-4 py-2 rounded-lg font-medium ${
             activeTab === 'pending'
               ? 'bg-blue-600 text-white'
@@ -113,9 +137,12 @@ export default function DriversPage() {
           }`}
         >
           승인 대기
+          {activeTab === 'pending' && drivers.length > 0 && (
+            <span className="ml-2 bg-blue-500 text-white text-xs px-1.5 py-0.5 rounded-full">{drivers.length}</span>
+          )}
         </button>
         <button
-          onClick={() => setActiveTab('all')}
+          onClick={() => { setActiveTab('all'); setSearchQuery(''); }}
           className={`px-4 py-2 rounded-lg font-medium ${
             activeTab === 'all'
               ? 'bg-blue-600 text-white'
@@ -126,17 +153,47 @@ export default function DriversPage() {
         </button>
       </div>
 
+      {/* Search Bar */}
+      <div className="relative">
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="이름, 전화번호, 이메일, 상호명, 장비, 차량번호 검색..."
+          className="w-full pl-9 pr-8 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+        />
+        {searchQuery && (
+          <button onClick={() => setSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+            <X size={16} />
+          </button>
+        )}
+      </div>
+
+      {/* Result count */}
+      {searchQuery.trim() && (
+        <p className="text-sm text-gray-500">
+          검색 결과: {sortedDrivers.length}건
+          {sortedDrivers.length !== drivers.length && ` / 전체 ${drivers.length}건`}
+        </p>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center h-64">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
         </div>
-      ) : drivers.length === 0 ? (
+      ) : sortedDrivers.length === 0 ? (
         <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">
-          {activeTab === 'pending' ? '승인 대기 중인 기사가 없습니다.' : '등록된 기사가 없습니다.'}
+          {searchQuery.trim()
+            ? '검색 결과가 없습니다.'
+            : activeTab === 'pending'
+              ? '승인 대기 중인 기사가 없습니다.'
+              : '등록된 기사가 없습니다.'
+          }
         </div>
       ) : activeTab === 'pending' ? (
         <div className="grid gap-4">
-          {drivers.map((driver) => (
+          {sortedDrivers.map((driver) => (
             <PendingDriverCard
               key={driver.id}
               driver={driver}
@@ -160,7 +217,7 @@ export default function DriversPage() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {drivers.map((driver) => (
+              {sortedDrivers.map((driver) => (
                 <DriverRow
                   key={driver.id}
                   driver={driver}

@@ -185,7 +185,9 @@ export default function DispatchesPage() {
         !d.codeNumber?.toLowerCase().includes(q) &&
         !d.workDescription?.toLowerCase().includes(q) &&
         !d.companyName?.toLowerCase().includes(q) &&
-        !driverName.includes(q)
+        !driverName.includes(q) &&
+        !d.contactName?.toLowerCase().includes(q) &&
+        !d.contactPhone?.toLowerCase().includes(q)
       ) return false;
     }
 
@@ -401,7 +403,7 @@ export default function DispatchesPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="주소, 코드번호, 기사명, 발주처 검색..."
+            placeholder="주소, 코드번호, 기사명, 발주처, 담당자, 전화번호 검색..."
             className="w-full pl-9 pr-8 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
           />
           {searchQuery && (
