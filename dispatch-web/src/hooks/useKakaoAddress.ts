@@ -50,6 +50,13 @@ declare global {
     kakao: {
       maps: {
         load: (callback: () => void) => void;
+        Map: new (container: HTMLElement, options: { center: KakaoLatLng; level: number }) => KakaoMap;
+        Marker: new (options: { position: KakaoLatLng; map?: KakaoMap; image?: KakaoMarkerImage }) => KakaoMarker;
+        MarkerImage: new (src: string, size: KakaoSize, options?: { offset?: KakaoPoint }) => KakaoMarkerImage;
+        InfoWindow: new (options: { content: string; removable?: boolean }) => KakaoInfoWindow;
+        Size: new (width: number, height: number) => KakaoSize;
+        Point: new (x: number, y: number) => KakaoPoint;
+        LatLngBounds: new () => KakaoLatLngBounds;
         services: {
           Geocoder: new () => KakaoGeocoder;
           Status: {
@@ -59,6 +66,9 @@ declare global {
           };
         };
         LatLng: new (lat: number, lng: number) => KakaoLatLng;
+        event: {
+          addListener: (target: unknown, type: string, handler: () => void) => void;
+        };
       };
     };
   }
@@ -174,6 +184,31 @@ interface KakaoReverseGeocoderResult {
 interface KakaoLatLng {
   getLat: () => number;
   getLng: () => number;
+}
+
+interface KakaoMap {
+  setCenter: (latlng: KakaoLatLng) => void;
+  setLevel: (level: number) => void;
+  setBounds: (bounds: KakaoLatLngBounds) => void;
+}
+
+interface KakaoMarker {
+  setMap: (map: KakaoMap | null) => void;
+  getPosition: () => KakaoLatLng;
+}
+
+interface KakaoMarkerImage {}
+
+interface KakaoInfoWindow {
+  open: (map: KakaoMap, marker: KakaoMarker) => void;
+  close: () => void;
+}
+
+interface KakaoSize {}
+interface KakaoPoint {}
+
+interface KakaoLatLngBounds {
+  extend: (latlng: KakaoLatLng) => void;
 }
 
 export interface AddressResult {

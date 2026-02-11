@@ -17,6 +17,7 @@ import {
   CircleDollarSign,
   Download,
   KeyRound,
+  MapPin,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useWebSocket } from '../hooks/useWebSocket';
@@ -45,6 +46,7 @@ export default function MainLayout() {
   const menuItems = [
     { path: '/dashboard', label: '대시보드', icon: LayoutDashboard },
     { path: '/dispatches', label: '배차 관리', icon: FileText },
+    { path: '/dispatch-map', label: '배차 지도', icon: MapPin },
     { path: '/work-reports', label: '작업 확인서', icon: ClipboardCheck },
     ...(!isHeadOffice ? [{ path: '/personnel', label: '인원 관리', icon: UserSearch }] : []),
     ...(isAdminLike ? [

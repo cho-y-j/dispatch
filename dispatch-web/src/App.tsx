@@ -23,6 +23,7 @@ import CompanyStatisticsDetailPage from './pages/CompanyStatisticsDetailPage';
 import PricingPage from './pages/PricingPage';
 import DriverSettlementDetailPage from './pages/DriverSettlementDetailPage';
 import WorkCodesPage from './pages/WorkCodesPage';
+import DispatchMapPage from './pages/DispatchMapPage';
 import WorkConfirmationModal from './components/WorkConfirmationModal';
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
@@ -147,6 +148,7 @@ function App() {
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="dispatches" element={<DispatchesPage />} />
+          <Route path="dispatch-map" element={<DispatchMapPage />} />
           <Route path="personnel" element={<PersonnelPage />} />
           <Route path="work-reports" element={<WorkReportsPage />} />
           <Route
