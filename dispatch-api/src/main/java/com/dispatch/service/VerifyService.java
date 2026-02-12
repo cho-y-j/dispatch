@@ -108,10 +108,12 @@ public class VerifyService {
 
             // flat map → OcrExtractResponse 변환
             Map<String, String> extractedFields = new HashMap<>();
+            String maskedImageBase64 = null;
             for (Map.Entry<String, Object> entry : rawMap.entrySet()) {
                 String key = entry.getKey();
-                // maskedImageBase64와 error는 extractedFields에서 제외
-                if (!"maskedImageBase64".equals(key) && !"error".equals(key) && entry.getValue() != null) {
+                if ("maskedImageBase64".equals(key) && entry.getValue() != null) {
+                    maskedImageBase64 = entry.getValue().toString();
+                } else if (!"error".equals(key) && entry.getValue() != null) {
                     extractedFields.put(key, entry.getValue().toString());
                 }
             }
@@ -120,6 +122,7 @@ public class VerifyService {
                     .type(type)
                     .fileKey(fileKey)
                     .extractedFields(extractedFields)
+                    .maskedImageBase64(maskedImageBase64)
                     .build();
 
         } catch (IOException e) {
