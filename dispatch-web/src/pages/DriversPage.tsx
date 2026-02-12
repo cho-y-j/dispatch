@@ -12,7 +12,6 @@ export default function DriversPage() {
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [showGradeModal, setShowGradeModal] = useState(false);
-  const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -79,8 +78,15 @@ export default function DriversPage() {
   };
 
   const handleViewDetail = (driver: Driver) => {
-    setSelectedDriver(driver);
-    setShowDetailModal(true);
+    const width = 900;
+    const height = 800;
+    const left = (window.screen.width - width) / 2;
+    const top = (window.screen.height - height) / 2;
+    window.open(
+      `/drivers/${driver.id}/verification?mode=view`,
+      `driver_${driver.id}`,
+      `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
+    );
   };
 
   const handleGradeUpdate = async (driverId: number, grade: DriverGrade, reason?: string) => {
@@ -241,15 +247,6 @@ export default function DriversPage() {
         />
       )}
 
-      {showDetailModal && selectedDriver && (
-        <DriverDetailModal
-          driver={selectedDriver}
-          onClose={() => {
-            setShowDetailModal(false);
-            setSelectedDriver(null);
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -597,184 +594,3 @@ function getVerificationLabel(status: VerificationStatus) {
   }
 }
 
-function DriverDetailModal({
-  driver,
-  onClose,
-}: {
-  driver: Driver;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold">기사 상세 정보</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
-          >
-            <X size={24} />
-          </button>
-        </div>
-
-        {/* 기본 정보 */}
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-3 pb-2 border-b">기본 정보</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm text-gray-500">이름</label>
-              <p className="font-medium">{driver.name || '-'}</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">이메일</label>
-              <p className="font-medium">{driver.email || '-'}</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">전화번호</label>
-              <p className="font-medium">{driver.phone || '-'}</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">등급</label>
-              <p className="font-medium">{driver.grade ? DriverGradeLabels[driver.grade] : '미설정'}</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">평점</label>
-              <p className="font-medium flex items-center gap-1">
-                <Star size={16} className="text-yellow-500" />
-                {driver.averageRating?.toFixed(1) || '0.0'} ({driver.totalRatings}건)
-              </p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">완료 건수</label>
-              <p className="font-medium">{driver.totalCompletedDispatches || 0}건</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">경고 횟수</label>
-              <p className="font-medium">{driver.warningCount || 0}회</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">상태</label>
-              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getVerificationStyle(driver.verificationStatus)}`}>
-                {getVerificationLabel(driver.verificationStatus)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 사업자 정보 */}
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-3 pb-2 border-b">사업자 정보</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm text-gray-500">사업자등록번호</label>
-              <p className="font-medium">{driver.businessRegistrationNumber || '-'}</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">상호명</label>
-              <p className="font-medium">{driver.businessName || '-'}</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">운전면허번호</label>
-              <p className="font-medium">{driver.driverLicenseNumber || '-'}</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">서류 상태</label>
-              <div className="flex gap-2">
-                <span className={`text-xs ${driver.businessRegistrationImage ? 'text-green-600' : 'text-gray-400'}`}>
-                  사업자등록증 {driver.businessRegistrationImage ? '✓' : '✗'}
-                </span>
-                <span className={`text-xs ${driver.driverLicenseImage ? 'text-green-600' : 'text-gray-400'}`}>
-                  운전면허증 {driver.driverLicenseImage ? '✓' : '✗'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 운송사/팀 정보 */}
-        {driver.driverGroupName && (
-          <div className="mb-6">
-            <h3 className="text-lg font-semibold mb-3 pb-2 border-b">운송사/팀 정보</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm text-gray-500">그룹명</label>
-                <p className="font-medium">{driver.driverGroupName}</p>
-              </div>
-              <div>
-                <label className="text-sm text-gray-500">역할</label>
-                <p className="font-medium">{driver.orgRole === 'MASTER' ? '대표' : driver.orgRole === 'SUB' ? '소속 기사' : '-'}</p>
-              </div>
-              {driver.representative && (
-                <div>
-                  <label className="text-sm text-gray-500">대표자</label>
-                  <p className="font-medium">{driver.representative}</p>
-                </div>
-              )}
-              {driver.driverGroupAddress && (
-                <div>
-                  <label className="text-sm text-gray-500">주소</label>
-                  <p className="font-medium">{driver.driverGroupAddress}</p>
-                </div>
-              )}
-              {driver.driverGroupPhone && (
-                <div>
-                  <label className="text-sm text-gray-500">전화번호</label>
-                  <p className="font-medium">{driver.driverGroupPhone}</p>
-                </div>
-              )}
-              <div>
-                <label className="text-sm text-gray-500">상태</label>
-                <p className="font-medium">{driver.driverGroupStatus || '-'}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* 장비 정보 */}
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-3 pb-2 border-b">보유 장비</h3>
-          {driver.equipments && driver.equipments.length > 0 ? (
-            <div className="space-y-2">
-              {driver.equipments.map((eq, idx) => (
-                <div key={idx} className="p-3 bg-gray-50 rounded-lg">
-                  <p className="font-medium">{EquipmentTypeLabels[eq.type] || eq.type}</p>
-                  <div className="text-sm text-gray-600">
-                    {eq.model && <span>모델: {eq.model}</span>}
-                    {eq.tonnage && <span className="ml-3">톤수: {eq.tonnage}</span>}
-                    {eq.vehicleNumber && <span className="ml-3">차량번호: {eq.vehicleNumber}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-gray-500">등록된 장비가 없습니다</p>
-          )}
-        </div>
-
-        {/* 가입일/승인일 */}
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-3 pb-2 border-b">가입 정보</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm text-gray-500">가입일</label>
-              <p className="font-medium">{dayjs(driver.createdAt).format('YYYY-MM-DD HH:mm')}</p>
-            </div>
-            <div>
-              <label className="text-sm text-gray-500">승인일</label>
-              <p className="font-medium">{driver.approvedAt ? dayjs(driver.approvedAt).format('YYYY-MM-DD HH:mm') : '-'}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-          >
-            닫기
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}

@@ -11,6 +11,7 @@ import com.dispatch.dto.settings.SystemSettingRequest;
 import com.dispatch.dto.settings.SystemSettingResponse;
 import com.dispatch.dto.statistics.CompanyStatistics;
 import com.dispatch.dto.statistics.DashboardStatistics;
+import com.dispatch.dto.statistics.DispatchHistoryItem;
 import com.dispatch.dto.statistics.DriverStatistics;
 import com.dispatch.entity.Driver;
 import com.dispatch.entity.Warning;
@@ -279,6 +280,22 @@ public class AdminController {
     public ResponseEntity<ApiResponse<CompanyStatistics>> getCompanyStatistics(@PathVariable Long companyId) {
         CompanyStatistics statistics = statisticsService.getCompanyStatistics(companyId);
         return ResponseEntity.ok(ApiResponse.success(statistics));
+    }
+
+    // ==================== 배차 내역 ====================
+
+    @GetMapping("/dispatches/driver/{driverId}")
+    @Operation(summary = "기사 배차 내역", description = "특정 기사의 배차 내역을 조회합니다")
+    public ResponseEntity<ApiResponse<List<DispatchHistoryItem>>> getDriverDispatches(@PathVariable Long driverId) {
+        List<DispatchHistoryItem> history = statisticsService.getDriverDispatchHistory(driverId);
+        return ResponseEntity.ok(ApiResponse.success(history));
+    }
+
+    @GetMapping("/dispatches/company/{companyId}")
+    @Operation(summary = "발주처 배차 내역", description = "특정 발주처의 배차 내역을 조회합니다")
+    public ResponseEntity<ApiResponse<List<DispatchHistoryItem>>> getCompanyDispatches(@PathVariable Long companyId) {
+        List<DispatchHistoryItem> history = statisticsService.getCompanyDispatchHistory(companyId);
+        return ResponseEntity.ok(ApiResponse.success(history));
     }
 
     // ==================== 설정 관리 ====================

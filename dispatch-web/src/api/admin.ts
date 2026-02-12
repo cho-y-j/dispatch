@@ -298,3 +298,30 @@ export const deletePrice = async (id: number): Promise<ApiResponse<void>> => {
   const response = await client.delete(`/admin/prices/${id}`);
   return response.data;
 };
+
+// ==================== 배차 내역 ====================
+
+export interface DispatchHistoryItem {
+  dispatchId: number;
+  matchId: number | null;
+  workDate: string | null;
+  companyName?: string;
+  driverName?: string;
+  siteAddress: string;
+  equipmentType: string;
+  dispatchStatus: string;
+  matchStatus: string | null;
+  price: number;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export const getDriverDispatches = async (driverId: number): Promise<ApiResponse<DispatchHistoryItem[]>> => {
+  const response = await client.get(`/admin/dispatches/driver/${driverId}`);
+  return response.data;
+};
+
+export const getCompanyDispatches = async (companyId: number): Promise<ApiResponse<DispatchHistoryItem[]>> => {
+  const response = await client.get(`/admin/dispatches/company/${companyId}`);
+  return response.data;
+};

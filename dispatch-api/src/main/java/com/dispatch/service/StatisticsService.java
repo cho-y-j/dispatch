@@ -2,6 +2,7 @@ package com.dispatch.service;
 
 import com.dispatch.dto.statistics.CompanyStatistics;
 import com.dispatch.dto.statistics.DashboardStatistics;
+import com.dispatch.dto.statistics.DispatchHistoryItem;
 import com.dispatch.dto.statistics.DriverStatistics;
 import com.dispatch.entity.*;
 import com.dispatch.repository.*;
@@ -203,6 +204,100 @@ public class StatisticsService {
                 .isActive(driver.getIsActive())
                 .verificationStatus(driver.getVerificationStatus())
                 .build();
+    }
+
+    /**
+     * 기사 배차 내역
+     */
+    @Transactional(readOnly = true)
+    public List<DispatchHistoryItem> getDriverDispatchHistory(Long driverId) {
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> new RuntimeException("기사를 찾을 수 없습니다"));
+
+        List<DispatchMatch> matches = dispatchMatchRepository.findByExecutorId(driver.getUser().getId());
+
+        return matches.stream()
+                .sorted((a, b) -> {
+                    if (a.getRequest().getWorkDate() != null && b.getRequest().getWorkDate() != null) {
+                        return b.getRequest().getWorkDate().compareTo(a.getRequest().getWorkDate());
+                    }
+                    return b.getCreatedAt().compareTo(a.getCreatedAt());
+                })
+                .map(m -> DispatchHistoryItem.builder()
+                        .dispatchId(m.getRequest().getId())
+                        .matchId(m.getId())
+                        .workDate(m.getRequest().getWorkDate() != null ? m.getRequest().getWorkDate().toString() : null)
+                        .companyName(m.getRequest().getCompany() != null ? m.getRequest().getCompany().getName() : "")
+                        .siteAddress(m.getRequest().getSiteAddress())
+                        .equipmentType(m.getRequest().getEquipmentType() != null ? m.getRequest().getEquipmentType().name() : "")
+                        .dispatchStatus(m.getRequest().getStatus().name())
+                        .matchStatus(m.getStatus().name())
+                        .price(m.getFinalPrice() != null ? m.getFinalPrice() : m.getRequest().getPrice())
+                        .completedAt(m.getCompletedAt() != null ? m.getCompletedAt().toString() : null)
+                        .createdAt(m.getCreatedAt().toString())
+                        .build())
+                .toList();
+    }
+
+    /**
+     * 발주처 배차 내역
+     */
+    @Transactional(readOnly = true)
+    public List<DispatchHistoryItem> getCompanyDispatchHistory(Long companyId) {
+        companyRepository.findById(companyId)
+                .orElseThrow(() -> new RuntimeException("발주처를 찾을 수 없습니다"));
+
+        List<DispatchRequest> dispatches = dispatchRequestRepository.findByCompanyId(companyId);
+
+        return dispatches.stream()
+                .sorted((a, b) -> {
+                    if (a.getWorkDate() != null && b.getWorkDate() != null) {
+                        return b.getWorkDate().compareTo(a.getWorkDate());
+                    }
+                    return b.getCreatedAt().compareTo(a.getCreatedAt());
+                })
+                .map(d -> {
+                    String driverName = "";
+                    String matchStatus = null;
+                    BigDecimal price = d.getPrice();
+                    String completedAt = null;
+                    Long matchId = null;
+
+                    try {
+                        Optional<DispatchMatch> matchOpt = dispatchMatchRepository.findByDispatchRequestId(d.getId());
+                        if (matchOpt.isPresent()) {
+                            DispatchMatch match = matchOpt.get();
+                            matchId = match.getId();
+                            matchStatus = match.getStatus().name();
+                            if (match.getExecutor() != null) {
+                                driverName = match.getExecutor().getName();
+                            }
+                            if (match.getFinalPrice() != null) {
+                                price = match.getFinalPrice();
+                            }
+                            if (match.getCompletedAt() != null) {
+                                completedAt = match.getCompletedAt().toString();
+                            }
+                        }
+                    } catch (Exception e) {
+                        log.warn("Failed to find match for dispatch {}: {}", d.getId(), e.getMessage());
+                    }
+
+                    return DispatchHistoryItem.builder()
+                            .dispatchId(d.getId())
+                            .matchId(matchId)
+                            .workDate(d.getWorkDate() != null ? d.getWorkDate().toString() : null)
+                            .driverName(driverName)
+                            .siteAddress(d.getSiteAddress())
+                            .equipmentType(d.getEquipmentType() != null ? d.getEquipmentType().name() : "")
+                            .dispatchStatus(d.getStatus().name())
+                            .matchStatus(matchStatus)
+                            .price(price)
+                            .completedAt(completedAt)
+                            .createdAt(d.getCreatedAt().toString())
+                            .build();
+                })
+                .toList();
     }
 
     private CompanyStatistics buildCompanyStatistics(Company company) {

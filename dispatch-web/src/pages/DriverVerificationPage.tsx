@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import {
   getDriverVerificationSummary,
   getDriverVerificationHistory,
@@ -40,6 +40,8 @@ const VerificationTypeLabels: Record<string, string> = {
 
 export default function DriverVerificationPage() {
   const { driverId } = useParams<{ driverId: string }>();
+  const [searchParams] = useSearchParams();
+  const viewOnly = searchParams.get('mode') === 'view';
   const [summary, setSummary] = useState<DriverVerificationSummary | null>(null);
   const [history, setHistory] = useState<DriverVerificationHistory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -312,35 +314,37 @@ export default function DriverVerificationPage() {
           })}
         </div>
 
-        {/* Approve / Reject Buttons */}
-        <div className="bg-white rounded-lg shadow-sm p-6 mt-6">
-          <div className="flex gap-4">
-            <button
-              onClick={handleApproveDriver}
-              disabled={actionLoading !== null}
-              className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 text-lg font-medium transition-colors"
-            >
-              {actionLoading === 'approve' ? (
-                <Loader2 className="animate-spin" size={20} />
-              ) : (
-                <CheckCircle size={20} />
-              )}
-              승인
-            </button>
-            <button
-              onClick={handleRejectDriver}
-              disabled={actionLoading !== null}
-              className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 text-lg font-medium transition-colors"
-            >
-              {actionLoading === 'reject' ? (
-                <Loader2 className="animate-spin" size={20} />
-              ) : (
-                <XCircle size={20} />
-              )}
-              거절
-            </button>
+        {/* Approve / Reject Buttons - 승인대기 기사만 표시 */}
+        {!viewOnly && (
+          <div className="bg-white rounded-lg shadow-sm p-6 mt-6">
+            <div className="flex gap-4">
+              <button
+                onClick={handleApproveDriver}
+                disabled={actionLoading !== null}
+                className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 text-lg font-medium transition-colors"
+              >
+                {actionLoading === 'approve' ? (
+                  <Loader2 className="animate-spin" size={20} />
+                ) : (
+                  <CheckCircle size={20} />
+                )}
+                승인
+              </button>
+              <button
+                onClick={handleRejectDriver}
+                disabled={actionLoading !== null}
+                className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 text-lg font-medium transition-colors"
+              >
+                {actionLoading === 'reject' ? (
+                  <Loader2 className="animate-spin" size={20} />
+                ) : (
+                  <XCircle size={20} />
+                )}
+                거절
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* History - 주석 처리 */}
         {/*
