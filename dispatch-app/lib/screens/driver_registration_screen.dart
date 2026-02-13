@@ -1,12 +1,14 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:path_provider/path_provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
-import '../services/masking_service.dart';
 
 class DriverRegistrationScreen extends StatefulWidget {
   const DriverRegistrationScreen({super.key});
@@ -18,7 +20,6 @@ class DriverRegistrationScreen extends StatefulWidget {
 class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
   final ApiService _apiService = ApiService();
-  final MaskingService _maskingService = MaskingService();
 
   int _currentStep = 0;
   bool _isLoading = false;
@@ -155,7 +156,6 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
     _koshaInstitutionController.dispose();
     _productionYearController.dispose();
     _registrationDateController.dispose();
-    _maskingService.dispose();
     super.dispose();
   }
 
@@ -538,49 +538,40 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
     });
 
     try {
-      // 1. 온디바이스에서 주민번호 뒷자리 마스킹 처리 + 생년월일 추출
-      debugPrint('[DriverRegistration] 온디바이스 마스킹 시작...');
-      final MaskingResult maskingResult = await _maskingService.maskDriverLicense(file);
-      debugPrint('[DriverRegistration] 마스킹 완료: ${maskingResult.maskedFile.path}');
-
-      // 마스킹된 이미지를 화면에 표시 + 온디바이스 OCR 결과 설정
-      setState(() {
-        _driverLicenseFile = maskingResult.maskedFile;
-        // 온디바이스 OCR에서 추출한 정보 먼저 설정
-        if (maskingResult.licenseNumber != null) {
-          _driverLicenseController.text = maskingResult.licenseNumber!;
-          debugPrint('[DriverRegistration] 온디바이스 면허번호: ${maskingResult.licenseNumber}');
-        }
-        if (maskingResult.name != null) {
-          _driverNameController.text = maskingResult.name!;
-          _checkLicenseNameMatch(maskingResult.name!);
-          debugPrint('[DriverRegistration] 온디바이스 이름: ${maskingResult.name}');
-        }
-        if (maskingResult.birthDate != null) {
-          _driverBirthController.text = maskingResult.birthDate!;
-          debugPrint('[DriverRegistration] 온디바이스 생년월일: ${maskingResult.birthDate}');
-        }
-      });
-
-      // 2. 마스킹된 이미지를 서버로 업로드하여 OCR 수행
-      final response = await _apiService.uploadAndExtractDocument('LICENSE', maskingResult.maskedFile.path);
+      // 서버로 직접 전송 → 서버에서 OCR + 주민번호 마스킹 처리
+      debugPrint('[DriverRegistration] 서버 OCR 요청 시작...');
+      final response = await _apiService.uploadAndExtractDocument('LICENSE', file.path);
       final data = response.data;
 
       if (data['success'] == true && data['data'] != null) {
         final extracted = data['data']['extractedFields'] as Map<String, dynamic>? ?? {};
         final fileKey = data['data']['fileKey'] as String?;
+        final maskedImageBase64 = data['data']['maskedImageBase64'] as String?;
+
+        // 서버에서 마스킹된 이미지가 있으면 로컬 파일로 저장하여 표시
+        if (maskedImageBase64 != null && maskedImageBase64.isNotEmpty) {
+          try {
+            final Uint8List bytes = base64Decode(maskedImageBase64);
+            final tempDir = await getTemporaryDirectory();
+            final maskedFile = File('${tempDir.path}/masked_license_${DateTime.now().millisecondsSinceEpoch}.jpg');
+            await maskedFile.writeAsBytes(bytes);
+            setState(() => _driverLicenseFile = maskedFile);
+            debugPrint('[DriverRegistration] 서버 마스킹 이미지 저장 완료');
+          } catch (e) {
+            debugPrint('[DriverRegistration] 마스킹 이미지 저장 실패: $e');
+          }
+        }
 
         setState(() {
           _driverLicenseFileKey = fileKey;
-          // 서버 OCR 결과는 온디바이스 결과가 없을 때만 사용
-          if (extracted['licenseNumber'] != null && _driverLicenseController.text.isEmpty) {
+          if (extracted['licenseNumber'] != null) {
             _driverLicenseController.text = extracted['licenseNumber'];
           }
-          if (extracted['name'] != null && _driverNameController.text.isEmpty) {
+          if (extracted['name'] != null) {
             _driverNameController.text = extracted['name'];
             _checkLicenseNameMatch(extracted['name']);
           }
-          if (extracted['birth'] != null && _driverBirthController.text.isEmpty) {
+          if (extracted['birth'] != null) {
             _driverBirthController.text = extracted['birth'];
           }
         });
