@@ -11,6 +11,10 @@ export interface CompanyRegisterRequest {
   contactEmail: string;
   contactPhone: string;
   password: string;
+  termsConsent?: boolean;
+  privacyConsent?: boolean;
+  thirdPartyConsent?: boolean;
+  marketingConsent?: boolean;
 }
 
 export const registerCompany = async (data: CompanyRegisterRequest): Promise<ApiResponse<Company>> => {

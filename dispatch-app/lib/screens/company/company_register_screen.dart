@@ -18,6 +18,32 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
+  // 약관 동의
+  bool _allConsent = false;
+  bool _termsConsent = false;
+  bool _privacyConsent = false;
+  bool _thirdPartyConsent = false;
+  bool _marketingConsent = false;
+
+  bool get _requiredConsentsChecked =>
+      _termsConsent && _privacyConsent && _thirdPartyConsent;
+
+  void _toggleAllConsent(bool? value) {
+    setState(() {
+      _allConsent = value ?? false;
+      _termsConsent = _allConsent;
+      _privacyConsent = _allConsent;
+      _thirdPartyConsent = _allConsent;
+      _marketingConsent = _allConsent;
+    });
+  }
+
+  void _updateAllConsentState() {
+    setState(() {
+      _allConsent = _termsConsent && _privacyConsent && _thirdPartyConsent && _marketingConsent;
+    });
+  }
+
   // Step 1: 회사 정보
   final _companyNameController = TextEditingController();
   final _businessNumberController = TextEditingController();
@@ -94,6 +120,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       _showError('비밀번호가 일치하지 않습니다.');
       return false;
     }
+    if (!_requiredConsentsChecked) {
+      _showError('필수 약관에 모두 동의해주세요.');
+      return false;
+    }
     return true;
   }
 
@@ -149,6 +179,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         contactEmail: _contactEmailController.text.trim(),
         contactPhone: _contactPhoneController.text.trim(),
         password: _passwordController.text,
+        termsConsent: _termsConsent,
+        privacyConsent: _privacyConsent,
+        thirdPartyConsent: _thirdPartyConsent,
+        marketingConsent: _marketingConsent,
       );
 
       if (response.data['success'] && mounted) {
@@ -487,6 +521,57 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
           ),
         ),
         const SizedBox(height: 24),
+
+        const SizedBox(height: 16),
+
+        // 약관 동의
+        Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.grey.shade300),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            children: [
+              CheckboxListTile(
+                value: _allConsent,
+                onChanged: _toggleAllConsent,
+                title: const Text('전체 동의', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+              ),
+              const Divider(height: 1),
+              CheckboxListTile(
+                value: _termsConsent,
+                onChanged: (v) { setState(() => _termsConsent = v ?? false); _updateAllConsentState(); },
+                title: const Text('[필수] 서비스 이용약관 동의', style: TextStyle(fontSize: 13)),
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+              ),
+              CheckboxListTile(
+                value: _privacyConsent,
+                onChanged: (v) { setState(() => _privacyConsent = v ?? false); _updateAllConsentState(); },
+                title: const Text('[필수] 개인정보 수집 및 이용 동의', style: TextStyle(fontSize: 13)),
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+              ),
+              CheckboxListTile(
+                value: _thirdPartyConsent,
+                onChanged: (v) { setState(() => _thirdPartyConsent = v ?? false); _updateAllConsentState(); },
+                title: const Text('[필수] 개인정보 제3자 제공 동의', style: TextStyle(fontSize: 13)),
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+              ),
+              CheckboxListTile(
+                value: _marketingConsent,
+                onChanged: (v) { setState(() => _marketingConsent = v ?? false); _updateAllConsentState(); },
+                title: const Text('[선택] 마케팅 정보 수신 동의', style: TextStyle(fontSize: 13, color: Colors.grey)),
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
 
         // 안내 문구
         Container(

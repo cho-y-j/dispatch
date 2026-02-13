@@ -304,6 +304,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }
                   },
                 ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.person_remove, color: Colors.grey[600]),
+                  title: Text('회원 탈퇴', style: TextStyle(color: Colors.grey[600], fontSize: 14)),
+                  onTap: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('회원 탈퇴'),
+                        content: const Text(
+                          '정말 탈퇴하시겠습니까?\n\n• 모든 개인정보가 삭제됩니다\n• 진행 중인 배차가 있으면 탈퇴할 수 없습니다\n• 탈퇴 후 복구가 불가능합니다',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('취소'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            child: const Text('탈퇴', style: TextStyle(color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm == true && mounted) {
+                      try {
+                        await _apiService.withdraw();
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('회원 탈퇴가 완료되었습니다')),
+                          );
+                          await context.read<AuthProvider>().logout();
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('탈퇴 실패: $e'), backgroundColor: Colors.red),
+                          );
+                        }
+                      }
+                    }
+                  },
+                ),
               ],
             ),
           ),

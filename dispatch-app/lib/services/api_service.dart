@@ -84,6 +84,11 @@ class ApiService {
     required String name,
     required String phone,
     String role = 'DRIVER',
+    bool termsConsent = false,
+    bool privacyConsent = false,
+    bool locationConsent = false,
+    bool thirdPartyConsent = false,
+    bool marketingConsent = false,
   }) {
     return _dio.post('/auth/register', data: {
       'email': email,
@@ -91,6 +96,11 @@ class ApiService {
       'name': name,
       'phone': phone,
       'role': role,
+      'termsConsent': termsConsent,
+      'privacyConsent': privacyConsent,
+      'locationConsent': locationConsent,
+      'thirdPartyConsent': thirdPartyConsent,
+      'marketingConsent': marketingConsent,
     });
   }
 
@@ -105,6 +115,10 @@ class ApiService {
     required String contactEmail,
     required String contactPhone,
     required String password,
+    bool termsConsent = false,
+    bool privacyConsent = false,
+    bool thirdPartyConsent = false,
+    bool marketingConsent = false,
   }) {
     return _dio.post('/companies/register', data: {
       'name': name,
@@ -116,7 +130,16 @@ class ApiService {
       'contactEmail': contactEmail,
       'contactPhone': contactPhone,
       'password': password,
+      'termsConsent': termsConsent,
+      'privacyConsent': privacyConsent,
+      'thirdPartyConsent': thirdPartyConsent,
+      'marketingConsent': marketingConsent,
     });
+  }
+
+  // 회원 탈퇴
+  Future<Response> withdraw() {
+    return _dio.post('/users/withdraw');
   }
 
   Future<Response> login({required String email, required String password}) {

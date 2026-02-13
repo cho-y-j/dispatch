@@ -23,6 +23,22 @@ export default function CompanyRegistrationPage() {
   });
   const [confirmPassword, setConfirmPassword] = useState('');
 
+  // 약관 동의
+  const [termsConsent, setTermsConsent] = useState(false);
+  const [privacyConsent, setPrivacyConsent] = useState(false);
+  const [thirdPartyConsent, setThirdPartyConsent] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(false);
+  const allConsent = termsConsent && privacyConsent && thirdPartyConsent && marketingConsent;
+  const requiredConsent = termsConsent && privacyConsent && thirdPartyConsent;
+
+  const toggleAllConsent = () => {
+    const newVal = !allConsent;
+    setTermsConsent(newVal);
+    setPrivacyConsent(newVal);
+    setThirdPartyConsent(newVal);
+    setMarketingConsent(newVal);
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -78,6 +94,10 @@ export default function CompanyRegistrationPage() {
   };
 
   const validateStep3 = () => {
+    if (!requiredConsent) {
+      setError('필수 약관에 모두 동의해주세요.');
+      return false;
+    }
     if (!formData.password || formData.password.length < 6) {
       setError('비밀번호는 6자 이상이어야 합니다.');
       return false;
@@ -112,7 +132,13 @@ export default function CompanyRegistrationPage() {
     setError('');
 
     try {
-      const response = await registerCompany(formData);
+      const response = await registerCompany({
+        ...formData,
+        termsConsent,
+        privacyConsent,
+        thirdPartyConsent,
+        marketingConsent,
+      });
       if (response.success) {
         setSuccess(true);
       } else {
@@ -351,6 +377,55 @@ export default function CompanyRegistrationPage() {
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
                     placeholder="비밀번호 재입력"
                   />
+                </div>
+
+                {/* 약관 동의 */}
+                <div className="border border-gray-200 rounded-lg mt-2">
+                  <label className="flex items-center gap-3 px-4 py-3 cursor-pointer border-b border-gray-200 bg-gray-50 rounded-t-lg">
+                    <input
+                      type="checkbox"
+                      checked={allConsent}
+                      onChange={toggleAllConsent}
+                      className="w-5 h-5 text-blue-600 rounded"
+                    />
+                    <span className="font-semibold text-gray-900 text-sm">전체 동의</span>
+                  </label>
+                  <label className="flex items-center gap-3 px-4 py-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={termsConsent}
+                      onChange={(e) => setTermsConsent(e.target.checked)}
+                      className="w-4 h-4 text-blue-600 rounded"
+                    />
+                    <span className="text-sm text-gray-700">[필수] 서비스 이용약관 동의</span>
+                  </label>
+                  <label className="flex items-center gap-3 px-4 py-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={privacyConsent}
+                      onChange={(e) => setPrivacyConsent(e.target.checked)}
+                      className="w-4 h-4 text-blue-600 rounded"
+                    />
+                    <span className="text-sm text-gray-700">[필수] 개인정보 수집 및 이용 동의</span>
+                  </label>
+                  <label className="flex items-center gap-3 px-4 py-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={thirdPartyConsent}
+                      onChange={(e) => setThirdPartyConsent(e.target.checked)}
+                      className="w-4 h-4 text-blue-600 rounded"
+                    />
+                    <span className="text-sm text-gray-700">[필수] 개인정보 제3자 제공 동의</span>
+                  </label>
+                  <label className="flex items-center gap-3 px-4 py-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={marketingConsent}
+                      onChange={(e) => setMarketingConsent(e.target.checked)}
+                      className="w-4 h-4 text-blue-600 rounded"
+                    />
+                    <span className="text-sm text-gray-500">[선택] 마케팅 정보 수신 동의</span>
+                  </label>
                 </div>
               </div>
             )}

@@ -75,6 +75,11 @@ class AuthProvider with ChangeNotifier {
     required String password,
     required String name,
     required String phone,
+    bool termsConsent = false,
+    bool privacyConsent = false,
+    bool locationConsent = false,
+    bool thirdPartyConsent = false,
+    bool marketingConsent = false,
   }) async {
     return registerWithRole(
       email: email,
@@ -82,6 +87,11 @@ class AuthProvider with ChangeNotifier {
       name: name,
       phone: phone,
       role: 'DRIVER',
+      termsConsent: termsConsent,
+      privacyConsent: privacyConsent,
+      locationConsent: locationConsent,
+      thirdPartyConsent: thirdPartyConsent,
+      marketingConsent: marketingConsent,
     );
   }
 
@@ -91,6 +101,11 @@ class AuthProvider with ChangeNotifier {
     required String name,
     required String phone,
     required String role,
+    bool termsConsent = false,
+    bool privacyConsent = false,
+    bool locationConsent = false,
+    bool thirdPartyConsent = false,
+    bool marketingConsent = false,
   }) async {
     _isLoading = true;
     _error = null;
@@ -103,6 +118,11 @@ class AuthProvider with ChangeNotifier {
         name: name,
         phone: phone,
         role: role,
+        termsConsent: termsConsent,
+        privacyConsent: privacyConsent,
+        locationConsent: locationConsent,
+        thirdPartyConsent: thirdPartyConsent,
+        marketingConsent: marketingConsent,
       );
 
       if (response.data['success']) {

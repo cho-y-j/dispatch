@@ -18,6 +18,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   bool _obscurePassword = true;
+  bool _allConsent = false;
+  bool _termsConsent = false;
+  bool _privacyConsent = false;
+  bool _locationConsent = false;
+  bool _thirdPartyConsent = false;
+  bool _marketingConsent = false;
+
+  bool get _requiredConsentsChecked =>
+      _termsConsent && _privacyConsent && _locationConsent && _thirdPartyConsent;
+
+  void _toggleAllConsent(bool? value) {
+    setState(() {
+      _allConsent = value ?? false;
+      _termsConsent = _allConsent;
+      _privacyConsent = _allConsent;
+      _locationConsent = _allConsent;
+      _thirdPartyConsent = _allConsent;
+      _marketingConsent = _allConsent;
+    });
+  }
+
+  void _updateAllConsentState() {
+    setState(() {
+      _allConsent = _termsConsent && _privacyConsent && _locationConsent && _thirdPartyConsent && _marketingConsent;
+    });
+  }
 
   @override
   void dispose() {
@@ -32,12 +58,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
 
+    if (!_requiredConsentsChecked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('필수 약관에 모두 동의해주세요')),
+      );
+      return;
+    }
+
     final authProvider = context.read<AuthProvider>();
     final success = await authProvider.register(
       email: _emailController.text.trim(),
       password: _passwordController.text,
       name: _nameController.text.trim(),
       phone: _phoneController.text.trim(),
+      termsConsent: _termsConsent,
+      privacyConsent: _privacyConsent,
+      locationConsent: _locationConsent,
+      thirdPartyConsent: _thirdPartyConsent,
+      marketingConsent: _marketingConsent,
     );
 
     if (success && mounted) {
@@ -108,8 +146,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (value == null || value.isEmpty) {
                       return '비밀번호를 입력해주세요';
                     }
-                    if (value.length < 8) {
-                      return '비밀번호는 8자 이상이어야 합니다';
+                    if (value.length < 6) {
+                      return '비밀번호는 6자 이상이어야 합니다';
                     }
                     return null;
                   },
@@ -167,6 +205,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     }
                     return null;
                   },
+                ),
+                const SizedBox(height: 24),
+
+                // 약관 동의
+                Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    children: [
+                      CheckboxListTile(
+                        value: _allConsent,
+                        onChanged: _toggleAllConsent,
+                        title: const Text('전체 동의', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                      ),
+                      const Divider(height: 1),
+                      CheckboxListTile(
+                        value: _termsConsent,
+                        onChanged: (v) { setState(() => _termsConsent = v ?? false); _updateAllConsentState(); },
+                        title: const Text('[필수] 서비스 이용약관 동의', style: TextStyle(fontSize: 13)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                      ),
+                      CheckboxListTile(
+                        value: _privacyConsent,
+                        onChanged: (v) { setState(() => _privacyConsent = v ?? false); _updateAllConsentState(); },
+                        title: const Text('[필수] 개인정보 수집 및 이용 동의', style: TextStyle(fontSize: 13)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                      ),
+                      CheckboxListTile(
+                        value: _locationConsent,
+                        onChanged: (v) { setState(() => _locationConsent = v ?? false); _updateAllConsentState(); },
+                        title: const Text('[필수] 위치기반서비스 이용약관 동의', style: TextStyle(fontSize: 13)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                      ),
+                      CheckboxListTile(
+                        value: _thirdPartyConsent,
+                        onChanged: (v) { setState(() => _thirdPartyConsent = v ?? false); _updateAllConsentState(); },
+                        title: const Text('[필수] 개인정보 제3자 제공 동의', style: TextStyle(fontSize: 13)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                      ),
+                      CheckboxListTile(
+                        value: _marketingConsent,
+                        onChanged: (v) { setState(() => _marketingConsent = v ?? false); _updateAllConsentState(); },
+                        title: const Text('[선택] 마케팅 정보 수신 동의', style: TextStyle(fontSize: 13, color: Colors.grey)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 24),
 
