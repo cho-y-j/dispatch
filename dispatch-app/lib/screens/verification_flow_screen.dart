@@ -221,15 +221,12 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
 
   // ---------- OCR extract (optional auto-fill) ----------
   Future<void> _tryOcrAutoFill() async {
-    print('[OCR] _tryOcrAutoFill called, imageFile=${_imageFile?.path}, isPdf=$_isPdf');
     if (_imageFile == null) {
-      print('[OCR] imageFile is null, returning');
       return;
     }
 
     // PDF 파일은 OCR 지원 안 함
     if (_isPdf) {
-      print('[OCR] PDF file, skipping OCR');
       setState(() => _error = 'PDF 파일은 OCR이 지원되지 않습니다. 직접 입력해주세요.');
       return;
     }

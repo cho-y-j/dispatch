@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/user.dart';
 import '../models/auth_response.dart';
 import '../services/api_service.dart';
@@ -22,10 +22,14 @@ class AuthProvider with ChangeNotifier {
   String? get error => _error;
   String? get token => _token;
 
-  /// 유저 정보를 SharedPreferences에 캐시
+  static const _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+  static const _cachedUserKey = 'cached_user';
+
+  /// 유저 정보를 SecureStorage에 암호화 캐시
   Future<void> _saveUserToLocal(User user) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('cached_user', jsonEncode({
+    await _secureStorage.write(key: _cachedUserKey, value: jsonEncode({
       'id': user.id,
       'email': user.email,
       'name': user.name,
@@ -36,10 +40,9 @@ class AuthProvider with ChangeNotifier {
     }));
   }
 
-  /// SharedPreferences에서 캐시된 유저 복원
+  /// SecureStorage에서 캐시된 유저 복원
   Future<User?> _loadUserFromLocal() async {
-    final prefs = await SharedPreferences.getInstance();
-    final cached = prefs.getString('cached_user');
+    final cached = await _secureStorage.read(key: _cachedUserKey);
     if (cached == null) return null;
     try {
       final data = jsonDecode(cached) as Map<String, dynamic>;
@@ -66,8 +69,7 @@ class AuthProvider with ChangeNotifier {
 
   /// 캐시된 유저 삭제
   Future<void> _clearLocalUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('cached_user');
+    await _secureStorage.delete(key: _cachedUserKey);
   }
 
   Future<bool> register({

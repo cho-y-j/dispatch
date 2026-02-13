@@ -63,7 +63,6 @@ export const getFcmToken = async (): Promise<string | null> => {
     }
 
     const token = await getToken(messagingInstance, { vapidKey });
-    console.log('FCM Token:', token);
     return token;
   } catch (error) {
     console.error('Failed to get FCM token:', error);
