@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/app_config.dart';
 import 'login_screen.dart';
 import 'company/company_login_screen.dart';
 
@@ -39,10 +40,10 @@ class RoleSelectionScreen extends StatelessWidget {
                 color: Theme.of(context).primaryColor,
               ),
               const SizedBox(height: 16),
-              const Text(
-                '배차 시스템',
+              Text(
+                AppConfig.logoText,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
                 ),

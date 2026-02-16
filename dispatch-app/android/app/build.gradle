@@ -28,10 +28,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.dispatch.dispatch_app"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdkVersion = flutter.minSdkVersion
         targetSdk = 35
         versionCode = flutter.versionCode
@@ -49,6 +46,21 @@ android {
                 ? project.property('KAKAO_APP_KEY')
                 : System.getenv('KAKAO_APP_KEY') ?: '147496d179c24b4357b10d5900acc019'
         ]
+    }
+
+    flavorDimensions "app"
+
+    productFlavors {
+        defaultFlavor {
+            dimension "app"
+            applicationId "com.dispatch.dispatch_app"
+            resValue "string", "app_name", "배차"
+        }
+        sk {
+            dimension "app"
+            applicationId "com.dispatch.sk"
+            resValue "string", "app_name", "SK 배차"
+        }
     }
 
     signingConfigs {

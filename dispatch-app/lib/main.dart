@@ -19,6 +19,7 @@ import 'screens/home_screen.dart';
 import 'screens/company/company_login_screen.dart';
 import 'screens/company/company_home_screen.dart';
 import 'screens/password_change_screen.dart';
+import 'config/app_config.dart';
 
 /// 백그라운드 메시지 핸들러 (반드시 top-level function이어야 함)
 @pragma('vm:entry-point')
@@ -78,7 +79,7 @@ class DispatchApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => FcmProvider()),
       ],
       child: MaterialApp(
-        title: '배차 앱',
+        title: AppConfig.appName,
         debugShowCheckedModeBanner: false,
         locale: const Locale('ko', 'KR'),
         supportedLocales: const [Locale('ko', 'KR')],
@@ -89,7 +90,7 @@ class DispatchApp extends StatelessWidget {
         ],
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.blue,
+            seedColor: AppConfig.primaryColor,
             brightness: Brightness.light,
           ),
           useMaterial3: true,

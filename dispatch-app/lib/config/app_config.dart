@@ -1,5 +1,15 @@
+import 'package:flutter/material.dart';
+
 // 앱 설정
 class AppConfig {
+  // Flavor (빌드 시 --dart-define=FLAVOR=sk)
+  static const String flavor = String.fromEnvironment(
+    'FLAVOR',
+    defaultValue: 'default',
+  );
+
+  static bool get isSk => flavor == 'sk';
+
   // Kakao Map JavaScript App Key
   static const String kakaoAppKey = String.fromEnvironment(
     'KAKAO_APP_KEY',
@@ -11,4 +21,14 @@ class AppConfig {
     'API_BASE_URL',
     defaultValue: 'https://sk.on1.kr/api',
   );
+
+  // 앱 이름
+  static String get appName => isSk ? 'SK 배차' : '배차';
+
+  // 테마 색상
+  static Color get primaryColor => isSk ? const Color(0xFFE4002B) : Colors.blue;
+  static Color get primaryColorDark => isSk ? const Color(0xFFB3001E) : Colors.blue.shade700;
+
+  // 로고/브랜딩
+  static String get logoText => isSk ? 'SK 배차 시스템' : '배차 시스템';
 }
