@@ -101,6 +101,22 @@ public class DispatchMatch {
     @Column(name = "work_notes", columnDefinition = "TEXT")
     private String workNotes;
 
+    // ETA (도착 예정 정보)
+    @Column(name = "eta_duration_seconds")
+    private Integer etaDurationSeconds;
+
+    @Column(name = "eta_distance_meters")
+    private Integer etaDistanceMeters;
+
+    @Column(name = "driver_latitude")
+    private Double driverLatitude;
+
+    @Column(name = "driver_longitude")
+    private Double driverLongitude;
+
+    @Column(name = "eta_updated_at")
+    private LocalDateTime etaUpdatedAt;
+
     // 상태
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

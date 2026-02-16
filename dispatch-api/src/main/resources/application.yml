@@ -129,9 +129,10 @@ firebase:
   enabled: ${FIREBASE_ENABLED:true}
   config-path: ${FIREBASE_CONFIG_PATH:firebase-service-account.json}
 
-# 카카오 지오코딩
+# 카카오 API
 kakao:
   rest-api-key: ${KAKAO_REST_API_KEY:}
+  mobility-api-key: ${KAKAO_MOBILITY_API_KEY:}
 
 # Swagger
 springdoc:

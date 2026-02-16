@@ -3,6 +3,8 @@ package com.dispatch.controller;
 import com.dispatch.dto.ApiResponse;
 import com.dispatch.dto.dispatch.DispatchCreateRequest;
 import com.dispatch.dto.dispatch.DispatchResponse;
+import com.dispatch.dto.dispatch.EtaResponse;
+import com.dispatch.dto.dispatch.EtaUpdateRequest;
 import com.dispatch.dto.dispatch.SignatureRequest;
 import com.dispatch.dto.dispatch.WorkDetailsUpdateRequest;
 import com.dispatch.dto.dispatch.WorkReportResponse;
@@ -204,6 +206,27 @@ public class DispatchController {
 
         DispatchResponse response = dispatchService.cancelDispatch(userDetails.getUserId(), id);
         return ResponseEntity.ok(ApiResponse.success("배차가 취소되었습니다", response));
+    }
+
+    // ========== ETA (도착 예정 시간) API ==========
+
+    @PostMapping("/{id}/eta")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "ETA 업데이트", description = "기사 현재 위치를 전송하고 도착 예정 시간을 갱신합니다")
+    public ResponseEntity<ApiResponse<EtaResponse>> updateEta(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id,
+            @Valid @RequestBody EtaUpdateRequest request) {
+
+        EtaResponse response = dispatchService.updateDriverLocationAndEta(userDetails.getUserId(), id, request);
+        return ResponseEntity.ok(ApiResponse.success("ETA가 업데이트되었습니다", response));
+    }
+
+    @GetMapping("/{id}/eta")
+    @Operation(summary = "ETA 조회", description = "배차의 도착 예정 시간을 조회합니다")
+    public ResponseEntity<ApiResponse<EtaResponse>> getEta(@PathVariable Long id) {
+        EtaResponse response = dispatchService.getEta(id);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     // ========== 발주처 서명/확인 API ==========

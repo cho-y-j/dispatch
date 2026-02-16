@@ -2,6 +2,8 @@ package com.dispatch.service;
 
 import com.dispatch.dto.dispatch.DispatchCreateRequest;
 import com.dispatch.dto.dispatch.DispatchResponse;
+import com.dispatch.dto.dispatch.EtaResponse;
+import com.dispatch.dto.dispatch.EtaUpdateRequest;
 import com.dispatch.dto.dispatch.SignatureRequest;
 import com.dispatch.dto.dispatch.WorkDetailsUpdateRequest;
 import com.dispatch.dto.dispatch.WorkReportResponse;
@@ -43,6 +45,7 @@ public class DispatchService {
     private final NotificationService notificationService;
     private final PdfGenerationService pdfGenerationService;
     private final KakaoGeocodingService kakaoGeocodingService;
+    private final KakaoMobilityService kakaoMobilityService;
 
     // ========== 직원용 API ==========
 
@@ -318,6 +321,26 @@ public class DispatchService {
         dispatch.setStatus(DispatchRequest.DispatchStatus.MATCHED);
 
         log.info("Dispatch accepted: dispatchId={}, driverId={}", dispatchId, driver.getId());
+
+        // 초기 ETA 계산 (기사 위치가 있는 경우)
+        if (driver.getLatitude() != null && driver.getLongitude() != null
+                && dispatch.getLatitude() != null && dispatch.getLongitude() != null) {
+            try {
+                KakaoMobilityService.EtaResult eta = kakaoMobilityService.calculateEta(
+                        driver.getLongitude(), driver.getLatitude(),
+                        dispatch.getLongitude(), dispatch.getLatitude());
+                if (eta != null) {
+                    match.setEtaDurationSeconds(eta.getDurationSeconds());
+                    match.setEtaDistanceMeters(eta.getDistanceMeters());
+                    match.setDriverLatitude(driver.getLatitude());
+                    match.setDriverLongitude(driver.getLongitude());
+                    match.setEtaUpdatedAt(LocalDateTime.now());
+                    log.info("Initial ETA calculated: dispatchId={}, {}분, {}km", dispatchId, eta.getDurationMinutes(), eta.getDistanceKm());
+                }
+            } catch (Exception e) {
+                log.warn("Initial ETA calculation failed: {}", e.getMessage());
+            }
+        }
 
         // 직원에게 실시간 알림 전송
         notificationService.notifyDispatchAccepted(dispatch);
@@ -671,6 +694,83 @@ public class DispatchService {
         notificationService.notifyDispatchCancelled(dispatch);
 
         return DispatchResponse.from(dispatch);
+    }
+
+    // ========== ETA (도착 예정 시간) ==========
+
+    /**
+     * 기사 위치 업데이트 + ETA 재계산
+     */
+    @Transactional
+    public EtaResponse updateDriverLocationAndEta(Long userId, Long dispatchId, EtaUpdateRequest request) {
+        DispatchMatch match = getMatchForDriver(userId, dispatchId);
+
+        // ACCEPTED 또는 EN_ROUTE 상태에서만 ETA 업데이트
+        if (match.getStatus() != DispatchMatch.MatchStatus.ACCEPTED
+                && match.getStatus() != DispatchMatch.MatchStatus.EN_ROUTE) {
+            throw CustomException.badRequest("ETA를 업데이트할 수 없는 상태입니다");
+        }
+
+        DispatchRequest dispatch = match.getRequest();
+        if (dispatch.getLatitude() == null || dispatch.getLongitude() == null) {
+            throw CustomException.badRequest("목적지 좌표가 없습니다");
+        }
+
+        // 기사 위치 저장
+        match.setDriverLatitude(request.getLatitude());
+        match.setDriverLongitude(request.getLongitude());
+        match.setEtaUpdatedAt(LocalDateTime.now());
+
+        // 카카오 모빌리티 API로 ETA 계산
+        KakaoMobilityService.EtaResult eta = kakaoMobilityService.calculateEta(
+                request.getLongitude(), request.getLatitude(),
+                dispatch.getLongitude(), dispatch.getLatitude());
+
+        if (eta != null) {
+            match.setEtaDurationSeconds(eta.getDurationSeconds());
+            match.setEtaDistanceMeters(eta.getDistanceMeters());
+            log.info("ETA updated: dispatchId={}, {}분, {}km", dispatchId, eta.getDurationMinutes(), eta.getDistanceKm());
+        }
+
+        return EtaResponse.builder()
+                .dispatchId(dispatchId)
+                .durationSeconds(match.getEtaDurationSeconds())
+                .durationMinutes(match.getEtaDurationSeconds() != null ? (int) Math.ceil(match.getEtaDurationSeconds() / 60.0) : null)
+                .distanceMeters(match.getEtaDistanceMeters())
+                .distanceKm(match.getEtaDistanceMeters() != null ? Math.round(match.getEtaDistanceMeters() / 100.0) / 10.0 : null)
+                .driverLatitude(match.getDriverLatitude())
+                .driverLongitude(match.getDriverLongitude())
+                .destinationLatitude(dispatch.getLatitude())
+                .destinationLongitude(dispatch.getLongitude())
+                .destinationAddress(dispatch.getSiteAddress())
+                .updatedAt(match.getEtaUpdatedAt())
+                .build();
+    }
+
+    /**
+     * ETA 조회 (발주처/관리자용)
+     */
+    @Transactional(readOnly = true)
+    public EtaResponse getEta(Long dispatchId) {
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
+                .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
+
+        return EtaResponse.builder()
+                .dispatchId(dispatchId)
+                .durationSeconds(match.getEtaDurationSeconds())
+                .durationMinutes(match.getEtaDurationSeconds() != null ? (int) Math.ceil(match.getEtaDurationSeconds() / 60.0) : null)
+                .distanceMeters(match.getEtaDistanceMeters())
+                .distanceKm(match.getEtaDistanceMeters() != null ? Math.round(match.getEtaDistanceMeters() / 100.0) / 10.0 : null)
+                .driverLatitude(match.getDriverLatitude())
+                .driverLongitude(match.getDriverLongitude())
+                .destinationLatitude(dispatch.getLatitude())
+                .destinationLongitude(dispatch.getLongitude())
+                .destinationAddress(dispatch.getSiteAddress())
+                .updatedAt(match.getEtaUpdatedAt())
+                .build();
     }
 
     // ========== 현장 사진 ==========

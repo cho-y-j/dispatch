@@ -93,6 +93,15 @@ public class DispatchResponse {
         private BigDecimal finalPrice;
         private String workReportUrl;
         private List<String> workPhotos;
+
+        // ETA 정보
+        private Integer etaDurationSeconds;
+        private Integer etaDistanceMeters;
+        private Integer etaDurationMinutes;
+        private Double etaDistanceKm;
+        private Double driverLatitude;
+        private Double driverLongitude;
+        private LocalDateTime etaUpdatedAt;
     }
 
     public static DispatchResponse from(DispatchRequest request) {
@@ -145,6 +154,13 @@ public class DispatchResponse {
                     .workReportUrl(match.getWorkReportUrl())
                     .workNotes(match.getWorkNotes())
                     .workPhotos(parseWorkPhotos(match.getWorkPhotos()))
+                    .etaDurationSeconds(match.getEtaDurationSeconds())
+                    .etaDistanceMeters(match.getEtaDistanceMeters())
+                    .etaDurationMinutes(match.getEtaDurationSeconds() != null ? (int) Math.ceil(match.getEtaDurationSeconds() / 60.0) : null)
+                    .etaDistanceKm(match.getEtaDistanceMeters() != null ? Math.round(match.getEtaDistanceMeters() / 100.0) / 10.0 : null)
+                    .driverLatitude(match.getDriverLatitude())
+                    .driverLongitude(match.getDriverLongitude())
+                    .etaUpdatedAt(match.getEtaUpdatedAt())
                     .build());
         }
 
