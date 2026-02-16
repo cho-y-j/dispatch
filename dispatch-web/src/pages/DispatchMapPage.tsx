@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { getAllDispatches } from '../api/dispatch';
 import { Dispatch, EquipmentTypeLabels } from '../types';
-import { RefreshCw, Search, X, ChevronDown, ChevronUp, Filter, RotateCcw } from 'lucide-react';
+import { RefreshCw, Search, X, ChevronDown, ChevronUp, Filter, RotateCcw, Eye, EyeOff } from 'lucide-react';
 
 const KAKAO_JS_KEY = import.meta.env.VITE_KAKAO_JS_KEY;
 
@@ -28,7 +28,9 @@ function createMarkerSvg(color: string): string {
 
 export default function DispatchMapPage() {
   const mapRef = useRef<HTMLDivElement>(null);
+  const roadviewRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
+  const roadviewInstanceRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
@@ -38,6 +40,8 @@ export default function DispatchMapPage() {
     new Set(['OPEN', 'MATCHED', 'IN_PROGRESS'])
   );
   const [selectedDispatch, setSelectedDispatch] = useState<Dispatch | null>(null);
+  const [roadviewVisible, setRoadviewVisible] = useState(false);
+  const [roadviewError, setRoadviewError] = useState(false);
 
   // 확장 필터
   const [showFilters, setShowFilters] = useState(false);
@@ -146,6 +150,41 @@ export default function DispatchMapPage() {
     });
   }, [dispatches, activeFilters, searchQuery, regionFilters, companyFilters, equipmentFilters]);
 
+  // 로드뷰 열기
+  const openRoadview = useCallback((lat: number, lng: number) => {
+    setRoadviewVisible(true);
+    setRoadviewError(false);
+
+    // 로드뷰 초기화는 DOM이 렌더된 후
+    setTimeout(() => {
+      if (!roadviewRef.current || !window.kakao?.maps) return;
+
+      // 지도 리사이즈
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.relayout();
+      }
+
+      const roadview = new window.kakao.maps.Roadview(roadviewRef.current);
+      roadviewInstanceRef.current = roadview;
+      const roadviewClient = new window.kakao.maps.RoadviewClient();
+      const position = new window.kakao.maps.LatLng(lat, lng);
+
+      roadviewClient.getNearestPanoId(position, 100, (panoId: number) => {
+        if (panoId) {
+          roadview.setPanoId(panoId, position);
+        } else {
+          setRoadviewError(true);
+        }
+      });
+    }, 150);
+  }, []);
+
+  // 글로벌 함수 등록 (InfoWindow HTML에서 호출)
+  useEffect(() => {
+    (window as any).__openRoadview = openRoadview;
+    return () => { delete (window as any).__openRoadview; };
+  }, [openRoadview]);
+
   // 지도 초기화
   useEffect(() => {
     if (!sdkReady || !mapRef.current || mapInstanceRef.current) return;
@@ -214,6 +253,10 @@ export default function DispatchMapPage() {
             ${d.match?.driverName ? `<div style="color:#666;">기사: ${d.match.driverName}</div>` : ''}
             ${d.contactName ? `<div style="color:#666;">담당: ${d.contactName}${d.contactPhone ? ` ${d.contactPhone}` : ''}</div>` : ''}
             ${d.price ? `<div style="color:#16a34a;font-weight:600;margin-top:2px;">${Number(d.price).toLocaleString()}원</div>` : ''}
+            <button onclick="window.__openRoadview(${d.latitude},${d.longitude})" style="margin-top:6px;padding:4px 10px;background:#2563EB;color:#fff;border:none;border-radius:4px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+              로드뷰
+            </button>
           </div>
         `;
         const iw = new window.kakao.maps.InfoWindow({ content, removable: true });
@@ -417,14 +460,36 @@ export default function DispatchMapPage() {
         </span>
       </div>
 
-      {/* 지도 */}
+      {/* 지도 + 로드뷰 */}
       <div className="relative bg-white rounded-lg shadow overflow-hidden" style={{ height: showFilters ? 'calc(100vh - 420px)' : 'calc(100vh - 260px)' }}>
         {(!sdkReady || loading) && (
           <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
           </div>
         )}
-        <div ref={mapRef} className="w-full h-full" />
+        <div className="flex h-full">
+          <div ref={mapRef} className={`h-full ${roadviewVisible ? 'w-1/2' : 'w-full'} transition-all`} />
+          {roadviewVisible && (
+            <div className="w-1/2 h-full relative border-l">
+              <div className="absolute top-2 right-2 z-10">
+                <button
+                  onClick={() => { setRoadviewVisible(false); setRoadviewError(false); setTimeout(() => mapInstanceRef.current?.relayout(), 100); }}
+                  className="bg-white shadow rounded-lg px-3 py-1.5 text-sm flex items-center gap-1.5 hover:bg-gray-50"
+                >
+                  <X size={14} />
+                  닫기
+                </button>
+              </div>
+              {roadviewError ? (
+                <div className="flex items-center justify-center h-full text-gray-500 text-sm">
+                  이 위치에서 로드뷰를 사용할 수 없습니다
+                </div>
+              ) : (
+                <div ref={roadviewRef} className="w-full h-full" />
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

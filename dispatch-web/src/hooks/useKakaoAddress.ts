@@ -66,6 +66,8 @@ declare global {
           };
         };
         LatLng: new (lat: number, lng: number) => KakaoLatLng;
+        Roadview: new (container: HTMLElement) => KakaoRoadview;
+        RoadviewClient: new () => KakaoRoadviewClient;
         event: {
           addListener: (target: unknown, type: string, handler: () => void) => void;
         };
@@ -209,6 +211,14 @@ interface KakaoPoint {}
 
 interface KakaoLatLngBounds {
   extend: (latlng: KakaoLatLng) => void;
+}
+
+interface KakaoRoadview {
+  setPanoId: (panoId: number, position: KakaoLatLng) => void;
+}
+
+interface KakaoRoadviewClient {
+  getNearestPanoId: (position: KakaoLatLng, radius: number, callback: (panoId: number) => void) => void;
 }
 
 export interface AddressResult {
