@@ -9,6 +9,7 @@ import '../services/dispatch_filter_service.dart';
 import '../widgets/kakao_map_webview.dart';
 import 'dispatch_detail_screen.dart';
 import 'driver_preferences_screen.dart';
+import 'roadview_screen.dart';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -290,6 +291,21 @@ class _MapScreenState extends State<MapScreen> {
           Navigator.pop(context);
           _openKakaoNavi(dispatch);
         },
+        onRoadview: dispatch.latitude != null && dispatch.longitude != null
+            ? () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => RoadviewScreen(
+                      latitude: dispatch.latitude!,
+                      longitude: dispatch.longitude!,
+                      address: dispatch.siteAddress,
+                    ),
+                  ),
+                );
+              }
+            : null,
       ),
     );
   }
@@ -750,12 +766,14 @@ class _DispatchInfoSheet extends StatelessWidget {
   final Position? currentPosition;
   final VoidCallback onViewDetail;
   final VoidCallback onNavigate;
+  final VoidCallback? onRoadview;
 
   const _DispatchInfoSheet({
     required this.dispatch,
     this.currentPosition,
     required this.onViewDetail,
     required this.onNavigate,
+    this.onRoadview,
   });
 
   String _calculateDistance() {
@@ -884,14 +902,27 @@ class _DispatchInfoSheet extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: onNavigate,
-                  icon: const Icon(Icons.navigation),
+                  icon: const Icon(Icons.navigation, size: 18),
                   label: const Text('길안내'),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              if (onRoadview != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onRoadview,
+                    icon: const Icon(Icons.streetview, size: 18),
+                    label: const Text('로드뷰'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 8),
               Expanded(
                 child: ElevatedButton(
                   onPressed: onViewDetail,

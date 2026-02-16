@@ -8,6 +8,7 @@ import '../models/dispatch.dart';
 import '../models/chat_message.dart';
 import 'signature_screen.dart';
 import 'chat_screen.dart';
+import 'roadview_screen.dart';
 
 class DispatchDetailScreen extends StatelessWidget {
   final Dispatch dispatch;
@@ -202,6 +203,26 @@ class DispatchDetailScreen extends StatelessWidget {
                 const SizedBox(width: 8),
                 const Text('현장 위치', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const Spacer(),
+                if (dispatch.latitude != null && dispatch.longitude != null)
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => RoadviewScreen(
+                            latitude: dispatch.latitude!,
+                            longitude: dispatch.longitude!,
+                            address: dispatch.siteAddress,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.streetview, size: 18),
+                    label: const Text('로드뷰'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                  ),
                 TextButton.icon(
                   onPressed: () => _openKakaoNavi(context, dispatch),
                   icon: const Icon(Icons.navigation, size: 18),
