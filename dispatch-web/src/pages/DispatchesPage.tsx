@@ -1103,9 +1103,9 @@ function CreateDispatchModal({
     e.preventDefault();
     setLoading(true);
     const submitData = { ...formData };
-    // 작업 코드: 조회 여부와 관계없이 입력값이 있으면 전달
-    if (workCodeInput.trim() && !submitData.workCode) {
-      submitData.workCode = workCodeInput.trim().toUpperCase();
+    // 공사 관리 번호: 입력값이 있으면 전달
+    if (workCodeInput.trim()) {
+      submitData.workCode = workCodeInput.trim();
     }
     if (selectedDriver) {
       (submitData as any).designatedDriverId = selectedDriver.id;
@@ -1128,31 +1128,18 @@ function CreateDispatchModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* 작업 코드 (최상단) */}
+          {/* 공사 관리 번호 (선택) */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              작업 코드
+              공사 관리 번호 <span className="text-gray-400 font-normal">(선택)</span>
             </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={workCodeInput}
-                onChange={(e) => { setWorkCodeInput(e.target.value.toUpperCase()); setWorkCodeError(''); setWorkCodeApplied(false); }}
-                className={`flex-1 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] font-mono tracking-wider placeholder:text-gray-300 ${workCodeApplied ? 'border-green-500 bg-green-50' : ''}`}
-                placeholder="SK-XXXX"
-              />
-              <button
-                type="button"
-                onClick={handleWorkCodeLookup}
-                disabled={workCodeLoading || !workCodeInput.trim()}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1.5 text-sm min-h-[44px]"
-              >
-                {workCodeLoading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
-                조회
-              </button>
-            </div>
-            {workCodeError && <p className="mt-1 text-xs text-red-500">{workCodeError}</p>}
-            {workCodeApplied && <p className="mt-1 text-xs text-green-600 flex items-center gap-1"><Check size={12} /> 작업 코드가 적용되었습니다</p>}
+            <input
+              type="text"
+              value={workCodeInput}
+              onChange={(e) => setWorkCodeInput(e.target.value)}
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+              placeholder="관리 번호를 입력하세요"
+            />
           </div>
 
           {/* Admin/HeadOffice: 발주처 선택 */}

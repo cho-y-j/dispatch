@@ -877,6 +877,75 @@ class ApiService {
     return _dio.put('/drivers/preferences', data: data);
   }
 
+  // ========== 비밀번호 변경 ==========
+  Future<Response> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) {
+    return _dio.post('/auth/change-password', data: {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+  }
+
+  // ========== 팀 관리 ==========
+  Future<Response> getTeams() {
+    return _dio.get('/teams');
+  }
+
+  Future<Response> getTeam(int id) {
+    return _dio.get('/teams/$id');
+  }
+
+  Future<Response> createTeam({required String name, String? description}) {
+    return _dio.post('/teams', data: {
+      'name': name,
+      if (description != null) 'description': description,
+    });
+  }
+
+  Future<Response> updateTeam(int id, {required String name, String? description}) {
+    return _dio.put('/teams/$id', data: {
+      'name': name,
+      if (description != null) 'description': description,
+    });
+  }
+
+  Future<Response> deleteTeam(int id) {
+    return _dio.delete('/teams/$id');
+  }
+
+  Future<Response> createTeamMember(int teamId, {
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    String orgRole = 'SUB',
+  }) {
+    return _dio.post('/teams/$teamId/members', data: {
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'password': password,
+      'orgRole': orgRole,
+    });
+  }
+
+  Future<Response> removeTeamMember(int teamId, int userId) {
+    return _dio.delete('/teams/$teamId/members/$userId');
+  }
+
+  Future<Response> transferMember(int userId, int toTeamId) {
+    return _dio.put('/teams/members/$userId/transfer', data: {
+      'toTeamId': toTeamId,
+    });
+  }
+
+  // ========== 기사 내 팀원 ==========
+  Future<Response> getMyTeam() {
+    return _dio.get('/drivers/my-team');
+  }
+
   // ========== 현장 사진 ==========
   Future<Response> uploadWorkPhoto(int dispatchId, String filePath) {
     final formData = FormData.fromMap({

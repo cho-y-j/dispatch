@@ -559,6 +559,39 @@ export interface CreateWorkCodeRequest {
   workDescription?: string;
 }
 
+// 팀 관련 타입
+export interface Team {
+  id: number;
+  name: string;
+  description?: string;
+  memberCount: number;
+  members?: TeamMember[];
+  createdAt: string;
+}
+
+export interface TeamMember {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  orgRole: 'MASTER' | 'SUB';
+  teamName?: string;
+}
+
+export interface TeamCreateRequest {
+  name: string;
+  description?: string;
+  companyId?: number;
+}
+
+export interface TeamMemberCreateRequest {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  orgRole: 'MASTER' | 'SUB';
+}
+
 export interface CreatePriceRequest {
   equipmentType: EquipmentType;
   meter?: number;

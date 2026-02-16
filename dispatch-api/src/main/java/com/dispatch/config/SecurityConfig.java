@@ -43,6 +43,8 @@ public class SecurityConfig {
                         // 공개 엔드포인트
                         .requestMatchers(HttpMethod.POST, "/api/companies/register").permitAll()  // 발주처 회원가입
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()  // CORS preflight
+                        // 비밀번호 변경은 인증 필요
+                        .requestMatchers("/api/auth/change-password").authenticated()
                         .requestMatchers(
                                 "/api/auth/**",
                                 "/api/health",
@@ -64,6 +66,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/drivers/**").hasAnyRole("DRIVER", "ADMIN", "HEAD_OFFICE")
                         // 발주처/원청 전용
                         .requestMatchers("/api/companies/my/**").hasAnyRole("COMPANY", "STAFF", "HEAD_OFFICE")
+                        // 팀 관리
+                        .requestMatchers("/api/teams/**").hasAnyRole("COMPANY", "STAFF", "HEAD_OFFICE", "ADMIN")
                         // 나머지는 인증 필요
                         .anyRequest().authenticated()
                 )

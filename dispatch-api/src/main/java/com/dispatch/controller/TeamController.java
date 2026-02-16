@@ -1,0 +1,124 @@
+package com.dispatch.controller;
+
+import com.dispatch.dto.ApiResponse;
+import com.dispatch.dto.team.*;
+import com.dispatch.security.CustomUserDetails;
+import com.dispatch.service.TeamService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/teams")
+@RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'HEAD_OFFICE', 'ADMIN')")
+@Tag(name = "팀 관리", description = "팀 CRUD 및 팀원 관리 API")
+public class TeamController {
+
+    private final TeamService teamService;
+
+    @PostMapping
+    @Operation(summary = "팀 생성")
+    public ResponseEntity<ApiResponse<TeamResponse>> createTeam(
+            @Valid @RequestBody TeamCreateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        TeamResponse response = teamService.createTeam(userDetails.getUser(), request);
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success("팀이 생성되었습니다", response));
+    }
+
+    @GetMapping
+    @Operation(summary = "내 회사 팀 목록")
+    public ResponseEntity<ApiResponse<List<TeamResponse>>> getTeams(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        List<TeamResponse> response = teamService.getTeams(userDetails.getUser());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/company/{companyId}")
+    @PreAuthorize("hasAnyRole('HEAD_OFFICE', 'ADMIN')")
+    @Operation(summary = "특정 발주처의 팀 목록 (원청/관리자)")
+    public ResponseEntity<ApiResponse<List<TeamResponse>>> getCompanyTeams(
+            @PathVariable Long companyId) {
+
+        List<TeamResponse> response = teamService.getTeamsByCompanyId(companyId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "팀 상세 (멤버 포함)")
+    public ResponseEntity<ApiResponse<TeamResponse>> getTeam(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        TeamResponse response = teamService.getTeam(id, userDetails.getUser());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "팀 수정")
+    public ResponseEntity<ApiResponse<TeamResponse>> updateTeam(
+            @PathVariable Long id,
+            @Valid @RequestBody TeamCreateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        TeamResponse response = teamService.updateTeam(id, request, userDetails.getUser());
+        return ResponseEntity.ok(ApiResponse.success("팀이 수정되었습니다", response));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "팀 삭제")
+    public ResponseEntity<ApiResponse<Void>> deleteTeam(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        teamService.deleteTeam(id, userDetails.getUser());
+        return ResponseEntity.ok(ApiResponse.success("팀이 삭제되었습니다", null));
+    }
+
+    @PostMapping("/{id}/members")
+    @Operation(summary = "팀원 계정 생성")
+    public ResponseEntity<ApiResponse<TeamMemberResponse>> createMember(
+            @PathVariable Long id,
+            @Valid @RequestBody TeamMemberCreateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        TeamMemberResponse response = teamService.createMember(id, request, userDetails.getUser());
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success("팀원이 추가되었습니다", response));
+    }
+
+    @DeleteMapping("/{id}/members/{userId}")
+    @Operation(summary = "팀원 제거")
+    public ResponseEntity<ApiResponse<Void>> removeMember(
+            @PathVariable Long id,
+            @PathVariable Long userId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        teamService.removeMember(id, userId, userDetails.getUser());
+        return ResponseEntity.ok(ApiResponse.success("팀원이 제거되었습니다", null));
+    }
+
+    @PutMapping("/members/{userId}/transfer")
+    @Operation(summary = "팀 이동")
+    public ResponseEntity<ApiResponse<TeamMemberResponse>> transferMember(
+            @PathVariable Long userId,
+            @Valid @RequestBody TransferRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        TeamMemberResponse response = teamService.transferMember(userId, request, userDetails.getUser());
+        return ResponseEntity.ok(ApiResponse.success("팀이 이동되었습니다", response));
+    }
+}

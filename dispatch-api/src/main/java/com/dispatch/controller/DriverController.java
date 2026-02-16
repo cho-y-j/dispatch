@@ -249,4 +249,39 @@ public class DriverController {
                 "totalRatingCount", driver.getTotalRatings() != null ? driver.getTotalRatings() : 0
         )));
     }
+
+    @GetMapping("/my-team")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "내 팀원 목록", description = "기사 본인이 소속된 운송사/팀의 멤버 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<?>> getMyTeamMembers(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        com.dispatch.entity.User user = userDetails.getUser();
+        com.dispatch.entity.DriverGroup group = user.getDriverGroup();
+
+        if (group == null) {
+            return ResponseEntity.ok(ApiResponse.success(java.util.Map.of(
+                    "groupName", "미소속",
+                    "members", java.util.List.of()
+            )));
+        }
+
+        List<java.util.Map<String, Object>> members = group.getMembers().stream()
+                .filter(m -> m.getRole() == com.dispatch.entity.User.UserRole.DRIVER)
+                .map(m -> {
+                    java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+                    map.put("id", m.getId());
+                    map.put("name", m.getName());
+                    map.put("phone", m.getPhone());
+                    map.put("orgRole", m.getOrgRole() != null ? m.getOrgRole().name() : null);
+                    return map;
+                })
+                .toList();
+
+        return ResponseEntity.ok(ApiResponse.success(java.util.Map.of(
+                "groupId", group.getId(),
+                "groupName", group.getName(),
+                "members", members
+        )));
+    }
 }

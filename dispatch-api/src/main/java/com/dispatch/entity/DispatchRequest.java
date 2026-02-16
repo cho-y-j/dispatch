@@ -33,6 +33,11 @@ public class DispatchRequest {
     @JoinColumn(name = "company_id")
     private Company company;
 
+    // 발주 팀 (팀 단위 이력 관리)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "team_id")
+    private Team team;
+
     // 원청 (원청 경유 배차인 경우)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "head_office_id")

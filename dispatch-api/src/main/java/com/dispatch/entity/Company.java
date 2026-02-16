@@ -74,6 +74,11 @@ public class Company {
     @Column(name = "approved_by")
     private Long approvedBy;
 
+    // 회사 소속 팀 목록
+    @OneToMany(mappedBy = "company", cascade = CascadeType.ALL)
+    @Builder.Default
+    private List<Team> teams = new ArrayList<>();
+
     // 회사 직원 목록
     @OneToMany(mappedBy = "company", cascade = CascadeType.ALL)
     @Builder.Default

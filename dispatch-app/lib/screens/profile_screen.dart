@@ -11,6 +11,7 @@ import 'my_vehicle_screen.dart';
 import 'my_documents_screen.dart';
 import 'notification_settings_screen.dart';
 import 'my_ratings_screen.dart';
+import 'my_team_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -185,6 +186,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Card(
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.groups),
+                  title: const Text('내 팀'),
+                  subtitle: const Text('소속 운송사 팀원 목록'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MyTeamScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.bar_chart),
                   title: const Text('내 통계'),

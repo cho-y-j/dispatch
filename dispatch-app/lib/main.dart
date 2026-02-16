@@ -18,6 +18,7 @@ import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/company/company_login_screen.dart';
 import 'screens/company/company_home_screen.dart';
+import 'screens/password_change_screen.dart';
 
 /// 백그라운드 메시지 핸들러 (반드시 top-level function이어야 함)
 @pragma('vm:entry-point')
@@ -203,6 +204,11 @@ class _AuthWrapperState extends State<AuthWrapper> {
         // 로그인된 경우
         if (authProvider.isAuthenticated) {
           final user = authProvider.user!;
+
+          // 비밀번호 변경 필요 시 비밀번호 변경 화면으로 이동
+          if (authProvider.passwordChangeRequired) {
+            return const PasswordChangeScreen();
+          }
 
           // WebSocket 연결
           final token = authProvider.token;

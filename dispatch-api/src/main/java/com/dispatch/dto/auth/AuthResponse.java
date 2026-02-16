@@ -15,6 +15,7 @@ public class AuthResponse {
     private String accessToken;
     private String refreshToken;
     private String tokenType;
+    private boolean passwordChangeRequired;
     private UserInfo user;
 
     @Data
@@ -29,6 +30,7 @@ public class AuthResponse {
         private User.UserRole role;
         private User.UserStatus status;
         private String profileImageUrl;
+        private User.OrgRole orgRole;
     }
 
     public static AuthResponse of(String accessToken, String refreshToken, User user) {
@@ -36,6 +38,7 @@ public class AuthResponse {
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
+                .passwordChangeRequired(Boolean.TRUE.equals(user.getIsPasswordChangeRequired()))
                 .user(UserInfo.builder()
                         .id(user.getId())
                         .email(user.getEmail())
@@ -44,6 +47,7 @@ public class AuthResponse {
                         .role(user.getRole())
                         .status(user.getStatus())
                         .profileImageUrl(user.getProfileImageUrl())
+                        .orgRole(user.getOrgRole())
                         .build())
                 .build();
     }

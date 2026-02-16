@@ -11,6 +11,7 @@ import com.dispatch.repository.UserRepository;
 import com.dispatch.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import java.time.LocalDateTime;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -48,6 +49,9 @@ public class AuthService {
                 ? User.UserStatus.PENDING
                 : User.UserStatus.APPROVED;
 
+        // 동의 일시 설정
+        LocalDateTime now = LocalDateTime.now();
+
         // 사용자 생성
         User user = User.builder()
                 .email(request.getEmail())
@@ -56,6 +60,11 @@ public class AuthService {
                 .phone(request.getPhone().replaceAll("-", ""))
                 .role(role)
                 .status(status)
+                .termsAgreedAt(Boolean.TRUE.equals(request.getTermsConsent()) ? now : null)
+                .privacyAgreedAt(Boolean.TRUE.equals(request.getPrivacyConsent()) ? now : null)
+                .thirdPartyAgreedAt(Boolean.TRUE.equals(request.getThirdPartyConsent()) ? now : null)
+                .marketingAgreedAt(Boolean.TRUE.equals(request.getMarketingConsent()) ? now : null)
+                .locationAgreedAt(Boolean.TRUE.equals(request.getLocationConsent()) ? now : null)
                 .build();
 
         userRepository.save(user);
@@ -98,6 +107,20 @@ public class AuthService {
         log.info("User logged in: {}", user.getEmail());
 
         return AuthResponse.of(accessToken, refreshToken, user);
+    }
+
+    @Transactional
+    public void changePassword(Long userId, String currentPassword, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw CustomException.badRequest("현재 비밀번호가 일치하지 않습니다");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setIsPasswordChangeRequired(false);
+        log.info("비밀번호 변경 완료: {}", user.getEmail());
     }
 
     public AuthResponse refresh(String refreshToken) {

@@ -14,6 +14,7 @@ class AuthProvider with ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   String? _token;
+  bool _passwordChangeRequired = false;
 
   User? get user => _user;
   bool get isLoading => _isLoading;
@@ -21,6 +22,7 @@ class AuthProvider with ChangeNotifier {
   bool get isAuthenticated => _user != null;
   String? get error => _error;
   String? get token => _token;
+  bool get passwordChangeRequired => _passwordChangeRequired;
 
   static const _secureStorage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -179,6 +181,7 @@ class AuthProvider with ChangeNotifier {
         );
         _token = authResponse.accessToken;
         _user = authResponse.user;
+        _passwordChangeRequired = authResponse.passwordChangeRequired;
         await _saveUserToLocal(authResponse.user);
 
         // FCM 토큰 등록 (실패해도 무시)
@@ -207,6 +210,32 @@ class AuthProvider with ChangeNotifier {
 
     _isLoading = false;
     notifyListeners();
+    return false;
+  }
+
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      final response = await _apiService.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      if (response.data['success']) {
+        _passwordChangeRequired = false;
+        notifyListeners();
+        return true;
+      }
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      if (data is Map && data['message'] != null) {
+        _error = data['message'];
+      } else {
+        _error = '비밀번호 변경에 실패했습니다';
+      }
+      notifyListeners();
+    }
     return false;
   }
 

@@ -33,4 +33,11 @@ public class RegisterRequest {
     private String phone;
 
     private User.UserRole role;
+
+    // 개인정보보호법 동의 항목
+    private Boolean termsConsent;
+    private Boolean privacyConsent;
+    private Boolean locationConsent;
+    private Boolean thirdPartyConsent;
+    private Boolean marketingConsent;
 }

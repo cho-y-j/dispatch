@@ -7,6 +7,7 @@ import 'company_dispatch_list_screen.dart';
 import 'company_create_dispatch_screen.dart';
 import 'company_profile_screen.dart';
 import 'company_work_reports_screen.dart';
+import 'company_team_screen.dart';
 
 class CompanyHomeScreen extends StatefulWidget {
   const CompanyHomeScreen({super.key});
@@ -22,6 +23,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
     const CompanyDispatchListScreen(),
     const CompanyCreateDispatchScreen(),
     const CompanyWorkReportsScreen(),
+    const CompanyTeamScreen(),
     const CompanyProfileScreen(),
   ];
 
@@ -93,6 +95,10 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
           BottomNavigationBarItem(
             icon: Icon(Icons.assignment_turned_in),
             label: '작업 확인서',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.group),
+            label: '팀 관리',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person),

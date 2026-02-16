@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
+import '../address_search_screen.dart';
 
 class CompanyCreateDispatchScreen extends StatefulWidget {
   const CompanyCreateDispatchScreen({super.key});
@@ -31,12 +32,8 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
   bool _isUrgent = false;
   bool _isLoading = false;
 
-  // 작업 코드
+  // 공사 관리 번호
   final _workCodeController = TextEditingController();
-  bool _workCodeLoading = false;
-  String? _workCodeError;
-  bool _workCodeApplied = false;
-  String? _appliedWorkCode;
 
   // 지정 배차
   bool _isPreferredDispatch = false;
@@ -126,83 +123,6 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
       }
     } catch (e) {
       // 단가 조회 실패 시 무시 (사용자가 직접 입력 가능)
-    }
-  }
-
-  // 작업 코드 조회 및 자동 채움
-  Future<void> _lookupWorkCode() async {
-    final code = _workCodeController.text.trim().toUpperCase();
-    if (code.isEmpty) return;
-
-    setState(() {
-      _workCodeLoading = true;
-      _workCodeError = null;
-    });
-
-    try {
-      final response = await _apiService.lookupWorkCode(code);
-      if (response.data['success'] == true && response.data['data'] != null) {
-        final wc = response.data['data'];
-        final status = wc['status'];
-
-        if (status != 'AVAILABLE') {
-          setState(() {
-            _workCodeError = status == 'USED' ? '이미 사용된 코드입니다' : '만료된 코드입니다';
-          });
-          return;
-        }
-
-        setState(() {
-          _appliedWorkCode = wc['code'];
-          _workCodeApplied = true;
-
-          if (wc['siteAddress'] != null) {
-            _addressController.text = wc['siteAddress'];
-          }
-          if (wc['siteDetail'] != null) {
-            _detailController.text = wc['siteDetail'];
-          }
-          if (wc['workDate'] != null) {
-            _selectedDate = DateTime.parse(wc['workDate']);
-          }
-          if (wc['workTime'] != null) {
-            final parts = wc['workTime'].toString().split(':');
-            if (parts.length >= 2) {
-              _selectedTime = TimeOfDay(
-                hour: int.parse(parts[0]),
-                minute: int.parse(parts[1]),
-              );
-            }
-          }
-          if (wc['equipmentType'] != null) {
-            _selectedEquipmentType = wc['equipmentType'];
-          }
-          if (wc['equipmentHeight'] != null) {
-            _minHeight = (wc['equipmentHeight'] as num).toDouble();
-            if (_selectedEquipmentType == 'AERIAL_PLATFORM') {
-              _selectedMeter = wc['equipmentHeight'].toInt();
-            }
-          }
-          if (wc['price'] != null) {
-            _priceController.text = wc['price'].toString();
-          }
-          if (wc['workDescription'] != null) {
-            _descriptionController.text = wc['workDescription'];
-          }
-        });
-      } else {
-        setState(() {
-          _workCodeError = '유효하지 않은 작업 코드입니다';
-        });
-      }
-    } catch (e) {
-      setState(() {
-        _workCodeError = '작업 코드 조회에 실패했습니다';
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _workCodeLoading = false);
-      }
     }
   }
 
@@ -304,7 +224,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
         minDriverRating: _minDriverRating,
         minVehicleYear: _minVehicleYear,
         preferredDriverId: _isPreferredDispatch && _selectedDriver != null ? _selectedDriver!['id'] as int : null,
-        workCode: _workCodeApplied ? _appliedWorkCode : null,
+        workCode: _workCodeController.text.trim().isNotEmpty ? _workCodeController.text.trim() : null,
       );
 
       if (response.data['success'] && mounted) {
@@ -361,9 +281,6 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
       _selectedMeter = null;
       _selectedTonnage = null;
       _selectedHours = null;
-      _workCodeApplied = false;
-      _workCodeError = null;
-      _appliedWorkCode = null;
     });
   }
 
@@ -408,121 +325,17 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 작업 코드 입력
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: _workCodeApplied ? Colors.green : Colors.grey[300]!,
-                  width: _workCodeApplied ? 2 : 1,
-                ),
-              ),
-              color: _workCodeApplied ? Colors.green[50] : null,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.qr_code, size: 20, color: _workCodeApplied ? Colors.green[700] : Colors.grey[600]),
-                        const SizedBox(width: 8),
-                        Text(
-                          '작업 코드',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: _workCodeApplied ? Colors.green[700] : Colors.grey[800],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '원청에서 받은 작업 코드를 입력하면 정보가 자동으로 채워집니다',
-                      style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _workCodeController,
-                            textCapitalization: TextCapitalization.characters,
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 2,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: 'SK-XXXX',
-                              hintStyle: TextStyle(color: Colors.grey[300], letterSpacing: 2),
-                              border: const OutlineInputBorder(),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                              filled: _workCodeApplied,
-                              fillColor: Colors.green[50],
-                            ),
-                            onChanged: (_) {
-                              setState(() {
-                                _workCodeApplied = false;
-                                _workCodeError = null;
-                              });
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          height: 48,
-                          child: ElevatedButton(
-                            onPressed: _workCodeLoading || _workCodeController.text.trim().isEmpty
-                                ? null
-                                : _lookupWorkCode,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blue[600],
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            child: _workCodeLoading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                  )
-                                : const Text('조회'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_workCodeError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          _workCodeError!,
-                          style: const TextStyle(color: Colors.red, fontSize: 12),
-                        ),
-                      ),
-                    if (_workCodeApplied)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Row(
-                          children: [
-                            Icon(Icons.check_circle, size: 16, color: Colors.green[600]),
-                            const SizedBox(width: 4),
-                            Text(
-                              '작업 코드가 적용되었습니다',
-                              style: TextStyle(color: Colors.green[600], fontSize: 12, fontWeight: FontWeight.w500),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+            // 공사 관리 번호 (선택)
+            TextFormField(
+              controller: _workCodeController,
+              decoration: const InputDecoration(
+                labelText: '공사 관리 번호 (선택)',
+                hintText: '관리 번호를 입력하세요',
+                prefixIcon: Icon(Icons.tag),
+                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
 
             // // 긴급 배차 토글
             // Card(
@@ -549,20 +362,38 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
             // const SizedBox(height: 8),
 
             // 현장 주소
-            TextFormField(
-              controller: _addressController,
-              decoration: const InputDecoration(
-                labelText: '현장 주소 *',
-                hintText: '서울시 강남구 테헤란로 123',
-                prefixIcon: Icon(Icons.location_on),
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return '현장 주소를 입력해주세요';
+            GestureDetector(
+              onTap: () async {
+                final result = await Navigator.push<AddressSearchResult>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AddressSearchScreen(),
+                  ),
+                );
+                if (result != null && mounted) {
+                  setState(() {
+                    _addressController.text = result.address;
+                  });
                 }
-                return null;
               },
+              child: AbsorbPointer(
+                child: TextFormField(
+                  controller: _addressController,
+                  decoration: InputDecoration(
+                    labelText: '현장 주소 *',
+                    hintText: '터치하여 주소 검색',
+                    prefixIcon: const Icon(Icons.location_on),
+                    suffixIcon: Icon(Icons.search, color: Colors.grey[600]),
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return '현장 주소를 입력해주세요';
+                    }
+                    return null;
+                  },
+                ),
+              ),
             ),
             const SizedBox(height: 12),
 

@@ -24,6 +24,7 @@ import PricingPage from './pages/PricingPage';
 import DriverSettlementDetailPage from './pages/DriverSettlementDetailPage';
 import WorkCodesPage from './pages/WorkCodesPage';
 import DispatchMapPage from './pages/DispatchMapPage';
+import TeamManagementPage from './pages/TeamManagementPage';
 import WorkConfirmationModal from './components/WorkConfirmationModal';
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
@@ -150,6 +151,7 @@ function App() {
           <Route path="dispatches" element={<DispatchesPage />} />
           <Route path="dispatch-map" element={<DispatchMapPage />} />
           <Route path="personnel" element={<PersonnelPage />} />
+          <Route path="teams" element={<TeamManagementPage />} />
           <Route path="work-reports" element={<WorkReportsPage />} />
           <Route
             path="drivers"

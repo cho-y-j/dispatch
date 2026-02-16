@@ -50,6 +50,16 @@ public class User {
     @JoinColumn(name = "company_id")
     private Company company;
 
+    // 소속 팀 (Company > Team > User 계층)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "team_id")
+    private Team team;
+
+    // 관리자가 계정 생성 시 첫 로그인에서 비밀번호 변경 필요
+    @Column(name = "is_password_change_required")
+    @Builder.Default
+    private Boolean isPasswordChangeRequired = true;
+
     // 기사인 경우 소속 운송사/팀
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "driver_group_id")
@@ -62,6 +72,26 @@ public class User {
 
     @Column(name = "profile_image_url")
     private String profileImageUrl;
+
+    // 약관 동의 일시
+    @Column(name = "terms_agreed_at")
+    private LocalDateTime termsAgreedAt;
+
+    @Column(name = "privacy_agreed_at")
+    private LocalDateTime privacyAgreedAt;
+
+    @Column(name = "third_party_agreed_at")
+    private LocalDateTime thirdPartyAgreedAt;
+
+    @Column(name = "marketing_agreed_at")
+    private LocalDateTime marketingAgreedAt;
+
+    @Column(name = "location_agreed_at")
+    private LocalDateTime locationAgreedAt;
+
+    // 탈퇴 일시
+    @Column(name = "withdrawn_at")
+    private LocalDateTime withdrawnAt;
 
     @CreationTimestamp
     @Column(updatable = false)

@@ -2,8 +2,10 @@ package com.dispatch.controller;
 
 import com.dispatch.dto.ApiResponse;
 import com.dispatch.dto.auth.AuthResponse;
+import com.dispatch.dto.auth.ChangePasswordRequest;
 import com.dispatch.dto.auth.LoginRequest;
 import com.dispatch.dto.auth.RegisterRequest;
+import com.dispatch.security.CustomUserDetails;
 import com.dispatch.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -11,6 +13,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -48,5 +51,16 @@ public class AuthController {
 
         AuthResponse response = authService.refresh(refreshToken);
         return ResponseEntity.ok(ApiResponse.success("토큰이 갱신되었습니다", response));
+    }
+
+    @PostMapping("/change-password")
+    @Operation(summary = "비밀번호 변경", description = "현재 비밀번호를 확인 후 새 비밀번호로 변경합니다")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        authService.changePassword(userDetails.getUser().getId(),
+                request.getCurrentPassword(), request.getNewPassword());
+        return ResponseEntity.ok(ApiResponse.success("비밀번호가 변경되었습니다", null));
     }
 }
