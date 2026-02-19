@@ -1113,7 +1113,7 @@ function CreateDispatchModal({
     if (minRating) {
       submitData.minDriverRating = minRating;
     }
-    await onSubmit(submitData);
+    await onSubmit(submitData as unknown as CreateDispatchRequest);
     setLoading(false);
   };
 

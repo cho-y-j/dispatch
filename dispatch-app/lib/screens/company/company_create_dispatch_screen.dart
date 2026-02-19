@@ -587,7 +587,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
                 Expanded(
                   child: TextFormField(
                     controller: _contactPhoneController,
-                    keyboardType: TextInputType.phone,
+                    keyboardType: TextInputType.text,
                     decoration: const InputDecoration(
                       labelText: '담당자 연락처',
                       prefixIcon: Icon(Icons.phone),
