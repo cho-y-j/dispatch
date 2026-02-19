@@ -50,9 +50,9 @@ class User {
   bool get isApproved => status == UserStatus.APPROVED;
   bool get isPending => status == UserStatus.PENDING;
   bool get isDriver => role == UserRole.DRIVER;
-  bool get isCompany => role == UserRole.COMPANY;
+  bool get isCompany => role == UserRole.COMPANY || role == UserRole.HEAD_OFFICE || role == UserRole.STAFF;
   bool get isAdmin => role == UserRole.ADMIN;
 }
 
-enum UserRole { DRIVER, COMPANY, STAFF, ADMIN }
+enum UserRole { DRIVER, COMPANY, STAFF, ADMIN, HEAD_OFFICE }
 enum UserStatus { PENDING, APPROVED, REJECTED, SUSPENDED }

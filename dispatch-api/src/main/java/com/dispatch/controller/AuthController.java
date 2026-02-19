@@ -16,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -62,5 +64,31 @@ public class AuthController {
         authService.changePassword(userDetails.getUser().getId(),
                 request.getCurrentPassword(), request.getNewPassword());
         return ResponseEntity.ok(ApiResponse.success("비밀번호가 변경되었습니다", null));
+    }
+
+    @PostMapping("/find-id")
+    @Operation(summary = "아이디 찾기", description = "전화번호로 마스킹된 이메일을 조회합니다")
+    public ResponseEntity<ApiResponse<Map<String, String>>> findId(@RequestBody Map<String, String> request) {
+        String phone = request.get("phone");
+        String maskedEmail = authService.findIdByPhone(phone);
+        return ResponseEntity.ok(ApiResponse.success("아이디를 찾았습니다",
+                Map.of("email", maskedEmail)));
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "비밀번호 찾기", description = "이메일로 비밀번호 재설정 링크를 발송합니다")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
+        authService.requestPasswordReset(email);
+        return ResponseEntity.ok(ApiResponse.success("비밀번호 재설정 이메일이 발송되었습니다", null));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "비밀번호 재설정", description = "토큰을 검증하고 새 비밀번호로 변경합니다")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@RequestBody Map<String, String> request) {
+        String token = request.get("token");
+        String newPassword = request.get("newPassword");
+        authService.resetPassword(token, newPassword);
+        return ResponseEntity.ok(ApiResponse.success("비밀번호가 재설정되었습니다", null));
     }
 }

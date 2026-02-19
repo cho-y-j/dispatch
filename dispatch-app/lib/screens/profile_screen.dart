@@ -406,6 +406,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return '관리자';
       case UserRole.COMPANY:
         return '발주처';
+      case UserRole.HEAD_OFFICE:
+        return '원청';
     }
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../config/app_config.dart';
 import '../../providers/auth_provider.dart';
 import '../role_selection_screen.dart';
 import 'company_register_screen.dart';
@@ -61,15 +62,17 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
-            );
-          },
-        ),
-        title: const Text('발주처 로그인'),
+        leading: AppConfig.isSk
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+                  );
+                },
+              ),
+        title: Text(AppConfig.isSk ? 'SK쉴더스 로그인' : '발주처 로그인'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -87,10 +90,10 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
                   color: Colors.orange[600],
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  '발주처 로그인',
+                Text(
+                  AppConfig.isSk ? 'SK쉴더스 로그인' : '발주처 로그인',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                   ),
@@ -192,7 +195,7 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
                       MaterialPageRoute(builder: (_) => const CompanyRegisterScreen()),
                     );
                   },
-                  child: const Text('계정이 없으신가요? 발주처 등록'),
+                  child: Text(AppConfig.isSk ? '계정이 없으신가요? 회사 등록' : '계정이 없으신가요? 발주처 등록'),
                 ),
               ],
             ),

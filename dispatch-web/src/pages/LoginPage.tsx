@@ -91,6 +91,11 @@ export default function LoginPage() {
 
           <div className="text-center text-sm text-gray-500 mt-6 space-y-2">
             <p>
+              <Link to="/find-account" className="text-blue-600 font-medium hover:underline">
+                아이디/비밀번호 찾기
+              </Link>
+            </p>
+            <p>
               발주처 회원가입이 필요하신가요?{' '}
               <Link to="/register/company" className="text-blue-600 font-medium hover:underline">
                 회원가입

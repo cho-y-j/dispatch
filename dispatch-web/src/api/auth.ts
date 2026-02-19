@@ -21,3 +21,18 @@ export const getProfile = async (): Promise<ApiResponse<User>> => {
   const response = await client.get('/auth/me');
   return response.data;
 };
+
+export const findId = async (phone: string): Promise<ApiResponse<{ email: string }>> => {
+  const response = await client.post('/auth/find-id', { phone });
+  return response.data;
+};
+
+export const forgotPassword = async (email: string): Promise<ApiResponse<null>> => {
+  const response = await client.post('/auth/forgot-password', { email });
+  return response.data;
+};
+
+export const resetPassword = async (token: string, newPassword: string): Promise<ApiResponse<null>> => {
+  const response = await client.post('/auth/reset-password', { token, newPassword });
+  return response.data;
+};

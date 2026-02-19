@@ -23,7 +23,7 @@ class AppConfig {
   );
 
   // 앱 이름
-  static String get appName => isSk ? 'SK 배차' : '배차';
+  static String get appName => isSk ? '리프트온-업체용' : '리프트온';
 
   // 테마 색상
   static Color get primaryColor => isSk ? const Color(0xFFE4002B) : Colors.blue;

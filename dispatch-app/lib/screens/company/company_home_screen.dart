@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../providers/auth_provider.dart';
-import '../../models/user.dart';
 import '../../config/app_config.dart';
-import '../role_selection_screen.dart';
-import 'company_login_screen.dart';
+import '../../providers/auth_provider.dart';
+import '../login_screen.dart';
 import 'company_dispatch_list_screen.dart';
 import 'company_create_dispatch_screen.dart';
 import 'company_profile_screen.dart';
@@ -21,13 +19,19 @@ class CompanyHomeScreen extends StatefulWidget {
 class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = [
-    const CompanyDispatchListScreen(),
-    const CompanyCreateDispatchScreen(),
-    const CompanyWorkReportsScreen(),
-    const CompanyTeamScreen(),
-    const CompanyProfileScreen(),
-  ];
+  late final List<Widget> _screens = AppConfig.isSk
+      ? [
+          const CompanyDispatchListScreen(),
+          const CompanyCreateDispatchScreen(),
+          const CompanyProfileScreen(),
+        ]
+      : [
+          const CompanyDispatchListScreen(),
+          const CompanyCreateDispatchScreen(),
+          const CompanyWorkReportsScreen(),
+          const CompanyTeamScreen(),
+          const CompanyProfileScreen(),
+        ];
 
   @override
   Widget build(BuildContext context) {
@@ -85,28 +89,43 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
         },
         selectedItemColor: Colors.orange[600],
         unselectedItemColor: Colors.grey,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.list_alt),
-            label: '내 배차',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle_outline),
-            label: '배차 등록',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.assignment_turned_in),
-            label: '작업 확인서',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.group),
-            label: '팀 관리',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: '프로필',
-          ),
-        ],
+        items: AppConfig.isSk
+            ? const [
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.list_alt),
+                  label: '내 배차',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.add_circle_outline),
+                  label: '배차 등록',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.person),
+                  label: '프로필',
+                ),
+              ]
+            : const [
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.list_alt),
+                  label: '내 배차',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.add_circle_outline),
+                  label: '배차 등록',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.assignment_turned_in),
+                  label: '작업 확인서',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.group),
+                  label: '팀 관리',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.person),
+                  label: '프로필',
+                ),
+              ],
       ),
     );
   }
@@ -133,13 +152,8 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
     if (confirmed == true && mounted) {
       await context.read<AuthProvider>().logout();
       if (mounted) {
-        // SK 앱은 역할 선택 없이 바로 발주처 로그인으로 이동
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (_) => AppConfig.isSk
-                ? const CompanyLoginScreen()
-                : const RoleSelectionScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
           (route) => false,
         );
       }

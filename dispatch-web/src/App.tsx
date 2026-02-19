@@ -26,6 +26,8 @@ import WorkCodesPage from './pages/WorkCodesPage';
 import DispatchMapPage from './pages/DispatchMapPage';
 import TeamManagementPage from './pages/TeamManagementPage';
 import WorkConfirmationModal from './components/WorkConfirmationModal';
+import FindAccountPage from './pages/FindAccountPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
   const { isAuthenticated, user, isLoading } = useAuthStore();
@@ -110,6 +112,15 @@ function App() {
             </PublicRoute>
           }
         />
+        <Route
+          path="/find-account"
+          element={
+            <PublicRoute>
+              <FindAccountPage />
+            </PublicRoute>
+          }
+        />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         {/* Popup Window Routes (독립 페이지) */}
         <Route

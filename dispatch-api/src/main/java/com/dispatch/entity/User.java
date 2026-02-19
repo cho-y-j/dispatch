@@ -89,6 +89,13 @@ public class User {
     @Column(name = "location_agreed_at")
     private LocalDateTime locationAgreedAt;
 
+    // 비밀번호 재설정 토큰
+    @Column(name = "password_reset_token")
+    private String passwordResetToken;
+
+    @Column(name = "password_reset_token_expires_at")
+    private LocalDateTime passwordResetTokenExpiresAt;
+
     // 탈퇴 일시
     @Column(name = "withdrawn_at")
     private LocalDateTime withdrawnAt;

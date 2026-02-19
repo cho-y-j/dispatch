@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Building2, Loader2, CheckCircle, ArrowLeft } from 'lucide-react';
+import { Building2, Loader2, CheckCircle, ArrowLeft, Search } from 'lucide-react';
 import { registerCompany, CompanyRegisterRequest } from '../api/company';
+import { useKakaoAddress } from '../hooks/useKakaoAddress';
 
 export default function CompanyRegistrationPage() {
   const navigate = useNavigate();
@@ -22,6 +23,7 @@ export default function CompanyRegistrationPage() {
     password: '',
   });
   const [confirmPassword, setConfirmPassword] = useState('');
+  const { openAddressSearch } = useKakaoAddress();
 
   // 약관 동의
   const [termsConsent, setTermsConsent] = useState(false);
@@ -266,14 +268,33 @@ export default function CompanyRegistrationPage() {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     회사 주소
                   </label>
-                  <input
-                    type="text"
-                    name="address"
-                    value={formData.address}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                    placeholder="서울시 강남구..."
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      name="address"
+                      value={formData.address}
+                      readOnly
+                      onClick={() =>
+                        openAddressSearch((result) => {
+                          setFormData((prev) => ({ ...prev, address: result.address }));
+                        })
+                      }
+                      className="flex-1 px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 cursor-pointer outline-none"
+                      placeholder="클릭하여 주소 검색"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openAddressSearch((result) => {
+                          setFormData((prev) => ({ ...prev, address: result.address }));
+                        })
+                      }
+                      className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1"
+                    >
+                      <Search size={16} />
+                      검색
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>계정 삭제 요청 - SK 배차</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.7; color: #333; background: #f9fafb; }
+  .container { max-width: 800px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 24px; margin-bottom: 8px; color: #111; }
+  .app-info { color: #666; font-size: 14px; margin-bottom: 32px; }
+  h2 { font-size: 18px; margin: 28px 0 12px; color: #111; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
+  p, li { font-size: 14px; color: #444; }
+  ul, ol { padding-left: 20px; margin: 8px 0; }
+  li { margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+  th, td { border: 1px solid #d1d5db; padding: 10px 12px; text-align: left; }
+  th { background: #f3f4f6; font-weight: 600; }
+  .highlight { background: #eff6ff; border-left: 3px solid #3b82f6; padding: 12px 16px; margin: 16px 0; font-size: 13px; }
+  .warning { background: #fef2f2; border-left: 3px solid #ef4444; padding: 12px 16px; margin: 16px 0; font-size: 13px; }
+  .step-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0; }
+  .step-box h3 { font-size: 15px; margin-bottom: 12px; color: #111; }
+  .step-num { display: inline-block; width: 24px; height: 24px; background: #3b82f6; color: #fff; border-radius: 50%; text-align: center; line-height: 24px; font-size: 12px; font-weight: 700; margin-right: 8px; }
+  .step-item { display: flex; align-items: flex-start; margin: 10px 0; }
+  .step-text { flex: 1; }
+  .email-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px 20px; margin: 16px 0; }
+  .email-box a { color: #16a34a; font-weight: 600; }
+  .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #e5e7eb; font-size: 12px; color: #999; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>계정 및 데이터 삭제 요청</h1>
+<p class="app-info">앱: <strong>SK 배차 (배차)</strong> | 개발자: <strong>디스패치</strong></p>
+
+<p>본 페이지에서는 SK 배차 앱 사용자가 계정 삭제 및 관련 데이터 삭제를 요청하는 방법을 안내합니다.</p>
+
+<h2>1. 계정 삭제 방법</h2>
+
+<div class="step-box">
+  <h3>방법 1: 앱 내에서 직접 삭제</h3>
+  <div class="step-item"><span class="step-num">1</span><span class="step-text">앱을 열고 로그인합니다.</span></div>
+  <div class="step-item"><span class="step-num">2</span><span class="step-text">하단 메뉴에서 <strong>프로필</strong> 탭을 선택합니다.</span></div>
+  <div class="step-item"><span class="step-num">3</span><span class="step-text"><strong>회원 탈퇴</strong> 버튼을 누릅니다.</span></div>
+  <div class="step-item"><span class="step-num">4</span><span class="step-text">확인 다이얼로그에서 <strong>탈퇴</strong>를 눌러 삭제를 완료합니다.</span></div>
+</div>
+
+<div class="email-box">
+  <h3 style="font-size:15px; margin-bottom:8px;">방법 2: 이메일로 삭제 요청</h3>
+  <p>앱에 로그인할 수 없는 경우, 아래 이메일로 삭제를 요청할 수 있습니다.</p>
+  <p style="margin-top:8px;"><strong>이메일:</strong> <a href="mailto:pcon1613@gmail.com">pcon1613@gmail.com</a></p>
+  <p style="margin-top:4px; font-size:13px; color:#666;">요청 시 가입에 사용한 이메일 주소와 이름을 함께 보내주세요. 본인 확인 후 7일 이내에 처리됩니다.</p>
+</div>
+
+<div class="warning">
+  <strong>주의:</strong> 진행 중인 배차(수락됨, 이동 중, 작업 중)가 있는 경우 해당 배차가 완료된 후에만 계정을 삭제할 수 있습니다.
+</div>
+
+<h2>2. 삭제되는 데이터</h2>
+<p>계정 삭제 요청 시 다음 데이터가 <strong>즉시 삭제(익명화)</strong>됩니다:</p>
+
+<table>
+  <tr><th>데이터 유형</th><th>처리 방법</th><th>처리 시점</th></tr>
+  <tr><td>이름, 이메일, 전화번호</td><td>즉시 익명화 (복구 불가)</td><td>삭제 요청 즉시</td></tr>
+  <tr><td>운전면허번호, 자격 정보</td><td>즉시 삭제</td><td>삭제 요청 즉시</td></tr>
+  <tr><td>프로필 사진, 면허증 이미지</td><td>파일 완전 삭제</td><td>삭제 요청 즉시</td></tr>
+  <tr><td>위치 정보 (GPS 좌표)</td><td>즉시 삭제</td><td>삭제 요청 즉시</td></tr>
+  <tr><td>로그인 토큰, 디바이스 정보</td><td>즉시 삭제</td><td>삭제 요청 즉시</td></tr>
+  <tr><td>비밀번호 (암호화 저장)</td><td>즉시 삭제</td><td>삭제 요청 즉시</td></tr>
+</table>
+
+<h2>3. 보관되는 데이터 및 보관 기간</h2>
+<p>관련 법령에 따라 일부 데이터는 일정 기간 보관 후 파기됩니다:</p>
+
+<table>
+  <tr><th>데이터 유형</th><th>보관 근거</th><th>보관 기간</th></tr>
+  <tr><td>배차 기록, 작업확인서</td><td>전자상거래법 (계약/거래 기록)</td><td>5년</td></tr>
+  <tr><td>전자서명 기록</td><td>전자서명법</td><td>5년</td></tr>
+  <tr><td>결제/요금 기록</td><td>전자상거래법 (대금 결제 기록)</td><td>5년</td></tr>
+  <tr><td>경고/정지 이력</td><td>서비스 운영 (부정이용 방지)</td><td>3년</td></tr>
+</table>
+
+<div class="highlight">
+  <strong>참고:</strong> 법정 보관 기간이 지난 데이터는 자동으로 파기됩니다. 보관 중인 데이터에서 개인을 식별할 수 있는 정보(이름, 이메일, 전화번호 등)는 계정 삭제 시 즉시 익명화 처리되므로, 보관 중인 기록으로부터 개인을 특정할 수 없습니다.
+</div>
+
+<h2>4. 삭제 처리 기간</h2>
+<ul>
+  <li><strong>앱 내 직접 삭제:</strong> 즉시 처리</li>
+  <li><strong>이메일 요청:</strong> 본인 확인 후 7일 이내 처리</li>
+</ul>
+
+<h2>5. 문의</h2>
+<p>계정 삭제 및 개인정보 관련 문의사항이 있으시면 아래로 연락해 주세요.</p>
+<ul>
+  <li><strong>이메일:</strong> <a href="mailto:pcon1613@gmail.com">pcon1613@gmail.com</a></li>
+  <li><strong>개인정보처리방침:</strong> <a href="/privacy-policy.html">전문 보기</a></li>
+</ul>
+
+<div class="footer">
+  <p>&copy; 2026 디스패치. All rights reserved.</p>
+  <p>최종 수정일: 2026년 2월 17일</p>
+</div>
+
+</div>
+</body>
+</html>

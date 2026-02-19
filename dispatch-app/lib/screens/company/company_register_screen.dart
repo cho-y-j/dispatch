@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../config/app_config.dart';
 import '../../services/api_service.dart';
-import 'company_login_screen.dart';
+import '../../widgets/terms_dialog.dart';
+import '../address_search_screen.dart';
+import '../login_screen.dart';
 
 class CompanyRegisterScreen extends StatefulWidget {
   const CompanyRegisterScreen({super.key});
@@ -44,19 +48,47 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     });
   }
 
+  Widget _buildConsentItem({
+    required bool value,
+    required String label,
+    required TermsType termsType,
+    required ValueChanged<bool?> onChanged,
+    bool isOptional = false,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: CheckboxListTile(
+            value: value,
+            onChanged: onChanged,
+            title: Text(label, style: TextStyle(fontSize: 13, color: isOptional ? Colors.grey : null)),
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: GestureDetector(
+            onTap: () => TermsDialog.show(context, termsType),
+            child: const Text('보기', style: TextStyle(fontSize: 12, color: Colors.blue, decoration: TextDecoration.underline)),
+          ),
+        ),
+      ],
+    );
+  }
+
   // Step 1: 회사 정보
   final _companyNameController = TextEditingController();
   final _businessNumberController = TextEditingController();
   final _representativeController = TextEditingController();
   final _addressController = TextEditingController();
+  final _addressDetailController = TextEditingController();
   final _companyPhoneController = TextEditingController();
 
-  // Step 2: 담당자 정보
+  // Step 2: 담당자 + 계정 정보
   final _contactNameController = TextEditingController();
   final _contactEmailController = TextEditingController();
   final _contactPhoneController = TextEditingController();
-
-  // Step 3: 계정 정보
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
@@ -66,6 +98,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     _businessNumberController.dispose();
     _representativeController.dispose();
     _addressController.dispose();
+    _addressDetailController.dispose();
     _companyPhoneController.dispose();
     _contactNameController.dispose();
     _contactEmailController.dispose();
@@ -80,7 +113,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       _showError('회사명을 입력해주세요.');
       return false;
     }
-    if (_businessNumberController.text.trim().length != 10) {
+    if (_businessNumberController.text.replaceAll('-', '').trim().length != 10) {
       _showError('사업자번호 10자리를 입력해주세요.');
       return false;
     }
@@ -108,10 +141,6 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       _showError('담당자 전화번호를 입력해주세요.');
       return false;
     }
-    return true;
-  }
-
-  bool _validateStep3() {
     if (_passwordController.text.length < 6) {
       _showError('비밀번호는 6자 이상이어야 합니다.');
       return false;
@@ -134,24 +163,14 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   }
 
   void _nextStep() {
-    bool isValid = false;
-    switch (_currentStep) {
-      case 0:
-        isValid = _validateStep1();
-        break;
-      case 1:
-        isValid = _validateStep2();
-        break;
-      case 2:
-        isValid = _validateStep3();
-        if (isValid) {
-          _submit();
-          return;
-        }
-        break;
-    }
-    if (isValid) {
-      setState(() => _currentStep++);
+    if (_currentStep == 0) {
+      if (_validateStep1()) {
+        setState(() => _currentStep = 1);
+      }
+    } else {
+      if (_validateStep2()) {
+        _submit();
+      }
     }
   }
 
@@ -167,10 +186,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     try {
       final response = await _apiService.registerCompany(
         name: _companyNameController.text.trim(),
-        businessNumber: _businessNumberController.text.trim(),
+        businessNumber: _businessNumberController.text.replaceAll('-', '').trim(),
         representative: _representativeController.text.trim(),
         address: _addressController.text.trim().isNotEmpty
-            ? _addressController.text.trim()
+            ? '${_addressController.text.trim()} ${_addressDetailController.text.trim()}'.trim()
             : null,
         phone: _companyPhoneController.text.trim().isNotEmpty
             ? _companyPhoneController.text.trim()
@@ -230,7 +249,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
               onPressed: () {
                 Navigator.of(context).pop();
                 Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const CompanyLoginScreen()),
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
                 );
               },
               style: ElevatedButton.styleFrom(
@@ -250,7 +269,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('발주처 회원가입'),
+        title: Text(AppConfig.isSk ? '회사 등록' : '발주처 회원가입'),
       ),
       body: SafeArea(
         child: Column(
@@ -264,7 +283,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                 padding: const EdgeInsets.all(24),
                 child: Form(
                   key: _formKey,
-                  child: _buildStepContent(),
+                  child: _currentStep == 0 ? _buildStep1() : _buildStep2(),
                 ),
               ),
             ),
@@ -282,7 +301,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(3, (index) {
+        children: List.generate(2, (index) {
           final isActive = index <= _currentStep;
           final isCompleted = index < _currentStep;
           return Row(
@@ -306,9 +325,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                         ),
                 ),
               ),
-              if (index < 2)
+              if (index < 1)
                 Container(
-                  width: 40,
+                  width: 60,
                   height: 3,
                   color: index < _currentStep ? Colors.orange[600] : Colors.grey[300],
                 ),
@@ -317,19 +336,6 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         }),
       ),
     );
-  }
-
-  Widget _buildStepContent() {
-    switch (_currentStep) {
-      case 0:
-        return _buildStep1();
-      case 1:
-        return _buildStep2();
-      case 2:
-        return _buildStep3();
-      default:
-        return const SizedBox();
-    }
   }
 
   Widget _buildStep1() {
@@ -360,11 +366,29 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
         TextFormField(
           controller: _businessNumberController,
-          keyboardType: TextInputType.number,
-          maxLength: 10,
+          keyboardType: const TextInputType.numberWithOptions(signed: false, decimal: false),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9\-]'))],
+          maxLength: 12,
+          onChanged: (value) {
+            final digits = value.replaceAll('-', '');
+            if (digits.length > 10) return;
+            String formatted = digits;
+            if (digits.length > 3) {
+              formatted = '${digits.substring(0, 3)}-${digits.substring(3)}';
+            }
+            if (digits.length > 5) {
+              formatted = '${digits.substring(0, 3)}-${digits.substring(3, 5)}-${digits.substring(5)}';
+            }
+            if (formatted != value) {
+              _businessNumberController.value = TextEditingValue(
+                text: formatted,
+                selection: TextSelection.collapsed(offset: formatted.length),
+              );
+            }
+          },
           decoration: const InputDecoration(
             labelText: '사업자번호 *',
-            hintText: '1234567890 (10자리)',
+            hintText: '123-45-67890',
             prefixIcon: Icon(Icons.badge),
             border: OutlineInputBorder(),
             counterText: '',
@@ -385,10 +409,34 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
         TextFormField(
           controller: _addressController,
+          readOnly: true,
+          onTap: () async {
+            final result = await Navigator.push<AddressSearchResult>(
+              context,
+              MaterialPageRoute(builder: (_) => const AddressSearchScreen()),
+            );
+            if (result != null) {
+              setState(() {
+                _addressController.text = result.address;
+              });
+            }
+          },
           decoration: const InputDecoration(
             labelText: '회사 주소',
-            hintText: '서울시 강남구...',
+            hintText: '탭하여 주소 검색',
             prefixIcon: Icon(Icons.location_on),
+            suffixIcon: Icon(Icons.search),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        TextFormField(
+          controller: _addressDetailController,
+          decoration: const InputDecoration(
+            labelText: '상세주소',
+            hintText: '동/호수 등 상세주소 입력',
+            prefixIcon: Icon(Icons.apartment),
             border: OutlineInputBorder(),
           ),
         ),
@@ -396,7 +444,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
         TextFormField(
           controller: _companyPhoneController,
-          keyboardType: TextInputType.phone,
+          keyboardType: TextInputType.text,
           decoration: const InputDecoration(
             labelText: '회사 전화번호',
             hintText: '02-1234-5678',
@@ -413,12 +461,12 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          '담당자 정보',
+          '담당자 및 계정 정보',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         Text(
-          '배차 담당자 정보를 입력해주세요.',
+          '담당자 정보와 로그인 비밀번호를 입력해주세요.',
           style: TextStyle(color: Colors.grey[600]),
         ),
         const SizedBox(height: 24),
@@ -449,7 +497,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
         TextFormField(
           controller: _contactPhoneController,
-          keyboardType: TextInputType.phone,
+          keyboardType: TextInputType.text,
           decoration: const InputDecoration(
             labelText: '담당자 전화번호 *',
             hintText: '010-1234-5678',
@@ -457,37 +505,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             border: OutlineInputBorder(),
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildStep3() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '계정 정보',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '로그인에 사용할 비밀번호를 설정해주세요.',
-          style: TextStyle(color: Colors.grey[600]),
-        ),
         const SizedBox(height: 24),
 
-        // 이메일 표시 (읽기 전용)
-        TextFormField(
-          initialValue: _contactEmailController.text,
-          enabled: false,
-          decoration: InputDecoration(
-            labelText: '이메일 (로그인 ID)',
-            prefixIcon: const Icon(Icons.email),
-            border: const OutlineInputBorder(),
-            filled: true,
-            fillColor: Colors.grey[100],
-          ),
-        ),
+        const Divider(),
         const SizedBox(height: 16),
 
         TextFormField(
@@ -522,8 +542,6 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         ),
         const SizedBox(height: 24),
 
-        const SizedBox(height: 16),
-
         // 약관 동의
         Container(
           decoration: BoxDecoration(
@@ -540,33 +558,30 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                 dense: true,
               ),
               const Divider(height: 1),
-              CheckboxListTile(
+              _buildConsentItem(
                 value: _termsConsent,
+                label: '[필수] 서비스 이용약관 동의',
+                termsType: TermsType.terms,
                 onChanged: (v) { setState(() => _termsConsent = v ?? false); _updateAllConsentState(); },
-                title: const Text('[필수] 서비스 이용약관 동의', style: TextStyle(fontSize: 13)),
-                controlAffinity: ListTileControlAffinity.leading,
-                dense: true,
               ),
-              CheckboxListTile(
+              _buildConsentItem(
                 value: _privacyConsent,
+                label: '[필수] 개인정보 수집 및 이용 동의',
+                termsType: TermsType.privacy,
                 onChanged: (v) { setState(() => _privacyConsent = v ?? false); _updateAllConsentState(); },
-                title: const Text('[필수] 개인정보 수집 및 이용 동의', style: TextStyle(fontSize: 13)),
-                controlAffinity: ListTileControlAffinity.leading,
-                dense: true,
               ),
-              CheckboxListTile(
+              _buildConsentItem(
                 value: _thirdPartyConsent,
+                label: '[필수] 개인정보 제3자 제공 동의',
+                termsType: TermsType.thirdParty,
                 onChanged: (v) { setState(() => _thirdPartyConsent = v ?? false); _updateAllConsentState(); },
-                title: const Text('[필수] 개인정보 제3자 제공 동의', style: TextStyle(fontSize: 13)),
-                controlAffinity: ListTileControlAffinity.leading,
-                dense: true,
               ),
-              CheckboxListTile(
+              _buildConsentItem(
                 value: _marketingConsent,
+                label: '[선택] 마케팅 정보 수신 동의',
+                termsType: TermsType.marketing,
                 onChanged: (v) { setState(() => _marketingConsent = v ?? false); _updateAllConsentState(); },
-                title: const Text('[선택] 마케팅 정보 수신 동의', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                controlAffinity: ListTileControlAffinity.leading,
-                dense: true,
+                isOptional: true,
               ),
             ],
           ),
@@ -647,7 +662,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                       ),
                     )
                   : Text(
-                      _currentStep < 2 ? '다음' : '가입 신청',
+                      _currentStep == 0 ? '다음' : '가입 신청',
                       style: const TextStyle(fontSize: 16),
                     ),
             ),

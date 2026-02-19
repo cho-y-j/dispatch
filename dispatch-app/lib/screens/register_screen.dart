@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/terms_dialog.dart';
 import 'home_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -88,6 +89,35 @@ class _RegisterScreenState extends State<RegisterScreen> {
         SnackBar(content: Text(authProvider.error!)),
       );
     }
+  }
+
+  Widget _buildConsentItem({
+    required bool value,
+    required String label,
+    required TermsType termsType,
+    required ValueChanged<bool?> onChanged,
+    bool isOptional = false,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: CheckboxListTile(
+            value: value,
+            onChanged: onChanged,
+            title: Text(label, style: TextStyle(fontSize: 13, color: isOptional ? Colors.grey : null)),
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: GestureDetector(
+            onTap: () => TermsDialog.show(context, termsType),
+            child: const Text('보기', style: TextStyle(fontSize: 12, color: Colors.blue, decoration: TextDecoration.underline)),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -192,7 +222,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 // 전화번호
                 TextFormField(
                   controller: _phoneController,
-                  keyboardType: TextInputType.phone,
+                  keyboardType: TextInputType.text,
                   decoration: const InputDecoration(
                     labelText: '전화번호',
                     prefixIcon: Icon(Icons.phone),
@@ -224,40 +254,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         dense: true,
                       ),
                       const Divider(height: 1),
-                      CheckboxListTile(
+                      _buildConsentItem(
                         value: _termsConsent,
+                        label: '[필수] 서비스 이용약관 동의',
+                        termsType: TermsType.terms,
                         onChanged: (v) { setState(() => _termsConsent = v ?? false); _updateAllConsentState(); },
-                        title: const Text('[필수] 서비스 이용약관 동의', style: TextStyle(fontSize: 13)),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
                       ),
-                      CheckboxListTile(
+                      _buildConsentItem(
                         value: _privacyConsent,
+                        label: '[필수] 개인정보 수집 및 이용 동의',
+                        termsType: TermsType.privacy,
                         onChanged: (v) { setState(() => _privacyConsent = v ?? false); _updateAllConsentState(); },
-                        title: const Text('[필수] 개인정보 수집 및 이용 동의', style: TextStyle(fontSize: 13)),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
                       ),
-                      CheckboxListTile(
+                      _buildConsentItem(
                         value: _locationConsent,
+                        label: '[필수] 위치기반서비스 이용약관 동의',
+                        termsType: TermsType.location,
                         onChanged: (v) { setState(() => _locationConsent = v ?? false); _updateAllConsentState(); },
-                        title: const Text('[필수] 위치기반서비스 이용약관 동의', style: TextStyle(fontSize: 13)),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
                       ),
-                      CheckboxListTile(
+                      _buildConsentItem(
                         value: _thirdPartyConsent,
+                        label: '[필수] 개인정보 제3자 제공 동의',
+                        termsType: TermsType.thirdParty,
                         onChanged: (v) { setState(() => _thirdPartyConsent = v ?? false); _updateAllConsentState(); },
-                        title: const Text('[필수] 개인정보 제3자 제공 동의', style: TextStyle(fontSize: 13)),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
                       ),
-                      CheckboxListTile(
+                      _buildConsentItem(
                         value: _marketingConsent,
+                        label: '[선택] 마케팅 정보 수신 동의',
+                        termsType: TermsType.marketing,
                         onChanged: (v) { setState(() => _marketingConsent = v ?? false); _updateAllConsentState(); },
-                        title: const Text('[선택] 마케팅 정보 수신 동의', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
+                        isOptional: true,
                       ),
                     ],
                   ),

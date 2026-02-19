@@ -12,6 +12,7 @@ import com.dispatch.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,6 +29,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationManager authenticationManager;
+    private final EmailService emailService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -121,6 +123,61 @@ public class AuthService {
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setIsPasswordChangeRequired(false);
         log.info("비밀번호 변경 완료: {}", user.getEmail());
+    }
+
+    /**
+     * 아이디 찾기 - 전화번호로 마스킹된 이메일 반환
+     */
+    @Transactional(readOnly = true)
+    public String findIdByPhone(String phone) {
+        String normalizedPhone = phone.replaceAll("-", "");
+        User user = userRepository.findByPhone(normalizedPhone)
+                .orElseThrow(() -> CustomException.notFound("해당 전화번호로 등록된 계정이 없습니다"));
+
+        return maskEmail(user.getEmail());
+    }
+
+    /**
+     * 비밀번호 재설정 요청 - 이메일로 재설정 링크 발송
+     */
+    @Transactional
+    public void requestPasswordReset(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> CustomException.notFound("해당 이메일로 등록된 계정이 없습니다"));
+
+        String token = UUID.randomUUID().toString();
+        user.setPasswordResetToken(token);
+        user.setPasswordResetTokenExpiresAt(LocalDateTime.now().plusMinutes(30));
+
+        emailService.sendPasswordResetEmail(email, token);
+        log.info("비밀번호 재설정 이메일 발송: {}", email);
+    }
+
+    /**
+     * 비밀번호 재설정 - 토큰 검증 후 비밀번호 변경
+     */
+    @Transactional
+    public void resetPassword(String token, String newPassword) {
+        User user = userRepository.findByPasswordResetToken(token)
+                .orElseThrow(() -> CustomException.badRequest("유효하지 않은 재설정 링크입니다"));
+
+        if (user.getPasswordResetTokenExpiresAt().isBefore(LocalDateTime.now())) {
+            user.setPasswordResetToken(null);
+            user.setPasswordResetTokenExpiresAt(null);
+            throw CustomException.badRequest("재설정 링크가 만료되었습니다. 다시 요청해 주세요.");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setPasswordResetToken(null);
+        user.setPasswordResetTokenExpiresAt(null);
+        user.setIsPasswordChangeRequired(false);
+        log.info("비밀번호 재설정 완료: {}", user.getEmail());
+    }
+
+    private String maskEmail(String email) {
+        int atIdx = email.indexOf('@');
+        if (atIdx <= 2) return email.charAt(0) + "***" + email.substring(atIdx);
+        return email.substring(0, 2) + "***" + email.substring(atIdx);
     }
 
     public AuthResponse refresh(String refreshToken) {
