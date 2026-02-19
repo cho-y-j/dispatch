@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/dispatch_provider.dart';
+import '../config/app_config.dart';
 import 'login_screen.dart';
+import 'company/company_login_screen.dart';
 import 'dispatch_list_screen.dart';
 import 'map_screen.dart';
 import 'my_dispatches_screen.dart';
@@ -71,8 +73,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onPressed: () async {
               await context.read<AuthProvider>().logout();
               if (mounted) {
+                // SK 앱은 역할 선택 없이 바로 발주처 로그인으로 이동
                 Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => AppConfig.isSk
+                        ? const CompanyLoginScreen()
+                        : const LoginScreen(),
+                  ),
                   (route) => false,
                 );
               }

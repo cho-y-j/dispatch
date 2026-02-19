@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../config/app_config.dart';
 
 class RoadviewScreen extends StatefulWidget {
   final double latitude;
@@ -47,45 +48,12 @@ class _RoadviewScreenState extends State<RoadviewScreen> {
           },
         ),
       )
-      ..loadHtmlString(_buildHtml());
+      ..loadRequest(Uri.parse(_buildUrl()));
   }
 
-  String _buildHtml() {
-    return '''
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { width: 100%; height: 100vh; overflow: hidden; }
-    #roadview { width: 100%; height: 100%; }
-  </style>
-</head>
-<body>
-  <div id="roadview"></div>
-  <script src="//dapi.kakao.com/v2/maps/sdk.js?appkey=b256aadcae01d73437bd117f8162382f&autoload=false"></script>
-  <script>
-    kakao.maps.load(function() {
-      var container = document.getElementById('roadview');
-      var roadview = new kakao.maps.Roadview(container);
-      var client = new kakao.maps.RoadviewClient();
-      var position = new kakao.maps.LatLng(${widget.latitude}, ${widget.longitude});
-
-      client.getNearestPanoId(position, 100, function(panoId) {
-        if (panoId) {
-          roadview.setPanoId(panoId, position);
-          FlutterRoadview.postMessage('LOADED');
-        } else {
-          FlutterRoadview.postMessage('NO_ROADVIEW');
-        }
-      });
-    });
-  </script>
-</body>
-</html>
-''';
+  String _buildUrl() {
+    final baseUrl = AppConfig.apiBaseUrl.replaceAll('/api', '');
+    return '$baseUrl/roadview.html?lat=${widget.latitude}&lng=${widget.longitude}';
   }
 
   @override

@@ -43,6 +43,7 @@ public class DispatchService {
     private final WorkCodeRepository workCodeRepository;
     private final PartnershipRepository partnershipRepository;
     private final NotificationService notificationService;
+    private final DispatchNotificationService dispatchNotificationService;
     private final PdfGenerationService pdfGenerationService;
     private final KakaoGeocodingService kakaoGeocodingService;
     private final KakaoMobilityService kakaoMobilityService;
@@ -194,8 +195,8 @@ public class DispatchService {
             }
         }
 
-        // 주변 기사들에게 실시간 알림 전송
-        notificationService.notifyNewDispatch(dispatch);
+        // 주변 기사들에게 실시간 알림 전송 (등급별 순차 + 선호도 필터링)
+        dispatchNotificationService.sendNewDispatchNotification(dispatch);
 
         return DispatchResponse.from(dispatch);
     }
@@ -291,7 +292,8 @@ public class DispatchService {
             throw CustomException.badRequest("소속 운송사/팀이 없습니다");
         }
 
-        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+        // 비관적 잠금 (FOR UPDATE) - 동시에 여러 기사가 수락해도 1명만 성공
+        DispatchRequest dispatch = dispatchRequestRepository.findByIdForUpdate(dispatchId)
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
         if (dispatch.getStatus() != DispatchRequest.DispatchStatus.OPEN) {

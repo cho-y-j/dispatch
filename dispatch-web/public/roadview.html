@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { width: 100%; height: 100vh; overflow: hidden; }
+  #roadview { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="roadview"></div>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=b256aadcae01d73437bd117f8162382f&autoload=false"></script>
+<script>
+var params = new URLSearchParams(window.location.search);
+var lat = parseFloat(params.get('lat')) || 37.5665;
+var lng = parseFloat(params.get('lng')) || 126.9780;
+
+kakao.maps.load(function() {
+  var container = document.getElementById('roadview');
+  var roadview = new kakao.maps.Roadview(container);
+  var client = new kakao.maps.RoadviewClient();
+  var position = new kakao.maps.LatLng(lat, lng);
+
+  client.getNearestPanoId(position, 100, function(panoId) {
+    if (panoId) {
+      roadview.setPanoId(panoId, position);
+      if (window.FlutterRoadview) {
+        FlutterRoadview.postMessage('LOADED');
+      }
+    } else {
+      if (window.FlutterRoadview) {
+        FlutterRoadview.postMessage('NO_ROADVIEW');
+      }
+    }
+  });
+});
+</script>
+</body>
+</html>

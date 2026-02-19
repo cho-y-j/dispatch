@@ -86,12 +86,12 @@ public class DispatchNotificationService {
             return 0;
         }
 
-        // Filter active drivers by grade (findActiveDrivers returns VERIFIED + active)
-        List<Driver> drivers = driverRepository.findActiveDrivers().stream()
+        // Filter drivers by grade (all registered drivers, regardless of isActive/verificationStatus)
+        List<Driver> drivers = driverRepository.findAll().stream()
                 .filter(d -> d.getGrade() == grade)
                 .collect(Collectors.toList());
 
-        log.info("Found {} drivers for grade {} (VERIFIED, active)", drivers.size(), grade);
+        log.info("Found {} drivers for grade {}", drivers.size(), grade);
 
         if (drivers.isEmpty()) {
             log.info("No active drivers found for grade {}", grade);

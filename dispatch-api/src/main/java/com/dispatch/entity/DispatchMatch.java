@@ -9,7 +9,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "dispatch_matches")
+@Table(name = "dispatch_matches", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_dispatch_match_request", columnNames = "request_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor

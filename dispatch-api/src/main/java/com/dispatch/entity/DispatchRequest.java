@@ -127,6 +127,9 @@ public class DispatchRequest {
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
+    @Version
+    private Long version;
+
     public enum DispatchStatus {
         OPEN,           // 배차 대기
         MATCHED,        // 매칭 완료
