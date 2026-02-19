@@ -26,6 +26,7 @@ import WorkCodesPage from './pages/WorkCodesPage';
 import DispatchMapPage from './pages/DispatchMapPage';
 import TeamManagementPage from './pages/TeamManagementPage';
 import WorkConfirmationModal from './components/WorkConfirmationModal';
+import DriverRegistrationPage from './pages/DriverRegistrationPage';
 import FindAccountPage from './pages/FindAccountPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 
@@ -101,6 +102,14 @@ function App() {
           element={
             <PublicRoute>
               <LoginPage />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/register/driver"
+          element={
+            <PublicRoute>
+              <DriverRegistrationPage />
             </PublicRoute>
           }
         />

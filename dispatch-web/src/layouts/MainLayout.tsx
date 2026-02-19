@@ -23,6 +23,7 @@ import { useState } from 'react';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import NotificationDropdown from '../components/NotificationDropdown';
+import Footer from '../components/Footer';
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
@@ -171,6 +172,8 @@ export default function MainLayout() {
         <main className="p-4 lg:p-6">
           <Outlet />
         </main>
+
+        <Footer />
       </div>
     </div>
   );

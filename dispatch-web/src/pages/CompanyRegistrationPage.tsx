@@ -92,14 +92,6 @@ export default function CompanyRegistrationPage() {
       setError('담당자 전화번호를 입력해주세요.');
       return false;
     }
-    return true;
-  };
-
-  const validateStep3 = () => {
-    if (!requiredConsent) {
-      setError('필수 약관에 모두 동의해주세요.');
-      return false;
-    }
     if (!formData.password || formData.password.length < 6) {
       setError('비밀번호는 6자 이상이어야 합니다.');
       return false;
@@ -108,14 +100,17 @@ export default function CompanyRegistrationPage() {
       setError('비밀번호가 일치하지 않습니다.');
       return false;
     }
+    if (!requiredConsent) {
+      setError('필수 약관에 모두 동의해주세요.');
+      return false;
+    }
     return true;
   };
 
   const handleNext = () => {
     if (step === 1 && validateStep1()) {
       setStep(2);
-    } else if (step === 2 && validateStep2()) {
-      setStep(3);
+      setError('');
     }
   };
 
@@ -128,7 +123,7 @@ export default function CompanyRegistrationPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateStep3()) return;
+    if (!validateStep2()) return;
 
     setLoading(true);
     setError('');
@@ -189,9 +184,9 @@ export default function CompanyRegistrationPage() {
             <p className="text-gray-500 mt-2">배차 시스템 발주 서비스를 이용하세요</p>
           </div>
 
-          {/* Progress Steps */}
+          {/* Progress Steps - 2 steps */}
           <div className="flex items-center justify-center mb-8">
-            {[1, 2, 3].map((s) => (
+            {[1, 2].map((s) => (
               <div key={s} className="flex items-center">
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
@@ -202,7 +197,7 @@ export default function CompanyRegistrationPage() {
                 >
                   {s}
                 </div>
-                {s < 3 && (
+                {s < 2 && (
                   <div
                     className={`w-12 h-1 ${
                       step > s ? 'bg-blue-600' : 'bg-gray-200'
@@ -312,7 +307,7 @@ export default function CompanyRegistrationPage() {
               </div>
             )}
 
-            {/* Step 2: Contact Information */}
+            {/* Step 2: Contact + Account Information */}
             {step === 2 && (
               <div className="space-y-4">
                 <h2 className="font-semibold text-gray-900 mb-4">담당자 정보</h2>
@@ -356,24 +351,12 @@ export default function CompanyRegistrationPage() {
                     placeholder="010-1234-5678"
                   />
                 </div>
-              </div>
-            )}
 
-            {/* Step 3: Account Information */}
-            {step === 3 && (
-              <div className="space-y-4">
-                <h2 className="font-semibold text-gray-900 mb-4">계정 정보</h2>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    이메일 (로그인 ID)
-                  </label>
-                  <input
-                    type="email"
-                    value={formData.contactEmail}
-                    disabled
-                    className="w-full px-4 py-3 border border-gray-200 rounded-lg bg-gray-50 text-gray-500"
-                  />
+                {/* 구분선 */}
+                <div className="border-t border-gray-200 pt-4 mt-4">
+                  <h2 className="font-semibold text-gray-900 mb-4">계정 정보</h2>
                 </div>
+
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     비밀번호 <span className="text-red-500">*</span>
@@ -394,7 +377,7 @@ export default function CompanyRegistrationPage() {
                   <input
                     type="password"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => { setConfirmPassword(e.target.value); setError(''); }}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
                     placeholder="비밀번호 재입력"
                   />
@@ -448,6 +431,11 @@ export default function CompanyRegistrationPage() {
                     <span className="text-sm text-gray-500">[선택] 마케팅 정보 수신 동의</span>
                   </label>
                 </div>
+
+                {/* 승인 안내 */}
+                <div className="text-xs text-orange-700 bg-orange-50 rounded-lg p-3">
+                  회원가입 후 관리자 승인이 필요합니다. 승인 완료 후 배차 등록이 가능합니다.
+                </div>
               </div>
             )}
 
@@ -463,7 +451,7 @@ export default function CompanyRegistrationPage() {
                   이전
                 </button>
               )}
-              {step < 3 ? (
+              {step < 2 ? (
                 <button
                   type="button"
                   onClick={handleNext}

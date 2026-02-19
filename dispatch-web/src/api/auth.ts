@@ -12,6 +12,11 @@ export const register = async (data: {
   name: string;
   phone: string;
   role: string;
+  termsConsent?: boolean;
+  privacyConsent?: boolean;
+  locationConsent?: boolean;
+  thirdPartyConsent?: boolean;
+  marketingConsent?: boolean;
 }): Promise<ApiResponse<AuthResponse>> => {
   const response = await client.post('/auth/register', data);
   return response.data;

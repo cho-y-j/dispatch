@@ -1,0 +1,151 @@
+import client from './client';
+
+// 수락 가능한 배차 목록
+export const getAvailableDispatches = async (params?: {
+  latitude?: number;
+  longitude?: number;
+  radiusKm?: number;
+}) => {
+  const response = await client.get('/dispatches/available', { params });
+  return response.data;
+};
+
+// 내 배차 이력
+export const getDriverHistory = async () => {
+  const response = await client.get('/dispatches/driver/history');
+  return response.data;
+};
+
+// 배차 수락
+export const acceptDispatch = async (id: number) => {
+  const response = await client.post(`/dispatches/${id}/accept`);
+  return response.data;
+};
+
+// 출발
+export const departForSite = async (id: number) => {
+  const response = await client.post(`/dispatches/${id}/depart`);
+  return response.data;
+};
+
+// 도착
+export const arriveAtSite = async (id: number) => {
+  const response = await client.post(`/dispatches/${id}/arrive`);
+  return response.data;
+};
+
+// 작업 시작
+export const startWork = async (id: number) => {
+  const response = await client.post(`/dispatches/${id}/start-work`);
+  return response.data;
+};
+
+// 작업 완료
+export const completeWork = async (id: number) => {
+  const response = await client.post(`/dispatches/${id}/complete`);
+  return response.data;
+};
+
+// 현장 담당자 서명
+export const signByClient = async (id: number, data: {
+  signature: string;
+  clientName: string;
+}) => {
+  const response = await client.post(`/dispatches/${id}/sign/client`, data);
+  return response.data;
+};
+
+// 작업 사진 업로드
+export const uploadWorkPhoto = async (id: number, file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await client.post(`/dispatches/${id}/photos`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
+// 작업 사진 삭제
+export const deleteWorkPhoto = async (id: number, photoUrl: string) => {
+  const response = await client.delete(`/dispatches/${id}/photos`, {
+    params: { photoUrl },
+  });
+  return response.data;
+};
+
+// 프로필 조회
+export const getDriverProfile = async () => {
+  const response = await client.get('/drivers/profile');
+  return response.data;
+};
+
+// 프로필 수정
+export const updateDriverProfile = async (data: {
+  businessRegistrationNumber?: string;
+  businessName?: string;
+  driverLicenseNumber?: string;
+}) => {
+  const response = await client.put('/drivers/profile', data);
+  return response.data;
+};
+
+// 서류 상태 요약
+export const getVerificationSummary = async () => {
+  const response = await client.get('/drivers/verifications/summary');
+  return response.data;
+};
+
+// 서류 이력
+export const getVerificationHistory = async () => {
+  const response = await client.get('/drivers/verifications');
+  return response.data;
+};
+
+// 서류 업로드 + OCR
+export const uploadDocument = async (type: string, file: File) => {
+  const formData = new FormData();
+  formData.append('image', file);
+  const response = await client.post(`/drivers/verifications/extract/${type}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
+// 서류 검증 제출
+export const submitVerification = async (type: string, data: Record<string, unknown>) => {
+  const response = await client.post(`/drivers/verifications/verify/${type}`, data);
+  return response.data;
+};
+
+// 활동 상태 토글
+export const setDriverActive = async (active: boolean) => {
+  const response = await client.put('/drivers/active', null, { params: { active } });
+  return response.data;
+};
+
+// 개인 통계
+export const getDriverStatistics = async () => {
+  const response = await client.get('/drivers/statistics');
+  return response.data;
+};
+
+// 평점 요약
+export const getDriverRatingSummary = async () => {
+  const response = await client.get('/drivers/me/rating-summary');
+  return response.data;
+};
+
+// 평점 목록
+export const getDriverRatings = async () => {
+  const response = await client.get('/drivers/me/ratings');
+  return response.data;
+};
+
+// 작업 상세 수정 (금액, 메모)
+export const updateWorkDetails = async (id: number, data: {
+  finalPrice?: number;
+  workNotes?: string;
+}) => {
+  const response = await client.put(`/dispatches/${id}/work-details`, data);
+  return response.data;
+};

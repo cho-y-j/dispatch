@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { Loader2 } from 'lucide-react';
+import Footer from '../components/Footer';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -28,7 +29,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
+    <div className="min-h-screen flex flex-col bg-gray-100">
+      <div className="flex-1 flex items-center justify-center">
       <div className="max-w-md w-full mx-4">
         <div className="bg-white rounded-lg shadow-lg p-8">
           <div className="text-center mb-8">
@@ -96,19 +98,22 @@ export default function LoginPage() {
               </Link>
             </p>
             <p>
-              발주처 회원가입이 필요하신가요?{' '}
-              <Link to="/register/company" className="text-blue-600 font-medium hover:underline">
-                회원가입
-              </Link>
+              회원가입이 필요하신가요?
             </p>
-            <p>
-              기사 계정은{' '}
-              <span className="text-blue-600 font-medium">모바일 앱</span>
-              을 이용해주세요.
+            <p className="flex items-center justify-center gap-3">
+              <Link to="/register/driver" className="text-blue-600 font-medium hover:underline">
+                기사 회원가입
+              </Link>
+              <span className="text-gray-300">|</span>
+              <Link to="/register/company" className="text-blue-600 font-medium hover:underline">
+                발주처 회원가입
+              </Link>
             </p>
           </div>
         </div>
       </div>
+      </div>
+      <Footer />
     </div>
   );
 }
