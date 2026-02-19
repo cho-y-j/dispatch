@@ -47,6 +47,7 @@ class _DriverRatingsScreenState extends State<DriverRatingsScreen> {
       final ratingsResponse = results[0];
       final summaryResponse = results[1];
 
+      if (!mounted) return;
       if (ratingsResponse.data['success']) {
         setState(() {
           _ratings = ratingsResponse.data['data'] ?? [];
@@ -63,9 +64,11 @@ class _DriverRatingsScreenState extends State<DriverRatingsScreen> {
         _error = '평가 목록을 불러오지 못했습니다';
       });
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 

@@ -104,7 +104,7 @@ export default function DashboardPage() {
 
     dispatches.forEach((d) => {
       if (d.companyName) companies.add(d.companyName);
-      const driverName = (d.match as any)?.driverName || d.match?.driver?.name;
+      const driverName = d.match?.driverName || d.match?.driver?.name;
       if (driverName) drivers.add(driverName);
     });
 
@@ -161,7 +161,7 @@ export default function DashboardPage() {
         d.codeNumber?.toLowerCase().includes(q) ||
         d.workDescription?.toLowerCase().includes(q) ||
         d.companyName?.toLowerCase().includes(q) ||
-        ((d.match as any)?.driverName || d.match?.driver?.name || '').toLowerCase().includes(q)
+        (d.match?.driverName || d.match?.driver?.name || '').toLowerCase().includes(q)
       );
     }
 
@@ -178,7 +178,7 @@ export default function DashboardPage() {
     // Driver (multi)
     if (driverFilters.length > 0) {
       result = result.filter((d) => {
-        const name = (d.match as any)?.driverName || d.match?.driver?.name;
+        const name = d.match?.driverName || d.match?.driver?.name;
         return name && driverFilters.includes(name);
       });
     }
@@ -280,8 +280,8 @@ export default function DashboardPage() {
       } else {
         alert(res.message || '취소에 실패했습니다.');
       }
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || '취소에 실패했습니다.';
+    } catch (error: unknown) {
+      const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || '취소에 실패했습니다.';
       alert(msg);
     } finally {
       setCancelling(null);
@@ -758,8 +758,8 @@ function DispatchRow({
   cancelling: boolean;
   isAdmin: boolean;
 }) {
-  const driverName = (dispatch.match as any)?.driverName || dispatch.match?.driver?.name;
-  const driverPhone = (dispatch.match as any)?.driverPhone || dispatch.match?.driver?.phone;
+  const driverName = dispatch.match?.driverName || dispatch.match?.driver?.name;
+  const driverPhone = dispatch.match?.driverPhone || dispatch.match?.driver?.phone;
   const canCancel = dispatch.status === DispatchStatus.OPEN || dispatch.status === DispatchStatus.MATCHED;
   const canChat = dispatch.match !== null && dispatch.match !== undefined && dispatch.status !== DispatchStatus.COMPLETED;
   const isCompleted = dispatch.status === DispatchStatus.COMPLETED;

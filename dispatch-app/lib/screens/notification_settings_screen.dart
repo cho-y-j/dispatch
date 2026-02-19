@@ -31,6 +31,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     // 알림 설정 로드
     try {
       final response = await _apiService.getNotificationSettings();
+      if (!mounted) return;
       if (response.data['success'] == true) {
         final data = response.data['data'];
         setState(() {
@@ -45,6 +46,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     // 기사 프로필에서 isActive 로드
     try {
       final profileResponse = await _apiService.getProfile();
+      if (!mounted) return;
       if (profileResponse.data['success'] == true) {
         final data = profileResponse.data['data'];
         setState(() {
@@ -55,7 +57,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       debugPrint('프로필 로드 실패: $e');
     }
 
-    setState(() => _isLoading = false);
+    if (mounted) setState(() => _isLoading = false);
   }
 
   Future<void> _saveSettings() async {
@@ -82,7 +84,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         );
       }
     }
-    setState(() => _isSaving = false);
+    if (mounted) setState(() => _isSaving = false);
   }
 
   @override

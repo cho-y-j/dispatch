@@ -33,8 +33,8 @@ export const getRatingByDispatch = async (dispatchId: number): Promise<ApiRespon
   try {
     const response = await client.get(`/dispatches/${dispatchId}/rating`);
     return response.data;
-  } catch (error: any) {
-    if (error.response?.status === 404) {
+  } catch (error: unknown) {
+    if ((error as { response?: { status?: number } })?.response?.status === 404) {
       return { success: true, data: null };
     }
     throw error;

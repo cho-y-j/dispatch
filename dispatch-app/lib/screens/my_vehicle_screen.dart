@@ -38,6 +38,7 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
     });
     try {
       final response = await _apiService.getMyEquipments();
+      if (!mounted) return;
       if (response.data['success']) {
         setState(() {
           _equipments = List<Map<String, dynamic>>.from(response.data['data'] ?? []);

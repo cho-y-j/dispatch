@@ -161,8 +161,8 @@ export default function CompaniesPage() {
       if (response.success) {
         await reloadTeams(drillCompany.id);
       }
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || '팀 삭제에 실패했습니다.';
+    } catch (error: unknown) {
+      const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || '팀 삭제에 실패했습니다.';
       alert(msg);
     }
   };
@@ -176,8 +176,8 @@ export default function CompaniesPage() {
         setShowMemberModal(false);
         await reloadMembers(drillTeam.id);
       }
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || '팀원 추가에 실패했습니다.';
+    } catch (error: unknown) {
+      const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || '팀원 추가에 실패했습니다.';
       alert(msg);
     }
   };

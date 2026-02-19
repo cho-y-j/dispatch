@@ -29,6 +29,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
     try {
       final response = await _apiService.getDriverStatistics();
+      if (!mounted) return;
       if (response.data['success'] == true && response.data['data'] != null) {
         setState(() {
           _stats = response.data['data'];

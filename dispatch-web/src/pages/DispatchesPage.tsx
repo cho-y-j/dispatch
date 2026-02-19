@@ -119,7 +119,7 @@ export default function DispatchesPage() {
     const drivers = new Set<string>();
     dispatches.forEach((d) => {
       if (d.companyName) companies.add(d.companyName);
-      const driverName = (d.match as any)?.driverName || d.match?.driver?.name;
+      const driverName = d.match?.driverName || d.match?.driver?.name;
       if (driverName) drivers.add(driverName);
     });
     return {
@@ -179,7 +179,7 @@ export default function DispatchesPage() {
     // Search
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const driverName = ((d.match as any)?.driverName || d.match?.driver?.name || '').toLowerCase();
+      const driverName = (d.match?.driverName || d.match?.driver?.name || '').toLowerCase();
       if (
         !d.siteAddress?.toLowerCase().includes(q) &&
         !d.codeNumber?.toLowerCase().includes(q) &&
@@ -201,7 +201,7 @@ export default function DispatchesPage() {
     }
     // Driver
     if (driverFilters.length > 0) {
-      const name = (d.match as any)?.driverName || d.match?.driver?.name;
+      const name = d.match?.driverName || d.match?.driver?.name;
       if (!name || !driverFilters.includes(name)) return false;
     }
     // Equipment
@@ -635,9 +635,9 @@ function DispatchCard({
                   dispatch.match &&
                   !dispatch.rating;
   const canChat = dispatch.match !== null && dispatch.match !== undefined;
-  const driverName = (dispatch.match as any)?.driverName || dispatch.match?.driver?.name;
-  const driverId = (dispatch.match as any)?.driverId || dispatch.match?.driver?.id;
-  const driverPhone = (dispatch.match as any)?.driverPhone || dispatch.match?.driver?.phone;
+  const driverName = dispatch.match?.driverName || dispatch.match?.driver?.name;
+  const driverId = dispatch.match?.driverId || dispatch.match?.driver?.id;
+  const driverPhone = dispatch.match?.driverPhone || dispatch.match?.driver?.phone;
   const today = dayjs().format('YYYY-MM-DD');
   const isExpired = dispatch.workDate < today && dispatch.status !== DispatchStatus.COMPLETED && dispatch.status !== DispatchStatus.CANCELLED;
 
@@ -793,7 +793,7 @@ function RatingModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
           <div className="text-center">
             <p className="text-sm text-gray-600 mb-2">
-              기사: <span className="font-medium text-gray-900">{(dispatch.match as any)?.driverName || dispatch.match?.driver?.name || '기사'}</span>
+              기사: <span className="font-medium text-gray-900">{dispatch.match?.driverName || dispatch.match?.driver?.name || '기사'}</span>
             </p>
             <p className="text-sm text-gray-600">
               작업 장소: <span className="font-medium text-gray-900">{dispatch.siteAddress}</span>
@@ -1102,16 +1102,16 @@ function CreateDispatchModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const submitData = { ...formData };
+    const submitData: Record<string, unknown> = { ...formData };
     // 공사 관리 번호: 입력값이 있으면 전달
     if (workCodeInput.trim()) {
       submitData.workCode = workCodeInput.trim();
     }
     if (selectedDriver) {
-      (submitData as any).designatedDriverId = selectedDriver.id;
+      submitData.designatedDriverId = selectedDriver.id;
     }
     if (minRating) {
-      (submitData as any).minDriverRating = minRating;
+      submitData.minDriverRating = minRating;
     }
     await onSubmit(submitData);
     setLoading(false);

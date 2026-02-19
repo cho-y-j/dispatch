@@ -29,6 +29,7 @@ class _CompanyStatisticsScreenState extends State<CompanyStatisticsScreen> {
 
     try {
       final response = await _apiService.getCompanyStatistics();
+      if (!mounted) return;
       if (response.data['success'] == true && response.data['data'] != null) {
         setState(() {
           _stats = response.data['data'];

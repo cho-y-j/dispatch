@@ -29,6 +29,7 @@ class _MyTeamScreenState extends State<MyTeamScreen> {
     });
     try {
       final response = await _apiService.getMyTeam();
+      if (!mounted) return;
       final data = response.data;
       if (data['success'] == true) {
         final teamData = data['data'] as Map<String, dynamic>;
@@ -41,7 +42,7 @@ class _MyTeamScreenState extends State<MyTeamScreen> {
     } catch (e) {
       setState(() => _error = '팀원 정보를 불러오지 못했습니다');
     } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 

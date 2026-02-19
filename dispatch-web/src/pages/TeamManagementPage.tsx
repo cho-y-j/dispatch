@@ -152,8 +152,8 @@ export default function TeamManagementPage() {
       setMemberTeamId(null);
       setMemberForm({ name: '', email: '', phone: '', password: '', orgRole: 'SUB' });
       fetchTeams();
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || '팀원 추가에 실패했습니다';
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '팀원 추가에 실패했습니다';
       alert(msg);
     } finally {
       setSubmitting(false);

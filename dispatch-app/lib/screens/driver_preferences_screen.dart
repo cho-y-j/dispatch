@@ -83,6 +83,7 @@ class _DriverPreferencesScreenState extends State<DriverPreferencesScreen> {
   Future<void> _loadPreferences() async {
     try {
       final response = await _api.getDriverPreferences();
+      if (!mounted) return;
       if (response.data['success'] == true) {
         final data = response.data['data'];
         setState(() {
@@ -162,7 +163,7 @@ class _DriverPreferencesScreenState extends State<DriverPreferencesScreen> {
         );
       }
     } finally {
-      setState(() => _isSaving = false);
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -182,6 +183,7 @@ class _DriverPreferencesScreenState extends State<DriverPreferencesScreen> {
       }
 
       final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      if (!mounted) return;
       setState(() {
         _baseLatitude = position.latitude;
         _baseLongitude = position.longitude;

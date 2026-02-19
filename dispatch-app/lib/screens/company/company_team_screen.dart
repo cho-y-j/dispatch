@@ -23,6 +23,7 @@ class _CompanyTeamScreenState extends State<CompanyTeamScreen> {
     setState(() => _isLoading = true);
     try {
       final response = await _apiService.getTeams();
+      if (!mounted) return;
       if (response.data['success']) {
         setState(() {
           _teams = List<Map<String, dynamic>>.from(response.data['data'] ?? []);
@@ -35,7 +36,7 @@ class _CompanyTeamScreenState extends State<CompanyTeamScreen> {
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

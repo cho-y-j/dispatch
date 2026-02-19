@@ -98,8 +98,8 @@ export default function WorkCodesPage() {
   }, [workCodes, statusFilter, searchQuery, equipmentFilter, companyFilter, regionFilter, dateFrom, dateTo]);
 
   const statusCounts = useMemo(() => {
-    const c = { ALL: workCodes.length, AVAILABLE: 0, USED: 0, EXPIRED: 0 };
-    workCodes.forEach(wc => { if (wc.status in c) (c as any)[wc.status]++; });
+    const c: Record<string, number> = { ALL: workCodes.length, AVAILABLE: 0, USED: 0, EXPIRED: 0 };
+    workCodes.forEach(wc => { if (wc.status in c) c[wc.status]++; });
     return c;
   }, [workCodes]);
 
@@ -186,7 +186,7 @@ export default function WorkCodesPage() {
             <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs ${
               statusFilter === tab.key ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-600'
             }`}>
-              {(statusCounts as any)[tab.key]}
+              {statusCounts[tab.key]}
             </span>
           </button>
         ))}

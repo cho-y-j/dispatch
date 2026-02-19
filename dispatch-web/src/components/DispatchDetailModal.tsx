@@ -170,14 +170,14 @@ export default function DispatchDetailModal({
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
                     <span className="text-green-700">기사명</span>
-                    <p className="font-medium text-green-900">{(dispatch.match as any).driverName || dispatch.match.driver?.name || '-'}</p>
+                    <p className="font-medium text-green-900">{dispatch.match?.driverName || dispatch.match.driver?.name || '-'}</p>
                   </div>
                   <div>
                     <span className="text-green-700">연락처</span>
                     <p className="font-medium text-green-900">
-                      {(dispatch.match as any).driverPhone || dispatch.match.driver?.phone ? (
-                        <a href={`tel:${(dispatch.match as any).driverPhone || dispatch.match.driver?.phone}`} className="underline">
-                          {(dispatch.match as any).driverPhone || dispatch.match.driver?.phone}
+                      {dispatch.match?.driverPhone || dispatch.match.driver?.phone ? (
+                        <a href={`tel:${dispatch.match?.driverPhone || dispatch.match.driver?.phone}`} className="underline">
+                          {dispatch.match?.driverPhone || dispatch.match.driver?.phone}
                         </a>
                       ) : '-'}
                     </p>
@@ -202,10 +202,10 @@ export default function DispatchDetailModal({
                       <p className="font-medium text-green-900">{dayjs(dispatch.match.completedAt).format('MM/DD HH:mm')}</p>
                     </div>
                   )}
-                  {(dispatch.match as any).finalPrice && (
+                  {dispatch.match?.finalPrice && (
                     <div>
                       <span className="text-green-700">최종 금액</span>
-                      <p className="font-medium text-green-900">{((dispatch.match as any).finalPrice as number).toLocaleString()}원</p>
+                      <p className="font-medium text-green-900">{dispatch.match?.finalPrice?.toLocaleString()}원</p>
                     </div>
                   )}
                 </div>

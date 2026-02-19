@@ -237,12 +237,12 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
     });
 
     try {
-      print('[OCR] Sending extract request: type=${widget.type}, path=${_imageFile!.path}');
+      debugPrint('[OCR] Sending extract request: type=${widget.type}, path=${_imageFile!.path}');
       final response = await _apiService.extractVerification(
         widget.type,
         _imageFile!.path,
       );
-      print('[OCR] Response received: ${response.statusCode}, data=${response.data}');
+      debugPrint('[OCR] Response received: ${response.statusCode}, data=${response.data}');
 
       final respData = response.data is Map<String, dynamic>
           ? response.data as Map<String, dynamic>
@@ -252,7 +252,7 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
         final data = respData['data'] as Map<String, dynamic>? ?? {};
         final fields = data['extractedFields'] as Map<String, dynamic>? ?? {};
         final receivedFileKey = data['fileKey']?.toString();
-        print('[OCR] Extracted fields: $fields, fileKey: $receivedFileKey');
+        debugPrint('[OCR] Extracted fields: $fields, fileKey: $receivedFileKey');
 
         // fileKey 저장
         if (receivedFileKey != null && receivedFileKey.isNotEmpty) {
@@ -283,7 +283,7 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
         setState(() => _error = respData['message']?.toString() ?? 'OCR 인식 실패. 직접 입력해주세요.');
       }
     } catch (e) {
-      print('[OCR] extract error: $e');
+      debugPrint('[OCR] extract error: $e');
       String msg = 'OCR 인식 실패. 직접 입력해주세요.';
       if (e is DioException) {
         if (e.type == DioExceptionType.connectionTimeout ||
@@ -295,9 +295,9 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
           if (body is Map) {
             msg = body['message']?.toString() ?? msg;
           }
-          print('[OCR] Response status: ${e.response!.statusCode}, body: $body');
+          debugPrint('[OCR] Response status: ${e.response!.statusCode}, body: $body');
         } else {
-          print('[OCR] DioException type: ${e.type}, message: ${e.message}');
+          debugPrint('[OCR] DioException type: ${e.type}, message: ${e.message}');
         }
       }
       setState(() => _error = msg);
