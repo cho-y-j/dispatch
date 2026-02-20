@@ -135,7 +135,8 @@ public class CompanyService {
         companyRepository.save(company);
 
         // 담당자 사용자 계정 생성
-        String password = request.getPassword() != null ? request.getPassword() : generateRandomPassword();
+        String password = request.getPassword() != null && !request.getPassword().isEmpty()
+                ? request.getPassword() : "11112222";
 
         User user = User.builder()
                 .email(request.getContactEmail())
@@ -144,7 +145,9 @@ public class CompanyService {
                 .phone(request.getContactPhone())
                 .role(User.UserRole.COMPANY)
                 .status(User.UserStatus.APPROVED)
+                .orgRole(User.OrgRole.MASTER)
                 .company(company)
+                .isPasswordChangeRequired(true)
                 .build();
 
         userRepository.save(user);

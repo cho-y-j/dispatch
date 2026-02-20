@@ -52,6 +52,7 @@ export default function MainLayout() {
     { path: '/driver/documents', label: '서류 관리', icon: KeyRound },
     { path: '/driver/statistics', label: '통계', icon: BarChart3 },
     { path: '/driver/profile', label: '프로필', icon: Users },
+    { path: '/password-change', label: '비밀번호 변경', icon: KeyRound },
   ] : [
     { path: '/dashboard', label: '대시보드', icon: LayoutDashboard },
     { path: '/dispatches', label: '배차 관리', icon: FileText },
@@ -75,6 +76,7 @@ export default function MainLayout() {
     ] : [
       { path: '/company-statistics', label: '통계', icon: BarChart3 },
     ]),
+    { path: '/password-change', label: '비밀번호 변경', icon: KeyRound },
   ];
 
   const isActive = (path: string) => location.pathname === path;

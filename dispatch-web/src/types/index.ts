@@ -29,6 +29,7 @@ export interface AuthResponse {
   accessToken: string;
   refreshToken: string;
   user: User;
+  passwordChangeRequired?: boolean;
 }
 
 // 기사 관련 타입

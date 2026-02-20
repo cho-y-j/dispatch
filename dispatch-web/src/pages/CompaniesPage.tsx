@@ -239,8 +239,8 @@ function TeamSplitView({ company, onBack }: { company: Company; onBack: () => vo
   const [inlineTeamName, setInlineTeamName] = useState('');
   const [inlineTeamLoading, setInlineTeamLoading] = useState(false);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
     try {
       const [teamsRes, membersRes] = await Promise.all([
         getCompanyTeams(company.id),
@@ -266,7 +266,7 @@ function TeamSplitView({ company, onBack }: { company: Company; onBack: () => vo
     }
   };
 
-  useEffect(() => { loadData(); }, [company.id]);
+  useEffect(() => { loadData(true); }, [company.id]);
 
   // 미배정 멤버 수
   const unassignedCount = allMembers.filter(m => !m.teamId).length;
@@ -950,7 +950,7 @@ function CreateCompanyModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState<CreateCompanyRequest>({
     name: '', businessNumber: '', representative: '', address: '', phone: '',
-    contactName: '', contactEmail: '', contactPhone: '', password: '',
+    contactName: '', contactEmail: '', contactPhone: '', password: '11112222',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1012,7 +1012,7 @@ function CreateCompanyModal({ onClose, onSuccess }: { onClose: () => void; onSuc
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">초기 비밀번호</label>
-            <input type="text" placeholder="비워두면 11112222" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+            <input type="text" placeholder="8자 이상" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="flex gap-3 pt-4">

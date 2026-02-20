@@ -8,11 +8,13 @@ interface AuthState {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  passwordChangeRequired: boolean;
 
   login: (email: string, password: string) => Promise<boolean>;
   register: (data: { email: string; password: string; name: string; phone: string; role: string }) => Promise<boolean>;
   logout: () => void;
   checkAuth: () => Promise<void>;
+  clearPasswordChangeRequired: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -21,6 +23,7 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       isLoading: false,
       isAuthenticated: false,
+      passwordChangeRequired: false,
 
       login: async (email: string, password: string) => {
         set({ isLoading: true });
@@ -33,6 +36,7 @@ export const useAuthStore = create<AuthState>()(
               user: response.data.user,
               isAuthenticated: true,
               isLoading: false,
+              passwordChangeRequired: response.data.passwordChangeRequired || false,
             });
 
             // FCM 토큰 등록
@@ -74,7 +78,11 @@ export const useAuthStore = create<AuthState>()(
 
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
-        set({ user: null, isAuthenticated: false });
+        set({ user: null, isAuthenticated: false, passwordChangeRequired: false });
+      },
+
+      clearPasswordChangeRequired: () => {
+        set({ passwordChangeRequired: false });
       },
 
       checkAuth: async () => {
@@ -120,7 +128,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'auth-storage',
-      partialize: (state) => ({ user: state.user, isAuthenticated: state.isAuthenticated }),
+      partialize: (state) => ({ user: state.user, isAuthenticated: state.isAuthenticated, passwordChangeRequired: state.passwordChangeRequired }),
     }
   )
 );

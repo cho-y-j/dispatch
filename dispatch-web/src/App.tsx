@@ -29,6 +29,7 @@ import WorkConfirmationModal from './components/WorkConfirmationModal';
 import DriverRegistrationPage from './pages/DriverRegistrationPage';
 import FindAccountPage from './pages/FindAccountPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import PasswordChangePage from './pages/PasswordChangePage';
 import DriverAvailableDispatchesPage from './pages/driver/DriverAvailableDispatchesPage';
 import DriverMyDispatchesPage from './pages/driver/DriverMyDispatchesPage';
 import DriverDocumentsPage from './pages/driver/DriverDocumentsPage';
@@ -36,8 +37,8 @@ import DriverMapPage from './pages/driver/DriverMapPage';
 import DriverProfilePage from './pages/driver/DriverProfilePage';
 import DriverStatisticsPage from './pages/driver/DriverStatisticsPage';
 
-function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
-  const { isAuthenticated, user, isLoading } = useAuthStore();
+function ProtectedRoute({ children, adminOnly = false, allowPasswordChange = false }: { children: React.ReactNode; adminOnly?: boolean; allowPasswordChange?: boolean }) {
+  const { isAuthenticated, user, isLoading, passwordChangeRequired } = useAuthStore();
 
   if (isLoading) {
     return (
@@ -49,6 +50,10 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (passwordChangeRequired && !allowPasswordChange) {
+    return <Navigate to="/change-password" replace />;
   }
 
   if (adminOnly && user?.role !== UserRole.ADMIN && user?.role !== UserRole.HEAD_OFFICE) {
@@ -147,6 +152,14 @@ function App() {
           }
         />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route
+          path="/change-password"
+          element={
+            <ProtectedRoute allowPasswordChange>
+              <PasswordChangePage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Popup Window Routes (독립 페이지) */}
         <Route
@@ -247,6 +260,9 @@ function App() {
               </ProtectedRoute>
             }
           />
+
+          {/* Password Change (inside layout) */}
+          <Route path="password-change" element={<PasswordChangePage />} />
 
           {/* Driver Routes */}
           <Route path="driver/dispatches" element={<DriverAvailableDispatchesPage />} />
