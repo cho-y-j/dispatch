@@ -22,8 +22,8 @@ export default function ResetPasswordPage() {
       setError('유효하지 않은 재설정 링크입니다.');
       return;
     }
-    if (!newPassword || newPassword.length < 6) {
-      setError('비밀번호는 6자 이상이어야 합니다.');
+    if (!newPassword) {
+      setError('비밀번호를 입력해주세요.');
       return;
     }
     if (newPassword !== confirmPassword) {

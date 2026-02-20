@@ -25,6 +25,6 @@ public class DriverCreateRequest {
     private String phone;
 
     // 비밀번호 (비워두면 자동 생성)
-    @Size(min = 8, message = "비밀번호는 8자 이상이어야 합니다")
+    @Size(min = 1, message = "비밀번호는 8자 이상이어야 합니다")
     private String password;
 }

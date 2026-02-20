@@ -112,7 +112,6 @@ class _PasswordChangeScreenState extends State<PasswordChangeScreen> {
                 ),
                 validator: (v) {
                   if (v == null || v.isEmpty) return '새 비밀번호를 입력하세요';
-                  if (v.length < 6) return '6자 이상 입력하세요';
                   return null;
                 },
               ),

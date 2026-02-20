@@ -72,10 +72,11 @@ public class CompanyService {
                 .contactName(request.getContactName())
                 .contactEmail(request.getContactEmail())
                 .contactPhone(request.getContactPhone())
-                .status(Company.CompanyStatus.PENDING)
+                .status(Company.CompanyStatus.APPROVED)
                 .verificationStatus(verificationStatus)
                 .verificationMessage(verificationMessage)
                 .warningCount(0)
+                .approvedAt(LocalDateTime.now())
                 .build();
 
         companyRepository.save(company);
@@ -87,7 +88,8 @@ public class CompanyService {
                 .name(request.getContactName())
                 .phone(request.getContactPhone())
                 .role(User.UserRole.COMPANY)
-                .status(User.UserStatus.PENDING)
+                .status(User.UserStatus.APPROVED)
+                .orgRole(User.OrgRole.MASTER)
                 .company(company)
                 .build();
 

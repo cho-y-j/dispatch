@@ -46,10 +46,8 @@ public class AuthService {
         // 역할 기본값 설정
         User.UserRole role = request.getRole() != null ? request.getRole() : User.UserRole.DRIVER;
 
-        // 사용자 상태 설정 (기사는 승인 대기, 직원/관리자/원청은 바로 승인)
-        User.UserStatus status = (role == User.UserRole.DRIVER)
-                ? User.UserStatus.PENDING
-                : User.UserStatus.APPROVED;
+        // 사용자 상태 설정 (모두 바로 승인)
+        User.UserStatus status = User.UserStatus.APPROVED;
 
         // 동의 일시 설정
         LocalDateTime now = LocalDateTime.now();
@@ -75,9 +73,9 @@ public class AuthService {
         if (role == User.UserRole.DRIVER) {
             Driver driver = Driver.builder()
                     .user(user)
-                    .verificationStatus(Driver.VerificationStatus.PENDING)
+                    .verificationStatus(Driver.VerificationStatus.VERIFIED)
                     .grade(Driver.DriverGrade.GRADE_3)
-                    .isActive(false)
+                    .isActive(true)
                     .build();
             driverRepository.save(driver);
             log.info("Driver entity created for user: {}", user.getEmail());

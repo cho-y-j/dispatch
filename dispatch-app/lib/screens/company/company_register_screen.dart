@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
+import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../../widgets/terms_dialog.dart';
 import '../address_search_screen.dart';
 import '../login_screen.dart';
+import 'company_home_screen.dart';
 
 class CompanyRegisterScreen extends StatefulWidget {
   const CompanyRegisterScreen({super.key});
@@ -141,8 +144,8 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       _showError('담당자 전화번호를 입력해주세요.');
       return false;
     }
-    if (_passwordController.text.length < 6) {
-      _showError('비밀번호는 6자 이상이어야 합니다.');
+    if (_passwordController.text.isEmpty) {
+      _showError('비밀번호를 입력해주세요.');
       return false;
     }
     if (_passwordController.text != _confirmPasswordController.text) {
@@ -205,7 +208,23 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       );
 
       if (response.data['success'] && mounted) {
-        _showSuccessDialog();
+        // 자동 로그인 후 홈 화면으로 이동
+        final authProvider = context.read<AuthProvider>();
+        final loginSuccess = await authProvider.login(
+          email: _contactEmailController.text.trim(),
+          password: _passwordController.text,
+        );
+        if (mounted) {
+          if (loginSuccess) {
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const CompanyHomeScreen()),
+              (route) => false,
+            );
+          } else {
+            // 로그인 실패 시 로그인 페이지로
+            _showSuccessDialog();
+          }
+        }
       } else if (mounted) {
         _showError(response.data['message'] ?? '회원가입에 실패했습니다.');
       }

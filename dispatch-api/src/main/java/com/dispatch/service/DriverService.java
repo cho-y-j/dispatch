@@ -74,9 +74,9 @@ public class DriverService {
                     .name(request.getBusinessName() != null ? request.getBusinessName() : user.getName() + " 운송")
                     .businessRegistrationNumber(request.getBusinessRegistrationNumber())
                     .businessName(request.getBusinessName())
-                    .verificationStatus(DriverGroup.VerificationStatus.PENDING)
+                    .verificationStatus(DriverGroup.VerificationStatus.VERIFIED)
                     .verificationMessage(verificationMessage)
-                    .status(DriverGroup.DriverGroupStatus.PENDING)
+                    .status(DriverGroup.DriverGroupStatus.APPROVED)
                     .build();
             driverGroupRepository.save(driverGroup);
 
@@ -106,9 +106,9 @@ public class DriverService {
             driver = Driver.builder()
                     .user(user)
                     .driverLicenseNumber(request.getDriverLicenseNumber())
-                    .verificationStatus(Driver.VerificationStatus.PENDING)
+                    .verificationStatus(Driver.VerificationStatus.VERIFIED)
                     .verificationMessage(verificationMessage)
-                    .isActive(false)
+                    .isActive(true)
                     .build();
             driverRepository.save(driver);
             log.info("Driver registered: userId={}, driverId={}", userId, driver.getId());

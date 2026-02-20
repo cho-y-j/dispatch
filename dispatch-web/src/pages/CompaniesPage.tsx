@@ -17,6 +17,7 @@ import {
   createTeamMember, removeTeamMember, transferMember,
   getCompanyMembers, createCompanyMember,
 } from '../api/team';
+import { useKakaoAddress } from '../hooks/useKakaoAddress';
 
 type TabType = 'all' | 'pending';
 
@@ -952,12 +953,15 @@ function CreateCompanyModal({ onClose, onSuccess }: { onClose: () => void; onSuc
     name: '', businessNumber: '', representative: '', address: '', phone: '',
     contactName: '', contactEmail: '', contactPhone: '', password: '11112222',
   });
+  const [addressDetail, setAddressDetail] = useState('');
+  const { openAddressSearch } = useKakaoAddress();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await createCompany(formData);
+      const fullAddress = addressDetail ? `${formData.address} ${addressDetail}` : formData.address;
+      const response = await createCompany({ ...formData, address: fullAddress });
       if (response.success) { alert('발주처가 등록되었습니다.'); onSuccess(); }
     } catch { alert('발주처 등록에 실패했습니다.'); } finally { setLoading(false); }
   };
@@ -985,7 +989,20 @@ function CreateCompanyModal({ onClose, onSuccess }: { onClose: () => void; onSuc
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">주소</label>
-            <input type="text" value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+            <div className="flex gap-2">
+              <input type="text" readOnly value={formData.address} placeholder="클릭하여 주소 검색"
+                onClick={() => openAddressSearch((result) => setFormData((prev) => ({ ...prev, address: result.address })))}
+                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 cursor-pointer focus:ring-2 focus:ring-blue-500" />
+              <button type="button" onClick={() => openAddressSearch((result) => setFormData((prev) => ({ ...prev, address: result.address })))}
+                className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-1">
+                <Search size={16} /> 검색
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">상세주소</label>
+            <input type="text" value={addressDetail} onChange={(e) => setAddressDetail(e.target.value)}
+              placeholder="동/호수 등 상세주소 입력"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>

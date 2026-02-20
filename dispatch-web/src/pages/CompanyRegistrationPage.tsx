@@ -94,8 +94,8 @@ export default function CompanyRegistrationPage() {
       setError('담당자 전화번호를 입력해주세요.');
       return false;
     }
-    if (!formData.password || formData.password.length < 8) {
-      setError('비밀번호는 8자 이상이어야 합니다.');
+    if (!formData.password) {
+      setError('비밀번호를 입력해주세요.');
       return false;
     }
     if (formData.password !== confirmPassword) {

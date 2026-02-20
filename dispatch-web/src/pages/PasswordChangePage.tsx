@@ -19,8 +19,8 @@ export default function PasswordChangePage() {
     e.preventDefault();
     setError('');
 
-    if (newPassword.length < 8) {
-      setError('새 비밀번호는 8자 이상이어야 합니다.');
+    if (!newPassword) {
+      setError('새 비밀번호를 입력해주세요.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -83,8 +83,7 @@ export default function PasswordChangePage() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-              placeholder="8자 이상"
-              minLength={8}
+              placeholder="새 비밀번호"
             />
           </div>
           <div>

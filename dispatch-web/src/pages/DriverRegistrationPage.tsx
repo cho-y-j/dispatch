@@ -53,8 +53,8 @@ export default function DriverRegistrationPage() {
       setError('올바른 이메일 형식이 아닙니다.');
       return false;
     }
-    if (!formData.password || formData.password.length < 8) {
-      setError('비밀번호는 8자 이상이어야 합니다.');
+    if (!formData.password) {
+      setError('비밀번호를 입력해주세요.');
       return false;
     }
     if (formData.password !== confirmPassword) {
