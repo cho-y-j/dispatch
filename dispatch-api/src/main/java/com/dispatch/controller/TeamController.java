@@ -111,6 +111,29 @@ public class TeamController {
         return ResponseEntity.ok(ApiResponse.success("팀원이 제거되었습니다", null));
     }
 
+    @GetMapping("/company/{companyId}/members")
+    @PreAuthorize("hasAnyRole('HEAD_OFFICE', 'ADMIN')")
+    @Operation(summary = "발주처 전체 멤버 목록 (팀 미배정 포함)")
+    public ResponseEntity<ApiResponse<List<TeamMemberResponse>>> getCompanyMembers(
+            @PathVariable Long companyId) {
+
+        List<TeamMemberResponse> response = teamService.getCompanyMembers(companyId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/company/{companyId}/members")
+    @PreAuthorize("hasAnyRole('HEAD_OFFICE', 'ADMIN')")
+    @Operation(summary = "발주처 멤버 생성 (팀 미배정)")
+    public ResponseEntity<ApiResponse<TeamMemberResponse>> createCompanyMember(
+            @PathVariable Long companyId,
+            @Valid @RequestBody TeamMemberCreateRequest request) {
+
+        TeamMemberResponse response = teamService.createCompanyMember(companyId, request);
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success("멤버가 생성되었습니다", response));
+    }
+
     @PutMapping("/members/{userId}/transfer")
     @Operation(summary = "팀 이동")
     public ResponseEntity<ApiResponse<TeamMemberResponse>> transferMember(

@@ -29,6 +29,12 @@ import WorkConfirmationModal from './components/WorkConfirmationModal';
 import DriverRegistrationPage from './pages/DriverRegistrationPage';
 import FindAccountPage from './pages/FindAccountPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import DriverAvailableDispatchesPage from './pages/driver/DriverAvailableDispatchesPage';
+import DriverMyDispatchesPage from './pages/driver/DriverMyDispatchesPage';
+import DriverDocumentsPage from './pages/driver/DriverDocumentsPage';
+import DriverMapPage from './pages/driver/DriverMapPage';
+import DriverProfilePage from './pages/driver/DriverProfilePage';
+import DriverStatisticsPage from './pages/driver/DriverStatisticsPage';
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
   const { isAuthenticated, user, isLoading } = useAuthStore();
@@ -53,7 +59,7 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuthStore();
+  const { isAuthenticated, isLoading, user } = useAuthStore();
 
   if (isLoading) {
     return (
@@ -64,10 +70,21 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (isAuthenticated) {
+    if (user?.role === UserRole.DRIVER) {
+      return <Navigate to="/driver/dispatches" replace />;
+    }
     return <Navigate to="/dashboard" replace />;
   }
 
   return <>{children}</>;
+}
+
+function RoleRedirect() {
+  const { user } = useAuthStore();
+  if (user?.role === UserRole.DRIVER) {
+    return <Navigate to="/driver/dispatches" replace />;
+  }
+  return <Navigate to="/dashboard" replace />;
 }
 
 function App() {
@@ -166,7 +183,7 @@ function App() {
             </ProtectedRoute>
           }
         >
-          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route index element={<RoleRedirect />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="dispatches" element={<DispatchesPage />} />
           <Route path="dispatch-map" element={<DispatchMapPage />} />
@@ -230,10 +247,18 @@ function App() {
               </ProtectedRoute>
             }
           />
+
+          {/* Driver Routes */}
+          <Route path="driver/dispatches" element={<DriverAvailableDispatchesPage />} />
+          <Route path="driver/my-dispatches" element={<DriverMyDispatchesPage />} />
+          <Route path="driver/documents" element={<DriverDocumentsPage />} />
+          <Route path="driver/map" element={<DriverMapPage />} />
+          <Route path="driver/profile" element={<DriverProfilePage />} />
+          <Route path="driver/statistics" element={<DriverStatisticsPage />} />
         </Route>
 
         {/* Fallback */}
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<RoleRedirect />} />
       </Routes>
     </BrowserRouter>
   );

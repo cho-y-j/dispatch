@@ -3,6 +3,7 @@ package com.dispatch.dto.company;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -40,5 +41,6 @@ public class CompanyCreateRequest {
     private String contactPhone;
 
     // 담당자 계정 비밀번호 (관리자가 생성 시)
+    @Size(min = 8, message = "비밀번호는 8자 이상이어야 합니다")
     private String password;
 }

@@ -52,6 +52,18 @@ export const updateDriverGrade = async (id: number, grade: DriverGrade, reason?:
   return response.data;
 };
 
+export interface CreateDriverRequest {
+  name: string;
+  email: string;
+  phone: string;
+  password?: string;
+}
+
+export const createDriver = async (data: CreateDriverRequest): Promise<ApiResponse<Driver>> => {
+  const response = await client.post('/admin/drivers', data);
+  return response.data;
+};
+
 // ==================== 발주처 관리 ====================
 
 export const getAllCompanies = async (): Promise<ApiResponse<Company[]>> => {

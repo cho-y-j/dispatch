@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { UserRole } from '../types';
 import { Loader2 } from 'lucide-react';
 import Footer from '../components/Footer';
 
@@ -22,7 +23,8 @@ export default function LoginPage() {
 
     const success = await login(email, password);
     if (success) {
-      navigate('/dashboard');
+      const currentUser = useAuthStore.getState().user;
+      navigate(currentUser?.role === UserRole.DRIVER ? '/driver/dispatches' : '/dashboard');
     } else {
       setError('로그인에 실패했습니다. 이메일과 비밀번호를 확인해주세요.');
     }
@@ -35,7 +37,7 @@ export default function LoginPage() {
         <div className="bg-white rounded-lg shadow-lg p-8">
           <div className="text-center mb-8">
             <h1 className="text-2xl font-bold text-gray-900">배차 시스템</h1>
-            <p className="text-gray-500 mt-2">직원/관리자 로그인</p>
+            <p className="text-gray-500 mt-2">로그인</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">

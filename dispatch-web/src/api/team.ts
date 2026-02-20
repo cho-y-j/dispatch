@@ -46,6 +46,16 @@ export const getCompanyTeams = async (companyId: number): Promise<ApiResponse<Te
   return response.data;
 };
 
+export const getCompanyMembers = async (companyId: number): Promise<ApiResponse<TeamMember[]>> => {
+  const response = await client.get(`/teams/company/${companyId}/members`);
+  return response.data;
+};
+
+export const createCompanyMember = async (companyId: number, data: TeamMemberCreateRequest): Promise<ApiResponse<TeamMember>> => {
+  const response = await client.post(`/teams/company/${companyId}/members`, data);
+  return response.data;
+};
+
 export const changePassword = async (currentPassword: string, newPassword: string): Promise<ApiResponse<void>> => {
   const response = await client.post('/auth/change-password', { currentPassword, newPassword });
   return response.data;

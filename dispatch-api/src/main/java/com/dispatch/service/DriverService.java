@@ -1,6 +1,7 @@
 package com.dispatch.service;
 
 import com.dispatch.dto.admin.GradeUpdateRequest;
+import com.dispatch.dto.driver.DriverCreateRequest;
 import com.dispatch.dto.driver.DriverRegisterRequest;
 import com.dispatch.dto.driver.DriverResponse;
 import com.dispatch.dto.driver.LocationUpdateRequest;
@@ -13,6 +14,7 @@ import com.dispatch.repository.EquipmentRepository;
 import com.dispatch.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,6 +37,7 @@ public class DriverService {
     private final FileStorageService fileStorageService;
     private final NotificationService notificationService;
     private final VerifyService verifyService;
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional
     public DriverResponse register(Long userId, DriverRegisterRequest request) {
@@ -369,6 +372,61 @@ public class DriverService {
                 driverId, previousGrade, newGrade, adminId);
 
         return DriverResponse.from(driver);
+    }
+
+    /**
+     * 관리자가 기사 계정 생성
+     */
+    @Transactional
+    public DriverResponse createByAdmin(DriverCreateRequest request, Long adminId) {
+        // 이메일 중복 체크
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw CustomException.conflict("이미 등록된 이메일입니다");
+        }
+
+        String password = request.getPassword() != null && !request.getPassword().isEmpty()
+                ? request.getPassword()
+                : "11112222";
+
+        // User 생성
+        User user = User.builder()
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(password))
+                .name(request.getName())
+                .phone(request.getPhone())
+                .role(User.UserRole.DRIVER)
+                .status(User.UserStatus.APPROVED)
+                .build();
+        userRepository.save(user);
+
+        // DriverGroup 생성
+        DriverGroup driverGroup = DriverGroup.builder()
+                .name(request.getName() + " 운송")
+                .verificationStatus(DriverGroup.VerificationStatus.PENDING)
+                .status(DriverGroup.DriverGroupStatus.APPROVED)
+                .approvedAt(LocalDateTime.now())
+                .approvedBy(adminId)
+                .build();
+        driverGroupRepository.save(driverGroup);
+
+        user.setDriverGroup(driverGroup);
+        user.setOrgRole(User.OrgRole.MASTER);
+        userRepository.save(user);
+
+        // Driver 생성
+        Driver driver = Driver.builder()
+                .user(user)
+                .verificationStatus(Driver.VerificationStatus.VERIFIED)
+                .isActive(false)
+                .grade(Driver.DriverGrade.GRADE_3)
+                .approvedAt(LocalDateTime.now())
+                .approvedBy(adminId)
+                .build();
+        driverRepository.save(driver);
+
+        log.info("Driver created by admin: userId={}, driverId={}, adminId={}", user.getId(), driver.getId(), adminId);
+
+        return DriverResponse.from(driver, password);
     }
 
     private Driver getDriverByUserId(Long userId) {

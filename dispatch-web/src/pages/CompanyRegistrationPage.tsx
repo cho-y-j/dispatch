@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Building2, Loader2, CheckCircle, ArrowLeft, Search } from 'lucide-react';
+import { Building2, Loader2, CheckCircle, ArrowLeft, Search, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { registerCompany, CompanyRegisterRequest } from '../api/company';
 import { useKakaoAddress } from '../hooks/useKakaoAddress';
 
@@ -23,6 +23,8 @@ export default function CompanyRegistrationPage() {
     password: '',
   });
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const { openAddressSearch } = useKakaoAddress();
 
   // 약관 동의
@@ -92,8 +94,8 @@ export default function CompanyRegistrationPage() {
       setError('담당자 전화번호를 입력해주세요.');
       return false;
     }
-    if (!formData.password || formData.password.length < 6) {
-      setError('비밀번호는 6자 이상이어야 합니다.');
+    if (!formData.password || formData.password.length < 8) {
+      setError('비밀번호는 8자 이상이어야 합니다.');
       return false;
     }
     if (formData.password !== confirmPassword) {
@@ -361,26 +363,44 @@ export default function CompanyRegistrationPage() {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     비밀번호 <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                    placeholder="6자 이상"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      name="password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                      placeholder="8자 이상"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     비밀번호 확인 <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => { setConfirmPassword(e.target.value); setError(''); }}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                    placeholder="비밀번호 재입력"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => { setConfirmPassword(e.target.value); setError(''); }}
+                      className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                      placeholder="비밀번호 재입력"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                    >
+                      {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
                 </div>
 
                 {/* 약관 동의 */}
@@ -394,42 +414,62 @@ export default function CompanyRegistrationPage() {
                     />
                     <span className="font-semibold text-gray-900 text-sm">전체 동의</span>
                   </label>
-                  <label className="flex items-center gap-3 px-4 py-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={termsConsent}
-                      onChange={(e) => setTermsConsent(e.target.checked)}
-                      className="w-4 h-4 text-blue-600 rounded"
-                    />
-                    <span className="text-sm text-gray-700">[필수] 서비스 이용약관 동의</span>
-                  </label>
-                  <label className="flex items-center gap-3 px-4 py-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={privacyConsent}
-                      onChange={(e) => setPrivacyConsent(e.target.checked)}
-                      className="w-4 h-4 text-blue-600 rounded"
-                    />
-                    <span className="text-sm text-gray-700">[필수] 개인정보 수집 및 이용 동의</span>
-                  </label>
-                  <label className="flex items-center gap-3 px-4 py-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={thirdPartyConsent}
-                      onChange={(e) => setThirdPartyConsent(e.target.checked)}
-                      className="w-4 h-4 text-blue-600 rounded"
-                    />
-                    <span className="text-sm text-gray-700">[필수] 개인정보 제3자 제공 동의</span>
-                  </label>
-                  <label className="flex items-center gap-3 px-4 py-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={marketingConsent}
-                      onChange={(e) => setMarketingConsent(e.target.checked)}
-                      className="w-4 h-4 text-blue-600 rounded"
-                    />
-                    <span className="text-sm text-gray-500">[선택] 마케팅 정보 수신 동의</span>
-                  </label>
+                  <div className="flex items-center px-4 py-2.5">
+                    <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={termsConsent}
+                        onChange={(e) => setTermsConsent(e.target.checked)}
+                        className="w-4 h-4 text-blue-600 rounded shrink-0"
+                      />
+                      <span className="text-sm text-gray-700">[필수] 서비스 이용약관 동의</span>
+                    </label>
+                    <a href="/terms.html" target="_blank" rel="noopener noreferrer"
+                      className="text-xs text-gray-400 hover:text-blue-600 flex items-center gap-0.5 shrink-0 ml-2">
+                      보기<ChevronRight size={12} />
+                    </a>
+                  </div>
+                  <div className="flex items-center px-4 py-2.5">
+                    <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={privacyConsent}
+                        onChange={(e) => setPrivacyConsent(e.target.checked)}
+                        className="w-4 h-4 text-blue-600 rounded shrink-0"
+                      />
+                      <span className="text-sm text-gray-700">[필수] 개인정보 수집 및 이용 동의</span>
+                    </label>
+                    <a href="/privacy-policy.html" target="_blank" rel="noopener noreferrer"
+                      className="text-xs text-gray-400 hover:text-blue-600 flex items-center gap-0.5 shrink-0 ml-2">
+                      보기<ChevronRight size={12} />
+                    </a>
+                  </div>
+                  <div className="flex items-center px-4 py-2.5">
+                    <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={thirdPartyConsent}
+                        onChange={(e) => setThirdPartyConsent(e.target.checked)}
+                        className="w-4 h-4 text-blue-600 rounded shrink-0"
+                      />
+                      <span className="text-sm text-gray-700">[필수] 개인정보 제3자 제공 동의</span>
+                    </label>
+                    <a href="/privacy-policy.html" target="_blank" rel="noopener noreferrer"
+                      className="text-xs text-gray-400 hover:text-blue-600 flex items-center gap-0.5 shrink-0 ml-2">
+                      보기<ChevronRight size={12} />
+                    </a>
+                  </div>
+                  <div className="flex items-center px-4 py-2.5">
+                    <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={marketingConsent}
+                        onChange={(e) => setMarketingConsent(e.target.checked)}
+                        className="w-4 h-4 text-blue-600 rounded shrink-0"
+                      />
+                      <span className="text-sm text-gray-500">[선택] 마케팅 정보 수신 동의</span>
+                    </label>
+                  </div>
                 </div>
 
                 {/* 승인 안내 */}

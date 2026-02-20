@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade } from '../api/admin';
+import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade, createDriver, CreateDriverRequest } from '../api/admin';
 import { Driver, VerificationStatus, EquipmentTypeLabels, DriverGrade, DriverGradeLabels } from '../types';
-import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Search } from 'lucide-react';
+import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Search, Plus, Copy } from 'lucide-react';
 import dayjs from 'dayjs';
 
 type TabType = 'all' | 'pending';
@@ -12,6 +12,7 @@ export default function DriversPage() {
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [showGradeModal, setShowGradeModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -130,6 +131,13 @@ export default function DriversPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">기사 관리</h1>
+        <button
+          onClick={() => setShowCreateModal(true)}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+        >
+          <Plus size={18} />
+          기사 추가
+        </button>
       </div>
 
       {/* Tabs */}
@@ -244,6 +252,16 @@ export default function DriversPage() {
             setSelectedDriver(null);
           }}
           onSubmit={handleGradeUpdate}
+        />
+      )}
+
+      {showCreateModal && (
+        <CreateDriverModal
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={() => {
+            setShowCreateModal(false);
+            fetchDrivers();
+          }}
         />
       )}
 
@@ -592,5 +610,166 @@ function getVerificationLabel(status: VerificationStatus) {
     default:
       return status;
   }
+}
+
+function CreateDriverModal({
+  onClose,
+  onSuccess,
+}: {
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [formData, setFormData] = useState<CreateDriverRequest>({
+    name: '',
+    email: '',
+    phone: '',
+    password: '',
+  });
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<{ email: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const payload: CreateDriverRequest = {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+      };
+      if (formData.password && formData.password.length >= 8) {
+        payload.password = formData.password;
+      }
+      const response = await createDriver(payload);
+      if (response.success && response.data) {
+        setResult({
+          email: formData.email,
+          password: (response.data as any).initialPassword || formData.password || '(자동생성)',
+        });
+      }
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || '기사 계정 생성에 실패했습니다.';
+      alert(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = () => {
+    if (!result) return;
+    const text = `이메일: ${result.email}\n비밀번호: ${result.password}`;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg p-6 w-full max-w-md">
+        <h2 className="text-xl font-bold mb-4">기사 계정 생성</h2>
+
+        {result ? (
+          <div className="space-y-4">
+            <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+              <p className="text-green-800 font-medium mb-3">기사 계정이 생성되었습니다!</p>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">이메일:</span>
+                  <span className="font-medium">{result.email}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">초기 비밀번호:</span>
+                  <span className="font-mono font-medium">{result.password}</span>
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-gray-500">
+              이 정보를 기사에게 전달해주세요. 초기 비밀번호는 다시 확인할 수 없습니다.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={handleCopy}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                <Copy size={16} />
+                {copied ? '복사됨!' : '계정정보 복사'}
+              </button>
+              <button
+                onClick={onSuccess}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                확인
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">이름 *</label>
+              <input
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                placeholder="기사 이름"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">이메일 *</label>
+              <input
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                placeholder="example@email.com"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">전화번호 *</label>
+              <input
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                placeholder="010-0000-0000"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">비밀번호</label>
+              <input
+                type="text"
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                placeholder="비워두면 자동 생성 (8자 이상)"
+                minLength={8}
+              />
+              <p className="text-xs text-gray-500 mt-1">비워두면 랜덤 비밀번호가 자동 생성됩니다.</p>
+            </div>
+            <div className="flex gap-3 pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              >
+                {loading ? '생성 중...' : '기사 생성'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
 }
 

@@ -3,6 +3,7 @@ package com.dispatch.dto.company;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -41,5 +42,6 @@ public class CompanyRegisterRequest {
 
     // 사용자 계정 정보 (직접 가입 시)
     @NotBlank(message = "비밀번호는 필수입니다")
+    @Size(min = 8, message = "비밀번호는 8자 이상이어야 합니다")
     private String password;
 }

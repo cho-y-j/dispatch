@@ -59,6 +59,9 @@ public class DriverResponse {
     private LocalDateTime createdAt;
     private LocalDateTime approvedAt;
 
+    // 관리자가 생성 시에만 반환 (초기 비밀번호)
+    private String initialPassword;
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -129,5 +132,11 @@ public class DriverResponse {
                 .createdAt(driver.getCreatedAt())
                 .approvedAt(driver.getApprovedAt())
                 .build();
+    }
+
+    public static DriverResponse from(Driver driver, String initialPassword) {
+        DriverResponse response = from(driver);
+        response.setInitialPassword(initialPassword);
+        return response;
     }
 }

@@ -6,6 +6,7 @@ import com.dispatch.dto.company.CompanyCreateRequest;
 import com.dispatch.dto.company.CompanyResponse;
 import com.dispatch.dto.company.CompanyUpdateRequest;
 import com.dispatch.dto.dispatch.WorkReportResponse;
+import com.dispatch.dto.driver.DriverCreateRequest;
 import com.dispatch.dto.driver.DriverResponse;
 import com.dispatch.dto.settings.SystemSettingRequest;
 import com.dispatch.dto.settings.SystemSettingResponse;
@@ -89,6 +90,16 @@ public class AdminController {
 
         DriverResponse response = driverService.rejectDriver(driverId, reason);
         return ResponseEntity.ok(ApiResponse.success("기사가 거절되었습니다", response));
+    }
+
+    @PostMapping("/drivers")
+    @Operation(summary = "기사 계정 생성", description = "관리자가 직접 기사 계정을 생성합니다")
+    public ResponseEntity<ApiResponse<DriverResponse>> createDriver(
+            @Valid @RequestBody DriverCreateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        DriverResponse response = driverService.createByAdmin(request, userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("기사 계정이 생성되었습니다", response));
     }
 
     @PutMapping("/drivers/{driverId}/grade")

@@ -43,8 +43,16 @@ export default function MainLayout() {
   const isAdmin = user?.role === UserRole.ADMIN;
   const isHeadOffice = user?.role === UserRole.HEAD_OFFICE;
   const isAdminLike = isAdmin || isHeadOffice;
+  const isDriver = user?.role === UserRole.DRIVER;
 
-  const menuItems = [
+  const menuItems = isDriver ? [
+    { path: '/driver/dispatches', label: '배차 목록', icon: FileText },
+    { path: '/driver/my-dispatches', label: '내 배차', icon: ClipboardCheck },
+    { path: '/driver/map', label: '배차 지도', icon: MapPin },
+    { path: '/driver/documents', label: '서류 관리', icon: KeyRound },
+    { path: '/driver/statistics', label: '통계', icon: BarChart3 },
+    { path: '/driver/profile', label: '프로필', icon: Users },
+  ] : [
     { path: '/dashboard', label: '대시보드', icon: LayoutDashboard },
     { path: '/dispatches', label: '배차 관리', icon: FileText },
     { path: '/dispatch-map', label: '배차 지도', icon: MapPin },
@@ -83,15 +91,17 @@ export default function MainLayout() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 z-30 h-full w-64 bg-white shadow-lg transform transition-transform duration-300 lg:translate-x-0 ${
+        className={`fixed top-0 left-0 z-30 h-full w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="p-4 border-b">
-          <h1 className="text-xl font-bold text-blue-600">배차 시스템</h1>
-          <p className="text-sm text-gray-500">
-            {isAdmin ? '관리자' : isHeadOffice ? '원청' : '직원'} 웹
-          </p>
+        <div className="px-4 flex items-center h-[53px] border-b border-gray-200">
+          <div>
+            <h1 className="text-lg font-bold text-blue-600 leading-tight">배차 시스템</h1>
+            <p className="text-xs text-gray-500 leading-tight">
+              {isAdmin ? '관리자' : isHeadOffice ? '원청' : isDriver ? '기사' : '직원'} 웹
+            </p>
+          </div>
         </div>
 
         <nav className="p-4 flex-1 overflow-y-auto">
@@ -115,7 +125,7 @@ export default function MainLayout() {
           </ul>
         </nav>
 
-        <div className="absolute bottom-0 left-0 right-0 border-t">
+        <div className="absolute bottom-0 left-0 right-0 border-t border-gray-200">
           {/* PWA Install Button */}
           {canInstall && (
             <div className="px-4 pt-3">
@@ -147,10 +157,10 @@ export default function MainLayout() {
       </aside>
 
       {/* Main content */}
-      <div className="lg:ml-64">
+      <div className="lg:ml-64 flex flex-col min-h-screen">
         {/* Header */}
-        <header className="bg-white shadow-sm sticky top-0 z-10">
-          <div className="flex items-center justify-between px-4 py-3">
+        <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
+          <div className="flex items-center justify-between px-4 h-[53px]">
             <button
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden p-2 text-gray-600 hover:text-gray-900 min-h-[44px] min-w-[44px] flex items-center justify-center"
@@ -161,7 +171,7 @@ export default function MainLayout() {
             <div className="flex items-center gap-4">
               <NotificationDropdown />
               <div className="text-sm text-gray-500">
-                {user?.role === UserRole.ADMIN ? '관리자' : user?.role === UserRole.HEAD_OFFICE ? '원청' : '직원'}:{' '}
+                {user?.role === UserRole.ADMIN ? '관리자' : user?.role === UserRole.HEAD_OFFICE ? '원청' : user?.role === UserRole.DRIVER ? '기사' : '직원'}:{' '}
                 <span className="font-medium text-gray-900">{user?.name}</span>
               </div>
             </div>
@@ -169,7 +179,7 @@ export default function MainLayout() {
         </header>
 
         {/* Page content */}
-        <main className="p-4 lg:p-6">
+        <main className="p-4 lg:p-6 flex-1">
           <Outlet />
         </main>
 

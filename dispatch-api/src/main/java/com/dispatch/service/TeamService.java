@@ -192,6 +192,47 @@ public class TeamService {
         return TeamMemberResponse.from(member);
     }
 
+    @Transactional
+    public TeamMemberResponse createCompanyMember(Long companyId, TeamMemberCreateRequest request) {
+        Company company = companyRepository.findById(companyId)
+                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw CustomException.conflict("이미 등록된 이메일입니다");
+        }
+        if (userRepository.existsByPhone(request.getPhone().replaceAll("-", ""))) {
+            throw CustomException.conflict("이미 등록된 전화번호입니다");
+        }
+
+        User.OrgRole orgRole = request.getOrgRole() != null ? request.getOrgRole() : User.OrgRole.SUB;
+
+        User member = User.builder()
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .name(request.getName())
+                .phone(request.getPhone().replaceAll("-", ""))
+                .role(User.UserRole.COMPANY)
+                .status(User.UserStatus.APPROVED)
+                .orgRole(orgRole)
+                .team(null)
+                .company(company)
+                .isPasswordChangeRequired(true)
+                .build();
+
+        userRepository.save(member);
+        log.info("회사 멤버 생성 (미배정): {} → company {} (email={})", member.getName(), company.getName(), member.getEmail());
+
+        return TeamMemberResponse.from(member);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeamMemberResponse> getCompanyMembers(Long companyId) {
+        return userRepository.findByCompanyIdOrderByNameAsc(companyId)
+                .stream()
+                .map(TeamMemberResponse::from)
+                .toList();
+    }
+
     private boolean isAdminLike(User user) {
         return user.getRole() == User.UserRole.HEAD_OFFICE
                 || user.getRole() == User.UserRole.ADMIN;
