@@ -18,6 +18,7 @@ import {
   Download,
   KeyRound,
   MapPin,
+  Truck,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useWebSocket } from '../hooks/useWebSocket';
@@ -49,6 +50,7 @@ export default function MainLayout() {
     { path: '/driver/dispatches', label: '배차 목록', icon: FileText },
     { path: '/driver/my-dispatches', label: '내 배차', icon: ClipboardCheck },
     { path: '/driver/map', label: '배차 지도', icon: MapPin },
+    { path: '/driver/equipment', label: '장비 관리', icon: Truck },
     { path: '/driver/documents', label: '서류 관리', icon: KeyRound },
     { path: '/driver/statistics', label: '통계', icon: BarChart3 },
     { path: '/driver/profile', label: '프로필', icon: Users },

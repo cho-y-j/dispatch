@@ -36,6 +36,7 @@ import DriverDocumentsPage from './pages/driver/DriverDocumentsPage';
 import DriverMapPage from './pages/driver/DriverMapPage';
 import DriverProfilePage from './pages/driver/DriverProfilePage';
 import DriverStatisticsPage from './pages/driver/DriverStatisticsPage';
+import DriverEquipmentPage from './pages/driver/DriverEquipmentPage';
 
 function ProtectedRoute({ children, adminOnly = false, allowPasswordChange = false }: { children: React.ReactNode; adminOnly?: boolean; allowPasswordChange?: boolean }) {
   const { isAuthenticated, user, isLoading, passwordChangeRequired } = useAuthStore();
@@ -271,6 +272,7 @@ function App() {
           <Route path="driver/map" element={<DriverMapPage />} />
           <Route path="driver/profile" element={<DriverProfilePage />} />
           <Route path="driver/statistics" element={<DriverStatisticsPage />} />
+          <Route path="driver/equipment" element={<DriverEquipmentPage />} />
         </Route>
 
         {/* Fallback */}

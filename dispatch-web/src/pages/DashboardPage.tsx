@@ -45,7 +45,7 @@ export default function DashboardPage() {
   const [chatDispatch, setChatDispatch] = useState<Dispatch | null>(null);
 
   // Date filter
-  const [dateFilter, setDateFilter] = useState<DateFilter>('today');
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [dateFrom, setDateFrom] = useState(dayjs().format('YYYY-MM-DD'));
   const [dateTo, setDateTo] = useState(dayjs().format('YYYY-MM-DD'));
 
@@ -63,10 +63,11 @@ export default function DashboardPage() {
   const [priceFilters, setPriceFilters] = useState<PriceRange[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
+  const isAdminLike = isAdmin || user?.role === UserRole.HEAD_OFFICE;
 
   const fetchData = async () => {
     try {
-      const dispatchResponse = isAdmin
+      const dispatchResponse = isAdminLike
         ? await getAllDispatches()
         : await getMyDispatches();
 
@@ -74,7 +75,7 @@ export default function DashboardPage() {
         setDispatches(dispatchResponse.data);
       }
 
-      if (isAdmin) {
+      if (isAdminLike) {
         const driversResponse = await getPendingDrivers();
         if (driversResponse.success && driversResponse.data) {
           setPendingDrivers(driversResponse.data);
@@ -89,7 +90,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchData();
-  }, [isAdmin]);
+  }, [isAdminLike]);
 
   // 고정 지역 목록 (시/도)
   const REGIONS = [

@@ -293,9 +293,6 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Progress indicator
-            _buildProgressIndicator(),
-
             // Form content
             Expanded(
               child: SingleChildScrollView(

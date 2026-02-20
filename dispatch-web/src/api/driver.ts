@@ -149,3 +149,39 @@ export const updateWorkDetails = async (id: number, data: {
   const response = await client.put(`/dispatches/${id}/work-details`, data);
   return response.data;
 };
+
+// 내 장비 목록
+export const getMyEquipments = async () => {
+  const response = await client.get('/equipments/my');
+  return response.data;
+};
+
+// 장비 추가
+export const addEquipment = async (data: {
+  type: string;
+  model?: string;
+  tonnage?: string;
+  maxHeight?: number;
+  vehicleNumber?: string;
+}) => {
+  const response = await client.post('/equipments', data);
+  return response.data;
+};
+
+// 장비 수정
+export const updateEquipment = async (id: number, data: {
+  type?: string;
+  model?: string;
+  tonnage?: string;
+  maxHeight?: number;
+  vehicleNumber?: string;
+}) => {
+  const response = await client.put(`/equipments/${id}`, data);
+  return response.data;
+};
+
+// 장비 삭제
+export const deleteEquipment = async (id: number) => {
+  const response = await client.delete(`/equipments/${id}`);
+  return response.data;
+};
