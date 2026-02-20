@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, DragEvent } from 'react';
 import {
   Building2, Check, X, Plus, Search, AlertTriangle, Ban, Eye,
   ChevronRight, ChevronDown, Users, ArrowLeft, Phone, Mail,
-  Pencil, Trash2, UserPlus, GripVertical, ArrowRightLeft,
+  Pencil, Trash2, UserPlus, GripVertical, ArrowRightLeft, Copy,
 } from 'lucide-react';
 import {
   Company, CompanyStatus, CompanyStatusLabels,
@@ -402,12 +402,11 @@ function TeamSplitView({ company, onBack }: { company: Company; onBack: () => vo
       } else {
         await createCompanyMember(company.id, data);
       }
-      setShowMemberModal(false);
-      setMemberTeamId(null);
       await loadData();
     } catch (error: unknown) {
       const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || '팀원 추가에 실패했습니다.';
       alert(msg);
+      throw error;
     }
   };
 
@@ -584,7 +583,7 @@ function TeamSplitView({ company, onBack }: { company: Company; onBack: () => vo
       )}
       {showMemberModal && (
         <MemberFormModal
-          onClose={() => { setShowMemberModal(false); setMemberTeamId(null); }}
+          onClose={() => { setShowMemberModal(false); setMemberTeamId(null); loadData(); }}
           onSubmit={handleCreateMember}
           teams={teams}
           preselectedTeamId={memberTeamId}
@@ -833,67 +832,115 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
   const [formData, setFormData] = useState<TeamMemberCreateRequest>({
     name: '', email: '', phone: '', password: '11112222', orgRole: 'SUB',
   });
+  const [result, setResult] = useState<{ email: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await onSubmit(formData, selectedTeamId ? (selectedTeamId as number) : null);
-    setLoading(false);
+    try {
+      await onSubmit(formData, selectedTeamId ? (selectedTeamId as number) : null);
+      setResult({ email: formData.email, password: formData.password });
+    } catch {
+      // onSubmit handles error alert
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = () => {
+    if (!result) return;
+    navigator.clipboard.writeText(`이메일: ${result.email}\n비밀번호: ${result.password}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
     <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
         <h2 className="text-xl font-bold mb-4">팀원 계정 생성</h2>
-        <p className="text-sm text-gray-500 mb-4">새 팀원의 로그인 계정을 생성합니다. 팀은 나중에 배정할 수 있습니다.</p>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">소속 팀</label>
-            <select value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value ? Number(e.target.value) : '')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-              <option value="">미배정 (나중에 배정)</option>
-              {teams.map(t => (
-                <option key={t.id} value={t.id}>{t.name} ({t.members?.length || 0}명)</option>
-              ))}
-            </select>
+
+        {result ? (
+          <div className="space-y-4">
+            <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+              <p className="text-green-800 font-medium mb-3">계정이 생성되었습니다!</p>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">이메일:</span>
+                  <span className="font-medium">{result.email}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">초기 비밀번호:</span>
+                  <span className="font-mono font-medium">{result.password}</span>
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-gray-500">이 정보를 팀원에게 전달해주세요. 초기 비밀번호는 다시 확인할 수 없습니다.</p>
+            <div className="flex gap-3">
+              <button onClick={handleCopy}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
+                <Copy className="w-4 h-4" />
+                {copied ? '복사됨!' : '계정정보 복사'}
+              </button>
+              <button onClick={onClose}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                확인
+              </button>
+            </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">이름 *</label>
-            <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="홍길동" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">이메일 *</label>
-            <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="example@company.com" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">전화번호 *</label>
-            <input type="tel" required value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="010-1234-5678" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">초기 비밀번호 *</label>
-            <input type="text" required value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="8자 이상" />
-            <p className="text-xs text-gray-500 mt-1">기본값: 11112222</p>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">역할</label>
-            <select value={formData.orgRole} onChange={(e) => setFormData({ ...formData, orgRole: e.target.value as 'MASTER' | 'SUB' })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-              <option value="SUB">팀원 (SUB)</option>
-              <option value="MASTER">관리자 (MASTER)</option>
-            </select>
-          </div>
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">취소</button>
-            <button type="submit" disabled={loading || !formData.name || !formData.email || !formData.password}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
-              {loading ? '생성 중...' : '계정 생성'}
-            </button>
-          </div>
-        </form>
+        ) : (
+          <>
+            <p className="text-sm text-gray-500 mb-4">새 팀원의 로그인 계정을 생성합니다. 팀은 나중에 배정할 수 있습니다.</p>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">소속 팀</label>
+                <select value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value ? Number(e.target.value) : '')}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                  <option value="">미배정 (나중에 배정)</option>
+                  {teams.map(t => (
+                    <option key={t.id} value={t.id}>{t.name} ({t.members?.length || 0}명)</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">이름 *</label>
+                <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="홍길동" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">이메일 *</label>
+                <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="example@company.com" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">전화번호 *</label>
+                <input type="tel" required value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="010-1234-5678" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">초기 비밀번호 *</label>
+                <input type="text" required value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="8자 이상" />
+                <p className="text-xs text-gray-500 mt-1">기본값: 11112222</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">역할</label>
+                <select value={formData.orgRole} onChange={(e) => setFormData({ ...formData, orgRole: e.target.value as 'MASTER' | 'SUB' })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                  <option value="SUB">팀원 (SUB)</option>
+                  <option value="MASTER">관리자 (MASTER)</option>
+                </select>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={onClose} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">취소</button>
+                <button type="submit" disabled={loading || !formData.name || !formData.email || !formData.password}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                  {loading ? '생성 중...' : '계정 생성'}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );

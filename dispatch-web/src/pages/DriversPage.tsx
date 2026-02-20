@@ -623,7 +623,7 @@ function CreateDriverModal({
     name: '',
     email: '',
     phone: '',
-    password: '',
+    password: '11112222',
   });
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ email: string; password: string } | null>(null);
@@ -645,7 +645,7 @@ function CreateDriverModal({
       if (response.success && response.data) {
         setResult({
           email: formData.email,
-          password: (response.data as any).initialPassword || formData.password || '(자동생성)',
+          password: formData.password || '11112222',
         });
       }
     } catch (error: any) {
@@ -745,10 +745,10 @@ function CreateDriverModal({
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="비워두면 자동 생성 (8자 이상)"
+                placeholder="8자 이상"
                 minLength={8}
               />
-              <p className="text-xs text-gray-500 mt-1">비워두면 랜덤 비밀번호가 자동 생성됩니다.</p>
+              <p className="text-xs text-gray-500 mt-1">기본값: 11112222</p>
             </div>
             <div className="flex gap-3 pt-4">
               <button

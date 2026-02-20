@@ -57,10 +57,10 @@ export default function MainLayout() {
     { path: '/dispatches', label: '배차 관리', icon: FileText },
     { path: '/dispatch-map', label: '배차 지도', icon: MapPin },
     { path: '/work-reports', label: '작업 확인서', icon: ClipboardCheck },
-    ...(!isHeadOffice ? [
-      { path: '/personnel', label: '인원 관리', icon: UserSearch },
-      { path: '/teams', label: '팀 관리', icon: Users },
-    ] : []),
+    // ...(!isHeadOffice ? [
+    //   { path: '/personnel', label: '인원 관리', icon: UserSearch },
+    //   { path: '/teams', label: '팀 관리', icon: Users },
+    // ] : []),
     ...(isAdminLike ? [
       { path: '/drivers', label: '기사 관리', icon: Users },
       { path: '/companies', label: '발주처 관리', icon: Building2 },
