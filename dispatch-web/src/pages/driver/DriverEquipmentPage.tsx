@@ -1,7 +1,23 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Truck, Plus, Pencil, Trash2, X } from 'lucide-react';
 import { getMyEquipments, addEquipment, updateEquipment, deleteEquipment } from '../../api/driver';
-import { EquipmentType, EquipmentTypeLabels } from '../../types';
+import { EquipmentType } from '../../types';
+
+const ALLOWED_TYPES = [
+  { value: EquipmentType.AERIAL_PLATFORM, label: '고소작업대' },
+  { value: EquipmentType.HIGH_LIFT_TRUCK, label: '고소작업차' },
+];
+
+const TYPE_LABELS: Record<string, string> = {
+  AERIAL_PLATFORM: '고소작업대',
+  HIGH_LIFT_TRUCK: '고소작업차',
+  SCISSOR_LIFT: '시저리프트',
+  BOOM_LIFT: '붐리프트',
+  LADDER_TRUCK: '사다리차',
+  CRANE: '크레인',
+  FORKLIFT: '지게차',
+  OTHER: '기타',
+};
 
 interface EquipmentItem {
   id: number;
@@ -10,23 +26,22 @@ interface EquipmentItem {
   tonnage?: string;
   maxHeight?: number;
   vehicleNumber?: string;
-  images?: string[];
 }
 
 interface EquipmentForm {
   type: string;
+  vehicleNumber: string;
   model: string;
   tonnage: string;
   maxHeight: string;
-  vehicleNumber: string;
 }
 
 const EMPTY_FORM: EquipmentForm = {
   type: EquipmentType.AERIAL_PLATFORM,
+  vehicleNumber: '',
   model: '',
   tonnage: '',
   maxHeight: '',
-  vehicleNumber: '',
 };
 
 export default function DriverEquipmentPage() {
@@ -53,6 +68,8 @@ export default function DriverEquipmentPage() {
 
   useEffect(() => { fetchEquipments(); }, [fetchEquipments]);
 
+  const isAerialPlatform = form.type === EquipmentType.AERIAL_PLATFORM;
+
   const openAddModal = () => {
     setEditingId(null);
     setForm(EMPTY_FORM);
@@ -64,10 +81,10 @@ export default function DriverEquipmentPage() {
     setEditingId(eq.id);
     setForm({
       type: eq.type,
+      vehicleNumber: eq.vehicleNumber || '',
       model: eq.model || '',
       tonnage: eq.tonnage || '',
       maxHeight: eq.maxHeight ? String(eq.maxHeight) : '',
-      vehicleNumber: eq.vehicleNumber || '',
     });
     setError('');
     setShowModal(true);
@@ -82,19 +99,24 @@ export default function DriverEquipmentPage() {
     setSaving(true);
     setError('');
     try {
-      const payload = {
+      const payload: Record<string, unknown> = {
         type: form.type,
-        model: form.model || undefined,
-        tonnage: form.tonnage || undefined,
-        maxHeight: form.maxHeight ? Number(form.maxHeight) : undefined,
         vehicleNumber: form.vehicleNumber || undefined,
+        model: form.model || undefined,
       };
+
+      // 고소작업대 → 높이만, 고소작업차 → 톤수만
+      if (isAerialPlatform) {
+        payload.maxHeight = form.maxHeight ? Number(form.maxHeight) : undefined;
+      } else {
+        payload.tonnage = form.tonnage || undefined;
+      }
 
       let res;
       if (editingId) {
-        res = await updateEquipment(editingId, payload);
+        res = await updateEquipment(editingId, payload as Parameters<typeof updateEquipment>[1]);
       } else {
-        res = await addEquipment(payload);
+        res = await addEquipment(payload as Parameters<typeof addEquipment>[0]);
       }
 
       if (res.success) {
@@ -124,6 +146,12 @@ export default function DriverEquipmentPage() {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '삭제에 실패했습니다.';
       alert(msg);
     }
+  };
+
+  const getSpecLabel = (eq: EquipmentItem) => {
+    if (eq.type === EquipmentType.AERIAL_PLATFORM && eq.maxHeight) return `높이: ${eq.maxHeight}m`;
+    if (eq.type === EquipmentType.HIGH_LIFT_TRUCK && eq.tonnage) return `${eq.tonnage}`;
+    return null;
   };
 
   if (loading) {
@@ -170,7 +198,7 @@ export default function DriverEquipmentPage() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-gray-900">
-                      {EquipmentTypeLabels[eq.type as EquipmentType] || eq.type}
+                      {TYPE_LABELS[eq.type] || eq.type}
                     </p>
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1">
                       {eq.vehicleNumber && (
@@ -179,11 +207,8 @@ export default function DriverEquipmentPage() {
                       {eq.model && (
                         <span className="text-xs text-gray-500">모델: {eq.model}</span>
                       )}
-                      {eq.tonnage && (
-                        <span className="text-xs text-gray-500">톤수: {eq.tonnage}톤</span>
-                      )}
-                      {eq.maxHeight != null && eq.maxHeight > 0 && (
-                        <span className="text-xs text-gray-500">최대높이: {eq.maxHeight}m</span>
+                      {getSpecLabel(eq) && (
+                        <span className="text-xs text-gray-500">{getSpecLabel(eq)}</span>
                       )}
                     </div>
                   </div>
@@ -228,11 +253,11 @@ export default function DriverEquipmentPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">장비 유형 *</label>
                 <select
                   value={form.type}
-                  onChange={e => setForm({ ...form, type: e.target.value })}
+                  onChange={e => setForm({ ...form, type: e.target.value, tonnage: '', maxHeight: '' })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                 >
-                  {Object.entries(EquipmentTypeLabels).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
+                  {ALLOWED_TYPES.map(t => (
+                    <option key={t.value} value={t.value}>{t.label}</option>
                   ))}
                 </select>
               </div>
@@ -259,28 +284,36 @@ export default function DriverEquipmentPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              {/* 고소작업대: 높이 드롭다운 / 고소작업차: 톤수 드롭다운 */}
+              {isAerialPlatform ? (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">톤수</label>
-                  <input
-                    type="text"
-                    value={form.tonnage}
-                    onChange={e => setForm({ ...form, tonnage: e.target.value })}
-                    placeholder="예: 3.5"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">최대 높이 (m)</label>
-                  <input
-                    type="number"
+                  <label className="block text-sm font-medium text-gray-700 mb-1">작업 높이 *</label>
+                  <select
                     value={form.maxHeight}
                     onChange={e => setForm({ ...form, maxHeight: e.target.value })}
-                    placeholder="예: 15"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                  />
+                  >
+                    <option value="">선택하세요</option>
+                    {[7, 10, 12, 15].map(m => (
+                      <option key={m} value={String(m)}>{m}m</option>
+                    ))}
+                  </select>
                 </div>
-              </div>
+              ) : (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">톤수 *</label>
+                  <select
+                    value={form.tonnage}
+                    onChange={e => setForm({ ...form, tonnage: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  >
+                    <option value="">선택하세요</option>
+                    {['1톤 (12미터)', '2.5톤 (18미터)', '3.5톤 (23미터)', '5톤 (40미터)', '16톤이상'].map(t => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {error && (
                 <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">{error}</p>

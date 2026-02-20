@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { getMyDispatches, getAllDispatches, createDispatch, getApprovedDriversForDispatch } from '../api/dispatch';
+import { getMyDispatches, getAllDispatches, createDispatch, cancelDispatch, getApprovedDriversForDispatch } from '../api/dispatch';
 import { searchCompanies } from '../api/admin';
 import { createRating } from '../api/rating';
 import { lookupPrice, PriceLookupParams } from '../api/price';
@@ -558,9 +558,31 @@ export default function DispatchesPage() {
       {showDetailModal && selectedDispatch && (
         <DispatchDetailModal
           dispatch={selectedDispatch}
+          isAdmin={isAdminLike}
           onClose={() => {
             setShowDetailModal(false);
             setSelectedDispatch(null);
+          }}
+          onCancel={async () => {
+            if (!confirm('이 배차를 취소하시겠습니까?')) return;
+            try {
+              const res = await cancelDispatch(selectedDispatch.id);
+              if (res.success) {
+                setShowDetailModal(false);
+                setSelectedDispatch(null);
+                fetchDispatches();
+              } else {
+                alert(res.message || '취소에 실패했습니다.');
+              }
+            } catch (err: unknown) {
+              const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '취소에 실패했습니다.';
+              alert(msg);
+            }
+          }}
+          onStatusChange={() => {
+            setShowDetailModal(false);
+            setSelectedDispatch(null);
+            fetchDispatches();
           }}
         />
       )}
@@ -889,7 +911,7 @@ const ALLOWED_EQUIPMENT_TYPES = [
 const AERIAL_PLATFORM_METERS = [7, 10, 12, 15];
 
 // 고소작업차 톤수 옵션
-const HIGH_LIFT_TRUCK_TONNAGES = ['1~3.5톤', '5톤', '16톤이상'];
+const HIGH_LIFT_TRUCK_TONNAGES = ['1톤 (12미터)', '2.5톤 (18미터)', '3.5톤 (23미터)', '5톤 (40미터)', '16톤이상'];
 
 // 고소작업차 시간 옵션
 const HIGH_LIFT_TRUCK_HOURS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -917,6 +939,7 @@ function CreateDispatchModal({
 
   // 하위 옵션 상태
   const [selectedMeter, setSelectedMeter] = useState<number | null>(null);
+  const [selectedDays, setSelectedDays] = useState<number | null>(null);
   const [selectedTonnage, setSelectedTonnage] = useState<string | null>(null);
   const [selectedHours, setSelectedHours] = useState<number | null>(null);
   const [priceLoading, setPriceLoading] = useState(false);
@@ -987,6 +1010,7 @@ function CreateDispatchModal({
   // 장비 타입 변경 시 하위 옵션 초기화
   useEffect(() => {
     setSelectedMeter(null);
+    setSelectedDays(null);
     setSelectedTonnage(null);
     setSelectedHours(null);
     setFormData(prev => ({ ...prev, price: undefined }));
@@ -994,14 +1018,14 @@ function CreateDispatchModal({
 
   // 단가 조회 및 자동 입력
   const fetchPrice = useCallback(async () => {
-    if (formData.equipmentType === EquipmentType.AERIAL_PLATFORM && selectedMeter) {
+    if (formData.equipmentType === EquipmentType.AERIAL_PLATFORM && selectedMeter && selectedDays) {
       setPriceLoading(true);
       try {
         const params: PriceLookupParams = {
           equipmentType: EquipmentType.AERIAL_PLATFORM,
           meter: selectedMeter,
           durationType: DurationType.DAY,
-          durationValue: 1,
+          durationValue: selectedDays,
         };
         const result = await lookupPrice(params);
         if (result.success && result.data) {
@@ -1031,7 +1055,7 @@ function CreateDispatchModal({
         setPriceLoading(false);
       }
     }
-  }, [formData.equipmentType, selectedMeter, selectedTonnage, selectedHours]);
+  }, [formData.equipmentType, selectedMeter, selectedDays, selectedTonnage, selectedHours]);
 
   useEffect(() => {
     fetchPrice();
@@ -1345,22 +1369,24 @@ function CreateDispatchModal({
             </div>
           )}
 
-          {/* 고소작업대만: 예상 작업 시간 */}
+          {/* 고소작업대만: 작업 일수 */}
           {formData.equipmentType === EquipmentType.AERIAL_PLATFORM && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                예상 작업 시간
+                작업 일수 *
               </label>
-              <input
-                type="number"
-                value={formData.estimatedHours || ''}
-                onChange={(e) =>
-                  setFormData({ ...formData, estimatedHours: Number(e.target.value) || undefined })
-                }
+              <select
+                value={selectedDays || ''}
+                onChange={(e) => setSelectedDays(Number(e.target.value) || null)}
                 className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-                placeholder="시간"
-                min="1"
-              />
+              >
+                <option value="">선택하세요</option>
+                {[1, 2, 3, 4].map((d) => (
+                  <option key={d} value={d}>
+                    {d}일
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 

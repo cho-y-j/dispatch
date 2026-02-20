@@ -17,13 +17,17 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
   static const Map<String, String> equipmentTypes = {
     'HIGH_LIFT_TRUCK': '고소작업차',
     'AERIAL_PLATFORM': '고소작업대',
-    'SCISSOR_LIFT': '시저리프트',
-    'BOOM_LIFT': '붐리프트',
-    'LADDER_TRUCK': '사다리차',
-    'CRANE': '크레인',
-    'FORKLIFT': '지게차',
-    'OTHER': '기타',
   };
+
+  static const List<String> truckTonnageOptions = [
+    '1톤 (12미터)',
+    '2.5톤 (18미터)',
+    '3.5톤 (23미터)',
+    '5톤 (40미터)',
+    '16톤이상',
+  ];
+
+  static const List<int> platformHeightOptions = [7, 10, 12, 15];
 
   @override
   void initState() {
@@ -63,10 +67,8 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
     String selectedType = equipment?['type'] ?? 'HIGH_LIFT_TRUCK';
     final vehicleNumberController = TextEditingController(text: equipment?['vehicleNumber'] ?? '');
     final modelController = TextEditingController(text: equipment?['model'] ?? '');
-    final tonnageController = TextEditingController(text: equipment?['tonnage'] ?? '');
-    final maxHeightController = TextEditingController(
-      text: equipment?['maxHeight']?.toString() ?? '',
-    );
+    String? selectedTonnage = equipment?['tonnage'];
+    String? selectedHeight = equipment?['maxHeight']?.toString();
 
     final result = await showDialog<bool>(
       context: context,
@@ -80,7 +82,7 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
                 DropdownButtonFormField<String>(
                   value: selectedType,
                   decoration: const InputDecoration(
-                    labelText: '차량 종류',
+                    labelText: '장비 유형 *',
                     border: OutlineInputBorder(),
                   ),
                   items: equipmentTypes.entries.map((e) {
@@ -88,7 +90,11 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
                   }).toList(),
                   onChanged: (value) {
                     if (value != null) {
-                      setDialogState(() => selectedType = value);
+                      setDialogState(() {
+                        selectedType = value;
+                        selectedTonnage = null;
+                        selectedHeight = null;
+                      });
                     }
                   },
                 ),
@@ -106,29 +112,41 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
                   controller: modelController,
                   decoration: const InputDecoration(
                     labelText: '모델명',
-                    hintText: '예: 현대 HD78',
+                    hintText: '예: S-1930E',
                     border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: tonnageController,
-                  decoration: const InputDecoration(
-                    labelText: '톤수/사양',
-                    hintText: '예: 3.5톤',
-                    border: OutlineInputBorder(),
+                // 고소작업차: 톤수 드롭다운
+                if (selectedType == 'HIGH_LIFT_TRUCK')
+                  DropdownButtonFormField<String>(
+                    value: truckTonnageOptions.contains(selectedTonnage) ? selectedTonnage : null,
+                    decoration: const InputDecoration(
+                      labelText: '톤수 *',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: truckTonnageOptions.map((t) {
+                      return DropdownMenuItem(value: t, child: Text(t));
+                    }).toList(),
+                    onChanged: (value) {
+                      setDialogState(() => selectedTonnage = value);
+                    },
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: maxHeightController,
-                  decoration: const InputDecoration(
-                    labelText: '최대 작업 높이 (m)',
-                    hintText: '예: 28.0',
-                    border: OutlineInputBorder(),
+                // 고소작업대: 높이 드롭다운
+                if (selectedType == 'AERIAL_PLATFORM')
+                  DropdownButtonFormField<String>(
+                    value: platformHeightOptions.map((h) => h.toString()).contains(selectedHeight) ? selectedHeight : null,
+                    decoration: const InputDecoration(
+                      labelText: '작업 높이 *',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: platformHeightOptions.map((h) {
+                      return DropdownMenuItem(value: h.toString(), child: Text('${h}m'));
+                    }).toList(),
+                    onChanged: (value) {
+                      setDialogState(() => selectedHeight = value);
+                    },
                   ),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                ),
               ],
             ),
           ),
@@ -143,9 +161,10 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
                   'type': selectedType,
                   'model': modelController.text,
                   'vehicleNumber': vehicleNumberController.text,
-                  if (tonnageController.text.isNotEmpty) 'tonnage': tonnageController.text,
-                  if (maxHeightController.text.isNotEmpty)
-                    'maxHeight': double.tryParse(maxHeightController.text),
+                  if (selectedType == 'HIGH_LIFT_TRUCK' && selectedTonnage != null)
+                    'tonnage': selectedTonnage,
+                  if (selectedType == 'AERIAL_PLATFORM' && selectedHeight != null)
+                    'maxHeight': double.tryParse(selectedHeight!),
                 };
 
                 try {
@@ -156,8 +175,8 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
                       type: selectedType,
                       model: modelController.text,
                       vehicleNumber: vehicleNumberController.text,
-                      tonnage: maxHeightController.text.isNotEmpty
-                          ? double.tryParse(maxHeightController.text)
+                      tonnage: selectedType == 'AERIAL_PLATFORM' && selectedHeight != null
+                          ? double.tryParse(selectedHeight!)
                           : null,
                     );
                   }

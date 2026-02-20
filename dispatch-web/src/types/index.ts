@@ -164,6 +164,7 @@ export interface DispatchMatch {
   clientSignature?: string;
   clientName?: string;
   workReportUrl?: string;
+  workPhotos?: string[];
 }
 
 export interface Dispatch {

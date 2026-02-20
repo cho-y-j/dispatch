@@ -50,7 +50,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
 
   // 하위 옵션 상태
   int? _selectedMeter; // 고소작업대: 7, 10, 12, 15m
-  String? _selectedTonnage; // 고소작업차: "1~3.5톤", "5톤", "16톤이상"
+  String? _selectedTonnage; // 고소작업차: "1톤 (12미터)", "2.5톤 (18미터)", "3.5톤 (23미터)", "5톤 (40미터)"
   int? _selectedHours; // 고소작업차: 1~8시간
 
   @override
@@ -496,7 +496,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
                         prefixIcon: Icon(Icons.local_shipping),
                         border: OutlineInputBorder(),
                       ),
-                      items: ['1~3.5톤', '5톤', '16톤이상'].map((t) {
+                      items: ['1톤 (12미터)', '2.5톤 (18미터)', '3.5톤 (23미터)', '5톤 (40미터)', '16톤이상'].map((t) {
                         return DropdownMenuItem(
                           value: t,
                           child: Text(t),

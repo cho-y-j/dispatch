@@ -27,6 +27,7 @@ import {
   Check,
   Phone,
   MessageCircle,
+  Building2,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
@@ -553,12 +554,17 @@ export default function DashboardPage() {
       {selectedDispatch && (
         <DispatchDetailModal
           dispatch={selectedDispatch}
+          isAdmin={isAdminLike}
           onClose={() => setSelectedDispatch(null)}
           onCancel={
             (selectedDispatch.status === DispatchStatus.OPEN || selectedDispatch.status === DispatchStatus.MATCHED)
               ? () => handleCancel(selectedDispatch.id)
               : undefined
           }
+          onStatusChange={() => {
+            setSelectedDispatch(null);
+            fetchData();
+          }}
         />
       )}
 
@@ -790,7 +796,46 @@ function DispatchRow({
             <span className="font-medium text-gray-900 truncate">{dispatch.siteAddress}</span>
           </span>
         </div>
-        {/* 2줄: 시간, 가격, 기사+전화, 담당자+전화, 발주처 */}
+        {/* 2줄: 기사, 발주처 배지 */}
+        <div className="flex items-center gap-2 mb-1 flex-wrap">
+          {driverName && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-100 text-blue-800 rounded-lg text-sm font-semibold">
+              <Truck size={14} className="text-blue-600" />
+              {driverName}
+              {driverPhone && (
+                <a
+                  href={`tel:${driverPhone}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-blue-600 hover:text-blue-900 underline ml-0.5"
+                >
+                  {formatPhone(driverPhone)}
+                </a>
+              )}
+            </span>
+          )}
+          {dispatch.companyName && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-purple-100 text-purple-800 rounded-lg text-sm font-semibold">
+              <Building2 size={14} className="text-purple-600" />
+              {dispatch.companyName}
+            </span>
+          )}
+          {dispatch.contactName && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-orange-50 text-orange-700 rounded text-xs font-medium">
+              <User size={12} />
+              {dispatch.contactName}
+              {dispatch.contactPhone && (
+                <a
+                  href={`tel:${dispatch.contactPhone}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-orange-600 hover:text-orange-800 underline ml-0.5"
+                >
+                  {formatPhone(dispatch.contactPhone)}
+                </a>
+              )}
+            </span>
+          )}
+        </div>
+        {/* 3줄: 시간, 가격 */}
         <div className="flex items-center gap-3 text-xs text-gray-500 flex-wrap">
           <span className="flex items-center gap-1">
             <Clock size={12} />
@@ -798,39 +843,6 @@ function DispatchRow({
           </span>
           {dispatch.price != null && (
             <span className="text-green-600 font-medium">{dispatch.price.toLocaleString()}원</span>
-          )}
-          {driverName && (
-            <span className="flex items-center gap-1">
-              <Truck size={12} className="text-blue-500" />
-              <span className="text-gray-700 font-medium">{driverName}</span>
-              {driverPhone && (
-                <a
-                  href={`tel:${driverPhone}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-blue-600 hover:text-blue-800 underline"
-                >
-                  {formatPhone(driverPhone)}
-                </a>
-              )}
-            </span>
-          )}
-          {dispatch.contactName && (
-            <span className="flex items-center gap-1">
-              <User size={12} className="text-orange-500" />
-              <span className="text-gray-700">{dispatch.contactName}</span>
-              {dispatch.contactPhone && (
-                <a
-                  href={`tel:${dispatch.contactPhone}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-blue-600 hover:text-blue-800 underline"
-                >
-                  {formatPhone(dispatch.contactPhone)}
-                </a>
-              )}
-            </span>
-          )}
-          {dispatch.companyName && (
-            <span className="text-purple-600">{dispatch.companyName}</span>
           )}
         </div>
       </div>

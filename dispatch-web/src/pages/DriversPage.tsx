@@ -641,6 +641,16 @@ function CreateDriverModal({
       if (formData.password && formData.password.length >= 8) {
         payload.password = formData.password;
       }
+      if (formData.equipmentType) {
+        payload.equipmentType = formData.equipmentType;
+        payload.vehicleNumber = formData.vehicleNumber;
+        payload.model = formData.model;
+        if (formData.equipmentType === 'AERIAL_PLATFORM') {
+          payload.maxHeight = formData.maxHeight;
+        } else {
+          payload.tonnage = formData.tonnage;
+        }
+      }
       const response = await createDriver(payload);
       if (response.success && response.data) {
         setResult({
@@ -750,6 +760,77 @@ function CreateDriverModal({
               />
               <p className="text-xs text-gray-500 mt-1">기본값: 11112222</p>
             </div>
+
+            <hr />
+            <h3 className="font-medium text-gray-900">장비 정보</h3>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">장비 유형</label>
+              <select
+                value={formData.equipmentType || ''}
+                onChange={(e) => setFormData({ ...formData, equipmentType: e.target.value || undefined, tonnage: undefined, maxHeight: undefined })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              >
+                <option value="">장비 없음</option>
+                <option value="AERIAL_PLATFORM">고소작업대</option>
+                <option value="HIGH_LIFT_TRUCK">고소작업차</option>
+              </select>
+            </div>
+
+            {formData.equipmentType && (
+              <>
+                {formData.equipmentType === 'AERIAL_PLATFORM' ? (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">작업 높이 *</label>
+                    <select
+                      value={formData.maxHeight || ''}
+                      onChange={(e) => setFormData({ ...formData, maxHeight: Number(e.target.value) || undefined })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    >
+                      <option value="">선택하세요</option>
+                      {[7, 10, 12, 15].map(m => (
+                        <option key={m} value={m}>{m}m</option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">톤수 *</label>
+                    <select
+                      value={formData.tonnage || ''}
+                      onChange={(e) => setFormData({ ...formData, tonnage: e.target.value || undefined })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    >
+                      <option value="">선택하세요</option>
+                      {['1톤 (12미터)', '2.5톤 (18미터)', '3.5톤 (23미터)', '5톤 (40미터)', '16톤이상'].map(t => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">차량 번호</label>
+                  <input
+                    type="text"
+                    value={formData.vehicleNumber || ''}
+                    onChange={(e) => setFormData({ ...formData, vehicleNumber: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="예: 12가 3456"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">모델명</label>
+                  <input
+                    type="text"
+                    value={formData.model || ''}
+                    onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="예: S-1930E"
+                  />
+                </div>
+              </>
+            )}
+
             <div className="flex gap-3 pt-4">
               <button
                 type="button"

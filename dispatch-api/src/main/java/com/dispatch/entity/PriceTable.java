@@ -28,7 +28,7 @@ public class PriceTable {
     // 고소작업대 옵션: 미터 (7, 10, 12, 15)
     private Integer meter;
 
-    // 고소작업차 옵션: 톤수 ("1~3.5톤", "5톤", "16톤이상")
+    // 고소작업차 옵션: 톤수 ("1톤 (12미터)", "2.5톤 (18미터)", "3.5톤 (23미터)", "5톤 (40미터)")
     private String tonnage;
 
     @Enumerated(EnumType.STRING)

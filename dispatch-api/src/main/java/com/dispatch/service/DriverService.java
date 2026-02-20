@@ -424,6 +424,26 @@ public class DriverService {
                 .build();
         driverRepository.save(driver);
 
+        // 장비 생성 (선택)
+        if (request.getEquipmentType() != null && !request.getEquipmentType().isEmpty()) {
+            try {
+                Equipment.EquipmentType eqType = Equipment.EquipmentType.valueOf(request.getEquipmentType());
+                Equipment equipment = Equipment.builder()
+                        .driverGroup(driverGroup)
+                        .type(eqType)
+                        .model(request.getModel() != null ? request.getModel() : "")
+                        .tonnage(request.getTonnage())
+                        .maxHeight(request.getMaxHeight())
+                        .vehicleNumber(request.getVehicleNumber())
+                        .status(Equipment.EquipmentStatus.ACTIVE)
+                        .build();
+                equipmentRepository.save(equipment);
+                log.info("Equipment created for driver: equipmentType={}, driverGroupId={}", eqType, driverGroup.getId());
+            } catch (IllegalArgumentException e) {
+                log.warn("Invalid equipment type: {}", request.getEquipmentType());
+            }
+        }
+
         log.info("Driver created by admin: userId={}, driverId={}, adminId={}", user.getId(), driver.getId(), adminId);
 
         return DriverResponse.from(driver, password);

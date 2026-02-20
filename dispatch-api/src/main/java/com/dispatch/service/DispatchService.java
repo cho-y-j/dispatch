@@ -159,40 +159,46 @@ public class DispatchService {
 
         log.info("Dispatch created: id={}, staffId={}", dispatch.getId(), staffId);
 
-        // 지정배차: 기사가 지정된 경우 자동 매칭
+        // 지정배차: 기사가 지정된 경우 자동 매칭 (DriverGroup/Equipment 없어도 강제 매칭)
         if (request.getDesignatedDriverId() != null) {
             Driver designatedDriver = driverRepository.findById(request.getDesignatedDriverId())
-                    .orElse(null);
+                    .orElseThrow(() -> CustomException.notFound("기사(ID: " + request.getDesignatedDriverId() + ")를 찾을 수 없습니다"));
 
-            if (designatedDriver != null && designatedDriver.getUser() != null) {
+            if (designatedDriver.getUser() == null) {
+                throw CustomException.badRequest("기사 '" + designatedDriver.getId() + "'의 사용자 계정을 찾을 수 없습니다");
+            }
+
+            {
                 User driverUser = designatedDriver.getUser();
                 DriverGroup driverGroup = driverUser.getDriverGroup();
 
+                // 장비 매칭 시도 (있으면 넣고, 없으면 null)
+                Equipment equipment = null;
                 if (driverGroup != null) {
-                    Equipment equipment = driverGroup.getEquipments().stream()
+                    equipment = driverGroup.getEquipments().stream()
                             .filter(e -> e.getType() == dispatch.getEquipmentType())
                             .filter(e -> e.getStatus() == Equipment.EquipmentStatus.ACTIVE)
                             .findFirst()
                             .orElse(null);
-
-                    DispatchMatch match = DispatchMatch.builder()
-                            .request(dispatch)
-                            .driverGroup(driverGroup)
-                            .executor(driverUser)
-                            .equipment(equipment)
-                            .matchedAt(LocalDateTime.now())
-                            .status(DispatchMatch.MatchStatus.ACCEPTED)
-                            .build();
-
-                    dispatchMatchRepository.save(match);
-                    dispatch.setStatus(DispatchRequest.DispatchStatus.MATCHED);
-
-                    log.info("Designated dispatch auto-matched: dispatchId={}, driverId={}", dispatch.getId(), designatedDriver.getId());
-
-                    notificationService.notifyDispatchAccepted(dispatch);
-                    return DispatchResponse.from(dispatch, match);
                 }
-            }
+
+                DispatchMatch match = DispatchMatch.builder()
+                        .request(dispatch)
+                        .driverGroup(driverGroup)
+                        .executor(driverUser)
+                        .equipment(equipment)
+                        .matchedAt(LocalDateTime.now())
+                        .status(DispatchMatch.MatchStatus.ACCEPTED)
+                        .build();
+
+                dispatchMatchRepository.save(match);
+                dispatch.setStatus(DispatchRequest.DispatchStatus.MATCHED);
+
+                log.info("Designated dispatch auto-matched: dispatchId={}, driverId={}", dispatch.getId(), designatedDriver.getId());
+
+                notificationService.notifyDispatchAccepted(dispatch);
+                return DispatchResponse.from(dispatch, match);
+            }  // end inner block
         }
 
         // 주변 기사들에게 실시간 알림 전송 (등급별 순차 + 선호도 필터링)
@@ -448,10 +454,6 @@ public class DispatchService {
                         .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"))
         ).orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
 
-        if (match.getDriverSignature() == null) {
-            throw CustomException.badRequest("기사 서명이 먼저 필요합니다");
-        }
-
         match.setClientSignature(request.getSignature());
         match.setClientName(request.getClientName());
         match.setClientSignedAt(LocalDateTime.now());
@@ -494,15 +496,10 @@ public class DispatchService {
         DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
                 .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
 
-        // COMPLETED(서명 대기) 상태에서만 서명 가능
-        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED) {
+        // COMPLETED 또는 SIGNED 상태에서 서명 가능
+        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED &&
+            match.getStatus() != DispatchMatch.MatchStatus.SIGNED) {
             throw CustomException.badRequest("서명할 수 없는 상태입니다. 작업 완료 후 서명해주세요.");
-        }
-
-        // 현장 사진이 1장 이상 있어야 서명 가능
-        List<String> photos = parseWorkPhotos(match.getWorkPhotos());
-        if (photos.isEmpty()) {
-            throw CustomException.badRequest("현장 사진을 먼저 등록해주세요.");
         }
 
         // 서명 전 작업 내용 수정 반영
@@ -790,12 +787,15 @@ public class DispatchService {
             throw CustomException.badRequest("사진을 업로드할 수 없는 상태입니다");
         }
 
-        // 권한 확인: 기사이거나 발주처 소속
-        boolean isDriver = match.getExecutor().getId().equals(userId);
+        // 권한 확인: 기사이거나 발주처 소속이거나 관리자
+        boolean isDriver = match.getExecutor() != null && match.getExecutor().getId().equals(userId);
         boolean isCompanyStaff = dispatch.getCompany() != null &&
                 dispatch.getCompany().getEmployees().stream().anyMatch(e -> e.getId().equals(userId));
         boolean isRequester = dispatch.getRequester().getId().equals(userId);
-        if (!isDriver && !isCompanyStaff && !isRequester) {
+        boolean isAdmin = userRepository.findById(userId)
+                .map(u -> u.getRole() == User.UserRole.ADMIN || u.getRole() == User.UserRole.HEAD_OFFICE)
+                .orElse(false);
+        if (!isDriver && !isCompanyStaff && !isRequester && !isAdmin) {
             throw CustomException.forbidden("사진 업로드 권한이 없습니다");
         }
 
@@ -885,6 +885,220 @@ public class DispatchService {
         }
         sb.append("]");
         return sb.toString();
+    }
+
+    // ==================== 어드민 배차 기사 배정 ====================
+
+    @Transactional
+    public DispatchResponse adminAssignDriver(Long dispatchId, Long driverId) {
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        if (dispatch.getStatus() != DispatchRequest.DispatchStatus.OPEN) {
+            throw CustomException.badRequest("대기 중인 배차만 기사를 배정할 수 있습니다");
+        }
+
+        // 이미 매칭이 있는지 확인
+        if (dispatchMatchRepository.findByRequest(dispatch).isPresent()) {
+            throw CustomException.badRequest("이미 매칭된 배차입니다");
+        }
+
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+
+        User driverUser = driver.getUser();
+        if (driverUser == null) {
+            throw CustomException.badRequest("기사 사용자 정보를 찾을 수 없습니다");
+        }
+
+        DriverGroup driverGroup = driverUser.getDriverGroup();
+
+        // 장비 매칭 시도 (있으면 넣고, 없으면 null)
+        Equipment equipment = null;
+        if (driverGroup != null) {
+            equipment = driverGroup.getEquipments().stream()
+                    .filter(e -> e.getType() == dispatch.getEquipmentType())
+                    .filter(e -> e.getStatus() == Equipment.EquipmentStatus.ACTIVE)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        DispatchMatch match = DispatchMatch.builder()
+                .request(dispatch)
+                .driverGroup(driverGroup)
+                .executor(driverUser)
+                .equipment(equipment)
+                .matchedAt(LocalDateTime.now())
+                .status(DispatchMatch.MatchStatus.ACCEPTED)
+                .build();
+
+        dispatchMatchRepository.save(match);
+        dispatch.setStatus(DispatchRequest.DispatchStatus.MATCHED);
+        dispatch.setDesignatedDriverId(driverId);
+
+        log.info("Admin assigned driver: dispatchId={}, driverId={}", dispatchId, driverId);
+
+        notificationService.notifyDispatchAccepted(dispatch);
+
+        return DispatchResponse.from(dispatch, match);
+    }
+
+    // ==================== 어드민 배차 상태 관리 ====================
+
+    @Transactional
+    public DispatchResponse adminDepartForSite(Long dispatchId) {
+        DispatchMatch match = getMatchForAdmin(dispatchId);
+
+        if (match.getStatus() != DispatchMatch.MatchStatus.ACCEPTED) {
+            throw CustomException.badRequest("출발 처리할 수 없는 상태입니다");
+        }
+
+        match.setStatus(DispatchMatch.MatchStatus.EN_ROUTE);
+        match.setDepartedAt(LocalDateTime.now());
+        match.getRequest().setStatus(DispatchRequest.DispatchStatus.DEPARTED);
+
+        log.info("Admin departed: dispatchId={}", dispatchId);
+
+        return DispatchResponse.from(match.getRequest(), match);
+    }
+
+    @Transactional
+    public DispatchResponse adminArriveAtSite(Long dispatchId) {
+        DispatchMatch match = getMatchForAdmin(dispatchId);
+
+        if (match.getStatus() != DispatchMatch.MatchStatus.EN_ROUTE) {
+            throw CustomException.badRequest("도착 처리할 수 없는 상태입니다");
+        }
+
+        match.setStatus(DispatchMatch.MatchStatus.ARRIVED);
+        match.setArrivedAt(LocalDateTime.now());
+        match.getRequest().setStatus(DispatchRequest.DispatchStatus.IN_PROGRESS);
+
+        log.info("Admin arrived: dispatchId={}", dispatchId);
+
+        notificationService.notifyDriverArrived(match.getRequest());
+
+        return DispatchResponse.from(match.getRequest(), match);
+    }
+
+    @Transactional
+    public DispatchResponse adminStartWork(Long dispatchId) {
+        DispatchMatch match = getMatchForAdmin(dispatchId);
+
+        if (match.getStatus() != DispatchMatch.MatchStatus.ARRIVED) {
+            throw CustomException.badRequest("작업 시작 처리할 수 없는 상태입니다");
+        }
+
+        match.setStatus(DispatchMatch.MatchStatus.WORKING);
+        match.setWorkStartedAt(LocalDateTime.now());
+
+        log.info("Admin work started: dispatchId={}", dispatchId);
+
+        return DispatchResponse.from(match.getRequest(), match);
+    }
+
+    @Transactional
+    public DispatchResponse adminCompleteWork(Long dispatchId) {
+        DispatchMatch match = getMatchForAdmin(dispatchId);
+
+        if (match.getStatus() != DispatchMatch.MatchStatus.WORKING) {
+            throw CustomException.badRequest("작업 완료 처리할 수 없는 상태입니다");
+        }
+
+        match.setStatus(DispatchMatch.MatchStatus.COMPLETED);
+        match.setCompletedAt(LocalDateTime.now());
+
+        log.info("Admin work completed: dispatchId={}", dispatchId);
+
+        return DispatchResponse.from(match.getRequest(), match);
+    }
+
+    /**
+     * 어드민 전체 서명 완료 처리 (기사서명 + 현장서명 + SIGNED + PDF)
+     */
+    @Transactional
+    public DispatchResponse adminForceSign(Long dispatchId) {
+        DispatchMatch match = getMatchForAdmin(dispatchId);
+
+        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED) {
+            throw CustomException.badRequest("서명 처리할 수 없는 상태입니다. 작업 완료 상태여야 합니다.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        // 기사 서명이 없으면 자동 처리
+        if (match.getDriverSignature() == null) {
+            match.setDriverSignature("ADMIN_SIGNED");
+            match.setDriverSignedAt(now);
+        }
+
+        // 현장 담당자 서명 자동 처리
+        if (match.getClientSignature() == null) {
+            match.setClientSignature("ADMIN_SIGNED");
+            match.setClientName("관리자 처리");
+            match.setClientSignedAt(now);
+        }
+
+        // 발주처 확인 서명 처리
+        match.setCompanySignature("ADMIN_SIGNED");
+        match.setCompanySignedBy("관리자 처리");
+        match.setCompanySignedAt(now);
+        match.setCompanyConfirmed(true);
+
+        // 상태 변경
+        match.setStatus(DispatchMatch.MatchStatus.SIGNED);
+        match.getRequest().setStatus(DispatchRequest.DispatchStatus.COMPLETED);
+
+        log.info("Admin force signed: dispatchId={}", dispatchId);
+
+        // 완료 알림
+        notificationService.notifyDispatchCompleted(match.getRequest());
+
+        // PDF 생성
+        try {
+            String pdfUrl = pdfGenerationService.generateWorkReport(match);
+            match.setWorkReportUrl(pdfUrl);
+            log.info("Work report generated: dispatchId={}, url={}", dispatchId, pdfUrl);
+        } catch (Exception e) {
+            log.error("Failed to generate work report PDF: dispatchId={}, error={}", dispatchId, e.getMessage());
+        }
+
+        return DispatchResponse.from(match.getRequest(), match);
+    }
+
+    /**
+     * 어드민 배차 취소 (권한 체크 없이)
+     */
+    @Transactional
+    public DispatchResponse adminCancelDispatch(Long dispatchId) {
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        if (dispatch.getStatus() == DispatchRequest.DispatchStatus.COMPLETED) {
+            throw CustomException.badRequest("이미 완료된 배차는 취소할 수 없습니다");
+        }
+
+        dispatch.setStatus(DispatchRequest.DispatchStatus.CANCELLED);
+
+        // 매칭이 있다면 취소 처리
+        dispatchMatchRepository.findByRequest(dispatch).ifPresent(match -> {
+            match.setStatus(DispatchMatch.MatchStatus.CANCELLED);
+        });
+
+        log.info("Admin cancelled dispatch: dispatchId={}", dispatchId);
+
+        notificationService.notifyDispatchCancelled(dispatch);
+
+        DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch).orElse(null);
+        return DispatchResponse.from(dispatch, match);
+    }
+
+    private DispatchMatch getMatchForAdmin(Long dispatchId) {
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        return dispatchMatchRepository.findByRequest(dispatch)
+                .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
     }
 
     private DispatchMatch getMatchForDriver(Long userId, Long dispatchId) {

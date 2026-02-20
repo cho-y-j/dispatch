@@ -166,6 +166,7 @@ export default function CompaniesPage() {
                       <div className="ml-4">
                         <div className="text-sm font-medium text-gray-900 flex items-center gap-1">{company.name}<ChevronRight className="w-4 h-4 text-gray-400" /></div>
                         <div className="text-sm text-gray-500">{company.businessNumber}</div>
+                        {company.representative && <div className="text-xs text-gray-400">대표: {company.representative}</div>}
                       </div>
                     </div>
                   </td>
@@ -1006,8 +1007,9 @@ function CreateCompanyModal({ onClose, onSuccess }: { onClose: () => void; onSuc
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">회사 전화번호</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">대표자 전화번호</label>
             <input type="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              placeholder="대표자 연락처"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
           </div>
           <hr />
@@ -1056,7 +1058,7 @@ function CompanyDetailModal({ company, onClose }: { company: Company; onClose: (
             <div><label className="text-sm text-gray-500">대표자</label><p className="font-medium">{company.representative}</p></div>
             <div><label className="text-sm text-gray-500">상태</label><p className="font-medium">{CompanyStatusLabels[company.status]}</p></div>
             <div><label className="text-sm text-gray-500">주소</label><p className="font-medium">{company.address || '-'}</p></div>
-            <div><label className="text-sm text-gray-500">회사 전화번호</label><p className="font-medium">{company.phone || '-'}</p></div>
+            <div><label className="text-sm text-gray-500">대표자 전화번호</label><p className="font-medium">{company.phone || '-'}</p></div>
           </div>
           <hr />
           <h3 className="font-medium text-gray-900">담당자 정보</h3>

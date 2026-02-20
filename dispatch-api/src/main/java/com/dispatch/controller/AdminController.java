@@ -5,7 +5,10 @@ import com.dispatch.dto.admin.*;
 import com.dispatch.dto.company.CompanyCreateRequest;
 import com.dispatch.dto.company.CompanyResponse;
 import com.dispatch.dto.company.CompanyUpdateRequest;
+import com.dispatch.dto.dispatch.DispatchResponse;
 import com.dispatch.dto.dispatch.WorkReportResponse;
+import com.dispatch.dto.price.PriceTableRequest;
+import com.dispatch.dto.price.PriceTableResponse;
 import com.dispatch.dto.driver.DriverCreateRequest;
 import com.dispatch.dto.driver.DriverResponse;
 import com.dispatch.dto.settings.SystemSettingRequest;
@@ -46,6 +49,7 @@ public class AdminController {
     private final StatisticsService statisticsService;
     private final SystemSettingService systemSettingService;
     private final DispatchService dispatchService;
+    private final PriceTableService priceTableService;
     private final KakaoGeocodingService kakaoGeocodingService;
     private final DispatchRequestRepository dispatchRequestRepository;
 
@@ -309,6 +313,47 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success(history));
     }
 
+    // ==================== 배차 기사 배정 ====================
+
+    @PostMapping("/dispatches/{dispatchId}/assign")
+    @Operation(summary = "배차에 기사 배정", description = "대기 중인 배차에 기사를 강제 배정합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> adminAssignDriver(
+            @PathVariable Long dispatchId,
+            @RequestParam Long driverId) {
+        DispatchResponse response = dispatchService.adminAssignDriver(dispatchId, driverId);
+        return ResponseEntity.ok(ApiResponse.success("기사가 배정되었습니다", response));
+    }
+
+    // ==================== 배차 상태 관리 ====================
+
+    @PostMapping("/dispatches/{dispatchId}/depart")
+    @Operation(summary = "배차 출발 처리", description = "관리자가 배차를 출발 상태로 변경합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> adminDepartForSite(@PathVariable Long dispatchId) {
+        DispatchResponse response = dispatchService.adminDepartForSite(dispatchId);
+        return ResponseEntity.ok(ApiResponse.success("출발 처리되었습니다", response));
+    }
+
+    @PostMapping("/dispatches/{dispatchId}/arrive")
+    @Operation(summary = "배차 도착 처리", description = "관리자가 배차를 도착 상태로 변경합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> adminArriveAtSite(@PathVariable Long dispatchId) {
+        DispatchResponse response = dispatchService.adminArriveAtSite(dispatchId);
+        return ResponseEntity.ok(ApiResponse.success("도착 처리되었습니다", response));
+    }
+
+    @PostMapping("/dispatches/{dispatchId}/start-work")
+    @Operation(summary = "배차 작업시작 처리", description = "관리자가 배차를 작업시작 상태로 변경합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> adminStartWork(@PathVariable Long dispatchId) {
+        DispatchResponse response = dispatchService.adminStartWork(dispatchId);
+        return ResponseEntity.ok(ApiResponse.success("작업 시작 처리되었습니다", response));
+    }
+
+    @PostMapping("/dispatches/{dispatchId}/complete")
+    @Operation(summary = "배차 작업완료 처리", description = "관리자가 배차를 작업완료 상태로 변경합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> adminCompleteWork(@PathVariable Long dispatchId) {
+        DispatchResponse response = dispatchService.adminCompleteWork(dispatchId);
+        return ResponseEntity.ok(ApiResponse.success("작업 완료 처리되었습니다", response));
+    }
+
     // ==================== 설정 관리 ====================
 
     @GetMapping("/settings")
@@ -357,6 +402,59 @@ public class AdminController {
     public ResponseEntity<ApiResponse<WorkReportResponse>> getWorkReportDetail(@PathVariable Long dispatchId) {
         WorkReportResponse report = dispatchService.getWorkReport(dispatchId);
         return ResponseEntity.ok(ApiResponse.success(report));
+    }
+
+    // ==================== 단가표 관리 ====================
+
+    @GetMapping("/prices")
+    @Operation(summary = "전체 단가 목록", description = "전체 단가 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<List<PriceTableResponse>>> getAllPrices() {
+        List<PriceTableResponse> prices = priceTableService.getActivePrices();
+        return ResponseEntity.ok(ApiResponse.success(prices));
+    }
+
+    @GetMapping("/prices/{id}")
+    @Operation(summary = "단가 상세", description = "단가 상세를 조회합니다")
+    public ResponseEntity<ApiResponse<PriceTableResponse>> getPrice(@PathVariable Long id) {
+        PriceTableResponse price = priceTableService.getPrice(id);
+        return ResponseEntity.ok(ApiResponse.success(price));
+    }
+
+    @PostMapping("/prices")
+    @Operation(summary = "단가 등록", description = "새 단가를 등록합니다")
+    public ResponseEntity<ApiResponse<PriceTableResponse>> createPrice(@Valid @RequestBody PriceTableRequest request) {
+        PriceTableResponse price = priceTableService.createPrice(request);
+        return ResponseEntity.ok(ApiResponse.success("단가가 등록되었습니다", price));
+    }
+
+    @PutMapping("/prices/{id}")
+    @Operation(summary = "단가 수정", description = "단가를 수정합니다")
+    public ResponseEntity<ApiResponse<PriceTableResponse>> updatePrice(@PathVariable Long id, @Valid @RequestBody PriceTableRequest request) {
+        PriceTableResponse price = priceTableService.updatePrice(id, request);
+        return ResponseEntity.ok(ApiResponse.success("단가가 수정되었습니다", price));
+    }
+
+    @DeleteMapping("/prices/{id}")
+    @Operation(summary = "단가 삭제", description = "단가를 삭제합니다")
+    public ResponseEntity<ApiResponse<Void>> deletePrice(@PathVariable Long id) {
+        priceTableService.deletePrice(id);
+        return ResponseEntity.ok(ApiResponse.success("단가가 삭제되었습니다", null));
+    }
+
+    // ==================== 배차 서명/취소 ====================
+
+    @PostMapping("/dispatches/{dispatchId}/force-sign")
+    @Operation(summary = "전체 서명 완료 처리", description = "관리자가 기사/현장/발주처 서명을 일괄 처리하고 PDF를 생성합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> adminForceSign(@PathVariable Long dispatchId) {
+        DispatchResponse response = dispatchService.adminForceSign(dispatchId);
+        return ResponseEntity.ok(ApiResponse.success("서명 완료 처리되었습니다", response));
+    }
+
+    @PostMapping("/dispatches/{dispatchId}/cancel")
+    @Operation(summary = "배차 취소", description = "관리자가 배차를 취소합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> adminCancelDispatch(@PathVariable Long dispatchId) {
+        DispatchResponse response = dispatchService.adminCancelDispatch(dispatchId);
+        return ResponseEntity.ok(ApiResponse.success("배차가 취소되었습니다", response));
     }
 
     // ==================== 지오코딩 ====================

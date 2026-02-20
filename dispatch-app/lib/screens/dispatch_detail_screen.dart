@@ -586,12 +586,22 @@ class DispatchDetailScreen extends StatelessWidget {
 
     if (confirmed == true) {
       final success = await provider.acceptDispatch(id);
-      if (success && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('배차를 수락했습니다')),
-        );
-        // 수락 성공 → 목록으로 돌아가기 (최신 상태 반영)
-        Navigator.of(context).pop(true);
+      if (context.mounted) {
+        if (success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('배차를 수락했습니다')),
+          );
+          // 수락 성공 → 목록으로 돌아가기 (최신 상태 반영)
+          Navigator.of(context).pop(true);
+        } else {
+          final errorMsg = provider.error ?? '배차 수락에 실패했습니다';
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(errorMsg),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       }
     }
   }

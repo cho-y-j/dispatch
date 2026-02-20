@@ -371,7 +371,7 @@ function PriceModal({
                 className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
               >
                 <option value="">선택하세요</option>
-                {['1~3.5톤', '5톤', '16톤이상'].map((t) => (
+                {['1톤 (12미터)', '2.5톤 (18미터)', '3.5톤 (23미터)', '5톤 (40미터)', '16톤이상'].map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>

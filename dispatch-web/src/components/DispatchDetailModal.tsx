@@ -1,6 +1,19 @@
-import { Dispatch, DispatchStatusLabels, EquipmentTypeLabels } from '../types';
-import { X, FileText, Building2, Truck, User } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Dispatch, DispatchStatusLabels, EquipmentTypeLabels, MatchStatus, DispatchStatus } from '../types';
+import { X, FileText, Building2, Truck, User, ChevronRight, Search, UserPlus, Camera, Pen, ExternalLink, Trash2 } from 'lucide-react';
+import { adminDepartForSite, adminArriveAtSite, adminStartWork, adminCompleteWork, adminAssignDriver, adminForceSign, adminCancelDispatch } from '../api/admin';
+import { getApprovedDriversForDispatch } from '../api/dispatch';
+import { uploadWorkPhoto, deleteWorkPhoto } from '../api/workReport';
+import { signByClient } from '../api/driver';
 import dayjs from 'dayjs';
+
+interface DriverOption {
+  id: number;
+  name: string;
+  phone?: string;
+  averageRating?: number;
+  equipmentTypes?: string[];
+}
 
 function getStatusStyle(status: string) {
   switch (status) {
@@ -21,15 +34,293 @@ function getStatusStyle(status: string) {
   }
 }
 
+// ========== 서명 패드 컴포넌트 ==========
+function SignaturePad({ onSign }: { onSign: (dataUrl: string) => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [hasDrawn, setHasDrawn] = useState(false);
+
+  const getPos = (e: React.MouseEvent | React.TouchEvent) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    if ('touches' in e) {
+      return {
+        x: e.touches[0].clientX - rect.left,
+        y: e.touches[0].clientY - rect.top,
+      };
+    }
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  const startDraw = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault();
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    const pos = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+    setIsDrawing(true);
+  };
+
+  const draw = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault();
+    if (!isDrawing) return;
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    const pos = getPos(e);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    setHasDrawn(true);
+  };
+
+  const endDraw = () => setIsDrawing(false);
+
+  const clear = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setHasDrawn(false);
+  };
+
+  const submit = () => {
+    if (!hasDrawn || !canvasRef.current) return;
+    onSign(canvasRef.current.toDataURL('image/png'));
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="border-2 border-dashed border-gray-300 rounded-lg overflow-hidden bg-white">
+        <canvas
+          ref={canvasRef}
+          width={400}
+          height={160}
+          className="w-full touch-none cursor-crosshair"
+          style={{ height: '160px' }}
+          onMouseDown={startDraw}
+          onMouseMove={draw}
+          onMouseUp={endDraw}
+          onMouseLeave={endDraw}
+          onTouchStart={startDraw}
+          onTouchMove={draw}
+          onTouchEnd={endDraw}
+        />
+      </div>
+      <div className="flex gap-2">
+        <button
+          onClick={clear}
+          className="flex-1 py-2 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
+        >
+          지우기
+        </button>
+        <button
+          onClick={submit}
+          disabled={!hasDrawn}
+          className="flex-1 py-2 text-sm text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 disabled:opacity-40 font-medium"
+        >
+          서명 완료
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ========== 메인 컴포넌트 ==========
 export default function DispatchDetailModal({
   dispatch,
   onClose,
   onCancel,
+  isAdmin = false,
+  onStatusChange,
 }: {
   dispatch: Dispatch;
   onClose: () => void;
   onCancel?: () => void;
+  isAdmin?: boolean;
+  onStatusChange?: () => void;
 }) {
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [showDriverSearch, setShowDriverSearch] = useState(false);
+  const [driverSearch, setDriverSearch] = useState('');
+  const [drivers, setDrivers] = useState<DriverOption[]>([]);
+  const [driversLoading, setDriversLoading] = useState(false);
+  const [assignLoading, setAssignLoading] = useState(false);
+
+  // 사진 업로드
+  const [photos, setPhotos] = useState<string[]>(dispatch.match?.workPhotos || []);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 서명
+  const [showSignPad, setShowSignPad] = useState(false);
+  const [signerName, setSignerName] = useState(dispatch.contactName || '');
+  const [signLoading, setSignLoading] = useState(false);
+
+  // 기사 목록 로드
+  useEffect(() => {
+    if (showDriverSearch && drivers.length === 0) {
+      setDriversLoading(true);
+      getApprovedDriversForDispatch()
+        .then(res => {
+          if (res.success && res.data) {
+            setDrivers(res.data);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setDriversLoading(false));
+    }
+  }, [showDriverSearch, drivers.length]);
+
+  const filteredDrivers = drivers.filter(d => {
+    if (!driverSearch) return true;
+    const q = driverSearch.toLowerCase();
+    return d.name?.toLowerCase().includes(q) || d.phone?.includes(q) || String(d.id).includes(q);
+  });
+
+  const handleAssignDriver = async (driverId: number) => {
+    if (!confirm('이 기사를 배정하시겠습니까?')) return;
+    setAssignLoading(true);
+    try {
+      const res = await adminAssignDriver(dispatch.id, driverId);
+      if (res.success) {
+        onStatusChange?.();
+      } else {
+        alert(res.message || '기사 배정에 실패했습니다.');
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '기사 배정에 실패했습니다.';
+      alert(msg);
+    } finally {
+      setAssignLoading(false);
+    }
+  };
+
+  const handleAdminStatusChange = async (action: string) => {
+    const labels: Record<string, string> = {
+      depart: '출발 처리',
+      arrive: '도착 처리',
+      'start-work': '작업 시작 처리',
+      complete: '작업 완료 처리',
+      'force-sign': '전체 서명 완료 처리',
+    };
+    if (!confirm(`${labels[action]}하시겠습니까?`)) return;
+
+    setActionLoading(action);
+    try {
+      const apiFns: Record<string, (id: number) => Promise<unknown>> = {
+        depart: adminDepartForSite,
+        arrive: adminArriveAtSite,
+        'start-work': adminStartWork,
+        complete: adminCompleteWork,
+        'force-sign': adminForceSign,
+      };
+      await apiFns[action](dispatch.id);
+      onStatusChange?.();
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '상태 변경에 실패했습니다.';
+      alert(msg);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleAdminCancel = async () => {
+    if (!confirm('이 배차를 취소하시겠습니까?')) return;
+    setActionLoading('cancel');
+    try {
+      const res = await adminCancelDispatch(dispatch.id);
+      if (res.success) {
+        onStatusChange?.();
+      } else {
+        alert(res.message || '취소에 실패했습니다.');
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '취소에 실패했습니다.';
+      alert(msg);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // 사진 업로드
+  const handlePhotoUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const res = await uploadWorkPhoto(dispatch.id, files[i]);
+        if (res.success && res.data) {
+          // API가 업로드된 URL을 반환한다고 가정
+          setPhotos(prev => [...prev, ...(Array.isArray(res.data) ? res.data : [res.data])]);
+        }
+      }
+      onStatusChange?.();
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '사진 업로드에 실패했습니다.';
+      alert(msg);
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }, [dispatch.id, onStatusChange]);
+
+  // 사진 삭제
+  const handlePhotoDelete = async (photoUrl: string) => {
+    if (!confirm('이 사진을 삭제하시겠습니까?')) return;
+    try {
+      const res = await deleteWorkPhoto(dispatch.id, photoUrl);
+      if (res.success) {
+        setPhotos(prev => prev.filter(p => p !== photoUrl));
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '사진 삭제에 실패했습니다.';
+      alert(msg);
+    }
+  };
+
+  // 서명 완료
+  const [signDone, setSignDone] = useState(false);
+  const handleSign = async (signatureDataUrl: string) => {
+    if (!signerName.trim()) {
+      alert('서명자 이름을 입력해주세요.');
+      return;
+    }
+    setSignLoading(true);
+    try {
+      const res = await signByClient(dispatch.id, {
+        signature: signatureDataUrl,
+        clientName: signerName.trim(),
+      });
+      if (res.success) {
+        setSignDone(true);
+        setShowSignPad(false);
+      } else {
+        alert(res.message || '서명 처리에 실패했습니다.');
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '서명 처리에 실패했습니다.';
+      alert(msg);
+    } finally {
+      setSignLoading(false);
+    }
+  };
+
+  const getNextAction = (): { action: string; label: string; color: string } | null => {
+    if (!dispatch.match) return null;
+    const ms = dispatch.match.status;
+    if (ms === MatchStatus.ACCEPTED) return { action: 'depart', label: '출발 처리', color: 'bg-blue-600 hover:bg-blue-700' };
+    if (ms === MatchStatus.EN_ROUTE) return { action: 'arrive', label: '도착 처리', color: 'bg-purple-600 hover:bg-purple-700' };
+    if (ms === MatchStatus.ARRIVED) return { action: 'start-work', label: '작업 시작', color: 'bg-orange-600 hover:bg-orange-700' };
+    if (ms === MatchStatus.WORKING) return { action: 'complete', label: '작업 완료', color: 'bg-green-600 hover:bg-green-700' };
+    return null;
+  };
+
   const matchStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
       ACCEPTED: '수락됨',
@@ -43,10 +334,15 @@ export default function DispatchDetailModal({
     return labels[status] || status;
   };
 
+  const matchStatus = dispatch.match?.status;
+  const isCompleted = matchStatus === MatchStatus.COMPLETED;
+  const isSigned = matchStatus === MatchStatus.SIGNED;
+  const apiBase = import.meta.env.VITE_API_URL?.replace('/api', '') || '';
+
   return (
     <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4" onClick={onClose}>
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
+        <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between z-10">
           <div className="flex items-center gap-3">
             <h2 className="text-xl font-bold text-gray-900">배차 상세</h2>
             <span className={`px-2 py-1 text-xs font-medium rounded ${getStatusStyle(dispatch.status)}`}>
@@ -218,14 +514,256 @@ export default function DispatchDetailModal({
             등록일: {dayjs(dispatch.createdAt).format('YYYY-MM-DD HH:mm')}
           </div>
 
+          {/* ===== 현장 사진 섹션 (COMPLETED 상태) ===== */}
+          {dispatch.match && isCompleted && (
+            <div className="pt-4 border-t">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <Camera size={16} />
+                현장 사진
+              </h3>
+
+              {/* 사진 목록 */}
+              {photos.length > 0 && (
+                <div className="grid grid-cols-3 gap-2 mb-3">
+                  {photos.map((url, idx) => (
+                    <div key={idx} className="relative group aspect-square rounded-lg overflow-hidden border border-gray-200">
+                      <img
+                        src={url.startsWith('http') ? url : `${apiBase}${url}`}
+                        alt={`현장 사진 ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        onClick={() => handlePhotoDelete(url)}
+                        className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 업로드 버튼 */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handlePhotoUpload}
+                className="hidden"
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="w-full py-2.5 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-500 hover:border-blue-400 hover:text-blue-600 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {uploading ? (
+                  <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Camera size={16} />
+                )}
+                {uploading ? '업로드 중...' : '사진 추가'}
+              </button>
+            </div>
+          )}
+
+          {/* ===== 서명 완료 안내 ===== */}
+          {signDone && (
+            <div className="pt-4 border-t">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-center space-y-3">
+                <p className="text-green-800 font-semibold">서명이 완료되었습니다!</p>
+                <p className="text-sm text-green-600">작업확인서(PDF)가 생성되었습니다.</p>
+                <button
+                  onClick={() => onStatusChange?.()}
+                  className="px-6 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700"
+                >
+                  확인
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ===== 서명 섹션 (COMPLETED 상태) ===== */}
+          {dispatch.match && isCompleted && !signDone && (
+            <div className="pt-4 border-t">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <Pen size={16} />
+                현장 담당자 서명
+              </h3>
+
+              {!showSignPad ? (
+                <button
+                  onClick={() => setShowSignPad(true)}
+                  className="w-full py-3 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
+                >
+                  <Pen size={18} />
+                  서명하기
+                </button>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">서명자 이름 *</label>
+                    <input
+                      type="text"
+                      value={signerName}
+                      onChange={e => setSignerName(e.target.value)}
+                      placeholder="현장 담당자 이름"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                  </div>
+                  <label className="block text-xs text-gray-500">아래에 서명해주세요</label>
+                  {signLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                      <span className="ml-2 text-sm text-gray-500">처리 중...</span>
+                    </div>
+                  ) : (
+                    <SignaturePad onSign={handleSign} />
+                  )}
+                  <button
+                    onClick={() => setShowSignPad(false)}
+                    className="w-full py-2 text-sm text-gray-500 hover:text-gray-700"
+                  >
+                    취소
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ===== 작업확인서 보기 (SIGNED 상태) ===== */}
+          {dispatch.match && (isSigned || dispatch.status === DispatchStatus.COMPLETED) && dispatch.match.workReportUrl && (
+            <div className="pt-4 border-t">
+              <a
+                href={dispatch.match.workReportUrl.startsWith('http') ? dispatch.match.workReportUrl : `${apiBase}${dispatch.match.workReportUrl}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2"
+              >
+                <FileText size={18} />
+                작업확인서 보기
+                <ExternalLink size={14} />
+              </a>
+            </div>
+          )}
+
+          {/* 어드민: OPEN 상태일 때 기사 배정 */}
+          {isAdmin && dispatch.status === DispatchStatus.OPEN && !dispatch.match && (
+            <div className="pt-4 border-t">
+              {!showDriverSearch ? (
+                <button
+                  onClick={() => setShowDriverSearch(true)}
+                  className="w-full py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+                >
+                  <UserPlus size={18} />
+                  기사 배정
+                </button>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <UserPlus size={16} className="text-blue-600" />
+                    <span className="text-sm font-semibold text-gray-700">기사 배정</span>
+                  </div>
+                  <div className="relative">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      value={driverSearch}
+                      onChange={e => setDriverSearch(e.target.value)}
+                      placeholder="이름, 전화번호, ID로 검색"
+                      className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    />
+                  </div>
+                  <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-lg divide-y">
+                    {driversLoading ? (
+                      <div className="flex justify-center py-4">
+                        <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                      </div>
+                    ) : filteredDrivers.length === 0 ? (
+                      <div className="py-4 text-center text-sm text-gray-400">검색 결과 없음</div>
+                    ) : (
+                      filteredDrivers.map(d => (
+                        <button
+                          key={d.id}
+                          onClick={() => handleAssignDriver(d.id)}
+                          disabled={assignLoading}
+                          className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-blue-50 text-left disabled:opacity-50"
+                        >
+                          <div>
+                            <span className="text-sm font-medium text-gray-900">{d.name}</span>
+                            {d.phone && <span className="text-xs text-gray-500 ml-2">{d.phone}</span>}
+                          </div>
+                          <span className="text-xs text-gray-400">ID: {d.id}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  <button
+                    onClick={() => setShowDriverSearch(false)}
+                    className="w-full py-2 text-sm text-gray-500 hover:text-gray-700"
+                  >
+                    취소
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 어드민: 매칭된 배차 상태 관리 버튼 */}
+          {isAdmin && dispatch.match && (() => {
+            const next = getNextAction();
+            if (!next) return null;
+            return (
+              <div className="pt-4 border-t space-y-2">
+                <p className="text-xs text-gray-500 mb-2">관리자 배차 상태 관리</p>
+                <button
+                  onClick={() => handleAdminStatusChange(next.action)}
+                  disabled={actionLoading !== null}
+                  className={`w-full py-3 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50 ${next.color}`}
+                >
+                  {actionLoading === next.action ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <ChevronRight size={18} />
+                      {next.label}
+                    </>
+                  )}
+                </button>
+              </div>
+            );
+          })()}
+
+          {/* 어드민: COMPLETED 상태에서 강제 서명 완료 */}
+          {isAdmin && isCompleted && (
+            <div className="pt-4 border-t">
+              <p className="text-xs text-gray-500 mb-2">관리자 강제 완료</p>
+              <button
+                onClick={() => handleAdminStatusChange('force-sign')}
+                disabled={actionLoading !== null}
+                className="w-full py-3 text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {actionLoading === 'force-sign' ? (
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <ChevronRight size={18} />
+                    서명 없이 강제 완료
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+
           {/* 취소 버튼 */}
-          {onCancel && (
+          {dispatch.status !== DispatchStatus.COMPLETED && dispatch.status !== 'CANCELLED' && (onCancel || isAdmin) && (
             <div className="pt-4 border-t">
               <button
-                onClick={onCancel}
-                className="w-full py-3 bg-red-50 text-red-600 rounded-lg font-medium hover:bg-red-100 transition-colors border border-red-200"
+                onClick={isAdmin && !onCancel ? handleAdminCancel : onCancel}
+                disabled={actionLoading === 'cancel'}
+                className="w-full py-3 bg-red-50 text-red-600 rounded-lg font-medium hover:bg-red-100 transition-colors border border-red-200 disabled:opacity-50"
               >
-                배차 취소
+                {actionLoading === 'cancel' ? '취소 처리 중...' : '배차 취소'}
               </button>
             </div>
           )}

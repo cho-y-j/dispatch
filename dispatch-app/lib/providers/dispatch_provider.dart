@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../models/dispatch.dart';
@@ -92,7 +93,17 @@ class DispatchProvider with ChangeNotifier {
         _error = response.data['message'];
       }
     } catch (e) {
-      _error = '배차 수락에 실패했습니다';
+      // DioException에서 서버 에러 메시지 추출
+      if (e is DioException && e.response?.data != null) {
+        final data = e.response!.data;
+        if (data is Map && data['message'] != null) {
+          _error = data['message'];
+        } else {
+          _error = '배차 수락에 실패했습니다';
+        }
+      } else {
+        _error = '배차 수락에 실패했습니다';
+      }
     }
 
     _isLoading = false;

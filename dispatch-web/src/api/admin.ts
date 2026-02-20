@@ -57,6 +57,11 @@ export interface CreateDriverRequest {
   email: string;
   phone: string;
   password?: string;
+  equipmentType?: string;
+  vehicleNumber?: string;
+  model?: string;
+  tonnage?: string;
+  maxHeight?: number;
 }
 
 export const createDriver = async (data: CreateDriverRequest): Promise<ApiResponse<Driver>> => {
@@ -308,6 +313,47 @@ export const updatePrice = async (id: number, data: UpdatePriceRequest): Promise
 
 export const deletePrice = async (id: number): Promise<ApiResponse<void>> => {
   const response = await client.delete(`/admin/prices/${id}`);
+  return response.data;
+};
+
+// ==================== 배차 기사 배정 ====================
+
+export const adminAssignDriver = async (dispatchId: number, driverId: number) => {
+  const response = await client.post(`/admin/dispatches/${dispatchId}/assign`, null, {
+    params: { driverId },
+  });
+  return response.data;
+};
+
+// ==================== 배차 상태 관리 ====================
+
+export const adminDepartForSite = async (dispatchId: number) => {
+  const response = await client.post(`/admin/dispatches/${dispatchId}/depart`);
+  return response.data;
+};
+
+export const adminArriveAtSite = async (dispatchId: number) => {
+  const response = await client.post(`/admin/dispatches/${dispatchId}/arrive`);
+  return response.data;
+};
+
+export const adminStartWork = async (dispatchId: number) => {
+  const response = await client.post(`/admin/dispatches/${dispatchId}/start-work`);
+  return response.data;
+};
+
+export const adminCompleteWork = async (dispatchId: number) => {
+  const response = await client.post(`/admin/dispatches/${dispatchId}/complete`);
+  return response.data;
+};
+
+export const adminForceSign = async (dispatchId: number) => {
+  const response = await client.post(`/admin/dispatches/${dispatchId}/force-sign`);
+  return response.data;
+};
+
+export const adminCancelDispatch = async (dispatchId: number) => {
+  const response = await client.post(`/admin/dispatches/${dispatchId}/cancel`);
   return response.data;
 };
 

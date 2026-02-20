@@ -1095,11 +1095,6 @@ function CompanySignModal({
       return;
     }
 
-    if (photos.length === 0) {
-      alert('현장 사진을 먼저 등록해주세요.');
-      return;
-    }
-
     setLoading(true);
     try {
       const canvas = canvasRef.current;
@@ -1261,7 +1256,7 @@ function CompanySignModal({
               </div>
             )}
             {photos.length === 0 && (
-              <p className="text-red-400 text-xs mt-1">사진을 1장 이상 등록해야 서명할 수 있습니다.</p>
+              <p className="text-gray-400 text-xs mt-1">사진이 없습니다. 필요 시 추가해주세요.</p>
             )}
           </div>
 
@@ -1324,7 +1319,7 @@ function CompanySignModal({
             </button>
             <button
               onClick={handleSubmit}
-              disabled={loading || !signerName.trim() || !hasSignature || photos.length === 0}
+              disabled={loading || !signerName.trim() || !hasSignature}
               className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (

@@ -32,6 +32,10 @@
 -dontwarn com.google.android.play.core.splitinstall.**
 -dontwarn com.google.android.play.core.tasks.**
 
+# UCrop (image_cropper)
+-keep class com.yalantis.ucrop.** { *; }
+-dontwarn com.yalantis.ucrop.**
+
 # Kakao Maps SDK v2
 -keep class com.kakao.vectormap.** { *; }
 -keep interface com.kakao.vectormap.**
