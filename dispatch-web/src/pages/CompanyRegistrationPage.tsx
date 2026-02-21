@@ -22,6 +22,10 @@ export default function CompanyRegistrationPage() {
     contactPhone: '',
     password: '',
   });
+  // 회사 전화번호 3칸
+  const [phoneArea, setPhoneArea] = useState('');
+  const [phoneMid, setPhoneMid] = useState('');
+  const [phoneLast, setPhoneLast] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -60,13 +64,26 @@ export default function CompanyRegistrationPage() {
     setError('');
   };
 
+  const formatContactPhone = (value: string) => {
+    const digits = value.replace(/\D/g, '').slice(0, 11);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+  };
+
+  const handleContactPhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const formatted = formatContactPhone(e.target.value);
+    setFormData((prev) => ({ ...prev, contactPhone: formatted }));
+    setError('');
+  };
+
   const validateStep1 = () => {
     if (!formData.name) {
       setError('회사명을 입력해주세요.');
       return false;
     }
-    if (!formData.businessNumber || formData.businessNumber.length !== 10) {
-      setError('사업자번호 10자리를 입력해주세요.');
+    if (formData.businessNumber && formData.businessNumber.length !== 10) {
+      setError('사업자번호는 10자리로 입력해주세요.');
       return false;
     }
     if (!formData.representative) {
@@ -131,8 +148,12 @@ export default function CompanyRegistrationPage() {
     setError('');
 
     try {
+      const companyPhone = phoneArea ? `${phoneArea}-${phoneMid}-${phoneLast}` : '';
       const response = await registerCompany({
         ...formData,
+        businessNumber: formData.businessNumber || undefined as unknown as string,
+        phone: companyPhone || undefined as unknown as string,
+        contactPhone: formData.contactPhone.replace(/-/g, '') ? formData.contactPhone : '',
         termsConsent,
         privacyConsent,
         thirdPartyConsent,
@@ -236,7 +257,7 @@ export default function CompanyRegistrationPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    사업자번호 <span className="text-red-500">*</span>
+                    사업자번호
                   </label>
                   <input
                     type="text"
@@ -297,14 +318,51 @@ export default function CompanyRegistrationPage() {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     회사 전화번호
                   </label>
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                    placeholder="02-1234-5678"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={phoneArea}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+                        setPhoneArea(v);
+                        if ((v === '02') || (v.length === 3 && v !== '02')) {
+                          (document.getElementById('phone-mid') as HTMLInputElement)?.focus();
+                        }
+                      }}
+                      className="w-20 px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
+                      placeholder="02"
+                      maxLength={4}
+                    />
+                    <span className="text-gray-400 text-lg">-</span>
+                    <input
+                      id="phone-mid"
+                      type="text"
+                      value={phoneMid}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+                        setPhoneMid(v);
+                        if (v.length === 4) {
+                          (document.getElementById('phone-last') as HTMLInputElement)?.focus();
+                        }
+                      }}
+                      className="flex-1 px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
+                      placeholder="1234"
+                      maxLength={4}
+                    />
+                    <span className="text-gray-400 text-lg">-</span>
+                    <input
+                      id="phone-last"
+                      type="text"
+                      value={phoneLast}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+                        setPhoneLast(v);
+                      }}
+                      className="flex-1 px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
+                      placeholder="5678"
+                      maxLength={4}
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -348,9 +406,10 @@ export default function CompanyRegistrationPage() {
                     type="tel"
                     name="contactPhone"
                     value={formData.contactPhone}
-                    onChange={handleChange}
+                    onChange={handleContactPhoneChange}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
                     placeholder="010-1234-5678"
+                    maxLength={13}
                   />
                 </div>
 

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -158,8 +159,12 @@ class _DriverPreferencesScreenState extends State<DriverPreferencesScreen> {
       }
     } catch (e) {
       if (mounted) {
+        String msg = '저장에 실패했습니다';
+        if (e is DioException && e.response?.data is Map && e.response!.data['message'] != null) {
+          msg = e.response!.data['message'];
+        }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('저장 실패: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text(msg), backgroundColor: Colors.red),
         );
       }
     } finally {

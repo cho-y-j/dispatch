@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
@@ -69,8 +70,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
+        String msg = '사진 업로드에 실패했습니다';
+        if (e is DioException && e.response?.data is Map && e.response!.data['message'] != null) {
+          msg = e.response!.data['message'];
+        }
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('사진 업로드에 실패했습니다')),
+          SnackBar(content: Text(msg), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -354,8 +359,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         }
                       } catch (e) {
                         if (mounted) {
+                          String msg = '탈퇴에 실패했습니다';
+                          if (e is DioException && e.response?.data is Map && e.response!.data['message'] != null) {
+                            msg = e.response!.data['message'];
+                          }
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('탈퇴 실패: $e'), backgroundColor: Colors.red),
+                            SnackBar(content: Text(msg), backgroundColor: Colors.red),
                           );
                         }
                       }

@@ -747,15 +747,33 @@ public class DispatchService {
     }
 
     /**
-     * ETA 조회 (발주처/관리자용)
+     * ETA 조회 (발주처/관리자용) - 기사 마지막 위치 기반 재계산
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public EtaResponse getEta(Long dispatchId) {
         DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
         DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
                 .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
+
+        // 기사 마지막 위치와 목적지 좌표가 있으면 카카오 API로 재계산
+        if (match.getDriverLatitude() != null && match.getDriverLongitude() != null
+                && dispatch.getLatitude() != null && dispatch.getLongitude() != null) {
+            try {
+                KakaoMobilityService.EtaResult eta = kakaoMobilityService.calculateEta(
+                        match.getDriverLongitude(), match.getDriverLatitude(),
+                        dispatch.getLongitude(), dispatch.getLatitude());
+                if (eta != null) {
+                    match.setEtaDurationSeconds(eta.getDurationSeconds());
+                    match.setEtaDistanceMeters(eta.getDistanceMeters());
+                    log.info("ETA recalculated on query: dispatchId={}, {}분, {}km",
+                            dispatchId, eta.getDurationMinutes(), eta.getDistanceKm());
+                }
+            } catch (Exception e) {
+                log.warn("ETA recalculation failed: {}", e.getMessage());
+            }
+        }
 
         return EtaResponse.builder()
                 .dispatchId(dispatchId)
@@ -770,6 +788,26 @@ public class DispatchService {
                 .destinationAddress(dispatch.getSiteAddress())
                 .updatedAt(match.getEtaUpdatedAt())
                 .build();
+    }
+
+    /**
+     * 기사에게 위치 요청 FCM 전송
+     */
+    public void requestDriverLocation(Long dispatchId) {
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
+                .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
+
+        if (match.getStatus() != DispatchMatch.MatchStatus.EN_ROUTE
+                && match.getStatus() != DispatchMatch.MatchStatus.ACCEPTED) {
+            throw CustomException.badRequest("위치를 요청할 수 없는 상태입니다");
+        }
+
+        Long driverId = match.getExecutor().getId();
+        notificationService.sendLocationRequest(driverId, dispatchId);
+        log.info("Location request sent to driver: driverId={}, dispatchId={}", driverId, dispatchId);
     }
 
     // ========== 현장 사진 ==========

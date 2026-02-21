@@ -46,6 +46,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _termsConsent && _privacyConsent && _locationConsent && _thirdPartyConsent;
 
   void _toggleAllConsent(bool? value) {
+    FocusScope.of(context).unfocus();
     setState(() {
       _allConsent = value ?? false;
       _termsConsent = _allConsent;

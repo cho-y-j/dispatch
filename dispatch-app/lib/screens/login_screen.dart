@@ -15,23 +15,44 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _scrollController = ScrollController();
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
+  final _passwordKey = GlobalKey();
   bool _obscurePassword = true;
 
   @override
   void initState() {
     super.initState();
+    // 비밀번호 포커스 시 스크롤
+    _passwordFocus.addListener(_scrollToPassword);
     // 화면 진입 시 이메일 필드에 자동 포커스
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _emailFocus.requestFocus();
     });
   }
 
+  void _scrollToPassword() {
+    if (_passwordFocus.hasFocus) {
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (!mounted) return;
+        final ctx = _passwordKey.currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+          );
+        }
+      });
+    }
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _scrollController.dispose();
     _emailFocus.dispose();
     _passwordFocus.dispose();
     super.dispose();
@@ -173,6 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
             // 스크롤 가능한 상단 영역
             Expanded(
               child: SingleChildScrollView(
+                controller: _scrollController,
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,6 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 8),
                     TextField(
+                      key: _passwordKey,
                       controller: _passwordController,
                       focusNode: _passwordFocus,
                       obscureText: _obscurePassword,

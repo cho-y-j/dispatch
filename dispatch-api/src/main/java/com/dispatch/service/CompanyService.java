@@ -37,9 +37,11 @@ public class CompanyService {
      */
     @Transactional
     public CompanyResponse register(CompanyRegisterRequest request) {
-        // 사업자번호 중복 체크
-        if (companyRepository.existsByBusinessNumber(request.getBusinessNumber())) {
-            throw CustomException.conflict("이미 등록된 사업자번호입니다");
+        // 사업자번호 중복 체크 (입력된 경우만)
+        if (request.getBusinessNumber() != null && !request.getBusinessNumber().isBlank()) {
+            if (companyRepository.existsByBusinessNumber(request.getBusinessNumber())) {
+                throw CustomException.conflict("이미 등록된 사업자번호입니다");
+            }
         }
 
         // 이메일 중복 체크
@@ -47,19 +49,21 @@ public class CompanyService {
             throw CustomException.conflict("이미 사용 중인 이메일입니다");
         }
 
-        // 사업자등록번호 검증
+        // 사업자등록번호 검증 (입력된 경우만)
         String verificationMessage = null;
         Company.VerificationStatus verificationStatus = Company.VerificationStatus.PENDING;
 
-        VerifyResponse verifyResult = verifyService.verifyBusinessRegistration(
-                request.getBusinessNumber().replaceAll("-", ""));
+        if (request.getBusinessNumber() != null && !request.getBusinessNumber().isBlank()) {
+            VerifyResponse verifyResult = verifyService.verifyBusinessRegistration(
+                    request.getBusinessNumber().replaceAll("-", ""));
 
-        if (verifyResult.getResult() == VerifyResponse.VerifyResult.INVALID) {
-            verificationMessage = "사업자등록번호 검증 실패: " + verifyResult.getMessage();
-            log.warn("Business registration verification failed: {}", verificationMessage);
-        } else if (verifyResult.getResult() == VerifyResponse.VerifyResult.VALID) {
-            verificationMessage = "사업자등록번호 검증 완료";
-            verificationStatus = Company.VerificationStatus.VERIFIED;
+            if (verifyResult.getResult() == VerifyResponse.VerifyResult.INVALID) {
+                verificationMessage = "사업자등록번호 검증 실패: " + verifyResult.getMessage();
+                log.warn("Business registration verification failed: {}", verificationMessage);
+            } else if (verifyResult.getResult() == VerifyResponse.VerifyResult.VALID) {
+                verificationMessage = "사업자등록번호 검증 완료";
+                verificationStatus = Company.VerificationStatus.VERIFIED;
+            }
         }
 
         // 회사 생성
@@ -106,9 +110,11 @@ public class CompanyService {
      */
     @Transactional
     public CompanyResponse createByAdmin(CompanyCreateRequest request, Long adminId) {
-        // 사업자번호 중복 체크
-        if (companyRepository.existsByBusinessNumber(request.getBusinessNumber())) {
-            throw CustomException.conflict("이미 등록된 사업자번호입니다");
+        // 사업자번호 중복 체크 (입력된 경우만)
+        if (request.getBusinessNumber() != null && !request.getBusinessNumber().isBlank()) {
+            if (companyRepository.existsByBusinessNumber(request.getBusinessNumber())) {
+                throw CustomException.conflict("이미 등록된 사업자번호입니다");
+            }
         }
 
         // 이메일 중복 체크

@@ -36,11 +36,14 @@ public class GlobalExceptionHandler {
             errors.put(fieldName, errorMessage);
         });
 
+        // 첫 번째 에러 메시지를 message로 반환
+        String firstError = errors.values().stream().findFirst().orElse("입력값 검증에 실패했습니다");
+
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ApiResponse.<Map<String, String>>builder()
                         .success(false)
-                        .message("입력값 검증에 실패했습니다")
+                        .message(firstError)
                         .data(errors)
                         .build());
     }

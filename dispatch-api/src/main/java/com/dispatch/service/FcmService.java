@@ -111,33 +111,42 @@ public class FcmService {
         // 데이터가 없으면 빈 맵 사용
         Map<String, String> messageData = data != null ? data : new HashMap<>();
 
+        // data-only 메시지 여부 (title이 null이면 알림 표시 없이 데이터만 전송)
+        boolean isDataOnly = title == null;
+
         // Android 설정
-        AndroidConfig androidConfig = AndroidConfig.builder()
-                .setNotification(AndroidNotification.builder()
-                        .setTitle(title)
-                        .setBody(body)
-                        .setIcon("ic_notification")
-                        .setColor("#2563EB")
-                        .setSound("default")
-                        .setChannelId("dispatch_channel")
-                        .build())
-                .setPriority(AndroidConfig.Priority.HIGH)
-                .build();
+        AndroidConfig.Builder androidBuilder = AndroidConfig.builder()
+                .setPriority(AndroidConfig.Priority.HIGH);
+        if (!isDataOnly) {
+            androidBuilder.setNotification(AndroidNotification.builder()
+                    .setTitle(title)
+                    .setBody(body)
+                    .setIcon("ic_notification")
+                    .setColor("#2563EB")
+                    .setSound("default")
+                    .setChannelId("dispatch_channel")
+                    .build());
+        }
+        AndroidConfig androidConfig = androidBuilder.build();
 
         // iOS 설정
-        ApnsConfig apnsConfig = ApnsConfig.builder()
-                .setAps(Aps.builder()
-                        .setAlert(ApsAlert.builder()
-                                .setTitle(title)
-                                .setBody(body)
-                                .build())
-                        .setSound("default")
-                        .setBadge(1)
-                        .build())
-                .build();
+        ApnsConfig.Builder apnsBuilder = ApnsConfig.builder();
+        if (isDataOnly) {
+            apnsBuilder.setAps(Aps.builder().setContentAvailable(true).build());
+        } else {
+            apnsBuilder.setAps(Aps.builder()
+                    .setAlert(ApsAlert.builder()
+                            .setTitle(title)
+                            .setBody(body)
+                            .build())
+                    .setSound("default")
+                    .setBadge(1)
+                    .build());
+        }
+        ApnsConfig apnsConfig = apnsBuilder.build();
 
-        // 웹 푸시 설정
-        WebpushConfig webpushConfig = WebpushConfig.builder()
+        // 웹 푸시 설정 (data-only이면 생략)
+        WebpushConfig webpushConfig = isDataOnly ? null : WebpushConfig.builder()
                 .setNotification(WebpushNotification.builder()
                         .setTitle(title)
                         .setBody(body)
@@ -153,17 +162,21 @@ public class FcmService {
             for (int i = 0; i < tokens.size(); i += batchSize) {
                 List<String> batch = tokens.subList(i, Math.min(i + batchSize, tokens.size()));
 
-                MulticastMessage message = MulticastMessage.builder()
+                MulticastMessage.Builder msgBuilder = MulticastMessage.builder()
                         .addAllTokens(batch)
-                        .setNotification(Notification.builder()
-                                .setTitle(title)
-                                .setBody(body)
-                                .build())
                         .putAllData(messageData)
                         .setAndroidConfig(androidConfig)
-                        .setApnsConfig(apnsConfig)
-                        .setWebpushConfig(webpushConfig)
-                        .build();
+                        .setApnsConfig(apnsConfig);
+                if (!isDataOnly) {
+                    msgBuilder.setNotification(Notification.builder()
+                            .setTitle(title)
+                            .setBody(body)
+                            .build());
+                }
+                if (webpushConfig != null) {
+                    msgBuilder.setWebpushConfig(webpushConfig);
+                }
+                MulticastMessage message = msgBuilder.build();
 
                 BatchResponse response = firebaseMessaging.sendEachForMulticast(message);
 

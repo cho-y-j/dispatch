@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:geolocator/geolocator.dart';
 import 'api_service.dart';
 
 class FcmService {
@@ -143,9 +144,38 @@ class FcmService {
     }
   }
 
+  /// 백그라운드에서 위치 요청 처리 (top-level handler에서 호출)
+  Future<void> handleBackgroundLocationRequest(Map<String, dynamic> data) async {
+    await _handleLocationRequest(data);
+  }
+
+  /// 위치 요청 처리 (LOCATION_REQUEST FCM)
+  Future<void> _handleLocationRequest(Map<String, dynamic> data) async {
+    final dispatchId = int.tryParse(data['dispatchId']?.toString() ?? '');
+    if (dispatchId == null) return;
+
+    debugPrint('위치 요청 수신: dispatchId=$dispatchId');
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 10),
+      );
+      await ApiService().updateEta(dispatchId, position.latitude, position.longitude);
+      debugPrint('위치 전송 완료: $dispatchId (${position.latitude}, ${position.longitude})');
+    } catch (e) {
+      debugPrint('위치 전송 실패: $e');
+    }
+  }
+
   /// 포그라운드 메시지 처리
   void _handleForegroundMessage(RemoteMessage message) {
     debugPrint('포그라운드 메시지: ${message.notification?.title}');
+
+    // data-only 메시지: LOCATION_REQUEST 처리
+    if (message.data['type'] == 'LOCATION_REQUEST') {
+      _handleLocationRequest(message.data);
+      return;
+    }
 
     final notification = message.notification;
     final android = message.notification?.android;

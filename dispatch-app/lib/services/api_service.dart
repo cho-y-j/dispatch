@@ -273,6 +273,21 @@ class ApiService {
     return _dio.post('/dispatches/$id/depart');
   }
 
+  Future<Response> updateEta(int dispatchId, double latitude, double longitude) {
+    return _dio.post('/dispatches/$dispatchId/eta', data: {
+      'latitude': latitude,
+      'longitude': longitude,
+    });
+  }
+
+  Future<Response> getEta(int dispatchId) {
+    return _dio.get('/dispatches/$dispatchId/eta');
+  }
+
+  Future<Response> requestEta(int dispatchId) {
+    return _dio.post('/dispatches/$dispatchId/eta/request');
+  }
+
   Future<Response> arriveAtSite(int id) {
     return _dio.post('/dispatches/$id/arrive');
   }

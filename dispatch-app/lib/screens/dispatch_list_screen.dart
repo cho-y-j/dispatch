@@ -38,9 +38,9 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
   Future<void> _checkGate() async {
     setState(() => _gateLoading = true);
     try {
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         _api.getMyEquipments(),
-        _api.getDriverInfo(),
+        _api.getProfile(),
       ]);
 
       final equipRes = results[0];

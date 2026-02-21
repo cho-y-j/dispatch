@@ -27,6 +27,13 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
   bool _isLoading = true;
   String? _error;
 
+  // ETA
+  int? _etaMinutes;
+  double? _etaDistanceKm;
+  DateTime? _etaUpdatedAt;
+  bool _etaLoading = false;
+  bool _etaRequesting = false;
+
   @override
   void initState() {
     super.initState();
@@ -41,6 +48,11 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
           _dispatch = response.data['data'];
           _isLoading = false;
         });
+        // EN_ROUTE 상태면 ETA 자동 로드
+        final match = _dispatch?['match'];
+        if (match != null && match['status'] == 'EN_ROUTE') {
+          _fetchEta();
+        }
       } else {
         setState(() {
           _error = response.data['message'];
@@ -53,6 +65,135 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _fetchEta({bool requestFresh = false}) async {
+    setState(() {
+      _etaLoading = true;
+      _etaRequesting = requestFresh;
+    });
+    try {
+      if (requestFresh) {
+        // 기사에게 위치 요청 FCM 전송 후 5초 대기
+        await _apiService.requestEta(widget.dispatchId);
+        if (mounted) setState(() => _etaRequesting = false);
+        await Future.delayed(const Duration(seconds: 5));
+      }
+      if (!mounted) return;
+      final response = await _apiService.getEta(widget.dispatchId);
+      if (response.data['success'] == true && mounted) {
+        final data = response.data['data'];
+        setState(() {
+          _etaMinutes = data['durationMinutes'];
+          _etaDistanceKm = data['distanceKm']?.toDouble();
+          _etaUpdatedAt = data['updatedAt'] != null
+              ? DateTime.tryParse(data['updatedAt'])
+              : null;
+          _etaLoading = false;
+        });
+      } else {
+        if (mounted) setState(() => _etaLoading = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _etaLoading = false);
+    }
+  }
+
+  bool get _isAdminDispatch {
+    final staff = _dispatch?['staff'];
+    if (staff == null) return false;
+    return staff['role'] == 'ADMIN';
+  }
+
+  Widget _buildEtaCard() {
+    return Column(
+      children: [
+        Card(
+          color: Colors.blue.shade50,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.directions_car, color: Colors.blue.shade700, size: 24),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _etaLoading
+                          ? Text(
+                              _etaRequesting ? '기사에게 위치 요청 중...' : '도착 예정 시간 계산 중...',
+                              style: const TextStyle(fontSize: 15, color: Colors.grey),
+                            )
+                          : _etaMinutes != null
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '약 $_etaMinutes분 후 도착',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.blue.shade700,
+                                      ),
+                                    ),
+                                    if (_etaDistanceKm != null)
+                                      Text(
+                                        '${_etaDistanceKm!.toStringAsFixed(1)}km 남음',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: Colors.blue.shade600,
+                                        ),
+                                      ),
+                                    if (_etaUpdatedAt != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text(
+                                          _getTimeSinceUpdate(),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey.shade600,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                )
+                              : Text(
+                                  '위치 정보 없음',
+                                  style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
+                                ),
+                    ),
+                    SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: _etaLoading
+                          ? const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : IconButton(
+                              onPressed: () => _fetchEta(requestFresh: true),
+                              icon: const Icon(Icons.refresh),
+                              color: Colors.blue.shade700,
+                              tooltip: '갱신',
+                            ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  String _getTimeSinceUpdate() {
+    if (_etaUpdatedAt == null) return '';
+    final diff = DateTime.now().difference(_etaUpdatedAt!);
+    if (diff.inSeconds < 60) return '방금 갱신됨';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}분 전 갱신';
+    return '${diff.inHours}시간 전 갱신';
   }
 
   Future<void> _cancelDispatch() async {
@@ -246,6 +387,10 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
           _StatusCard(status: status, matchStatus: matchStatus),
           const SizedBox(height: 16),
 
+          // ETA 카드 (EN_ROUTE + 어드민 배차 아님)
+          if (matchStatus == 'EN_ROUTE' && !_isAdminDispatch)
+            _buildEtaCard(),
+
           // 현장 정보
           Card(
             child: Padding(
@@ -269,7 +414,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                     label: '일시',
                     value: '${_dispatch!['workDate'] ?? '-'} ${_dispatch!['workTime'] ?? ''}',
                   ),
-                  _InfoRow(icon: Icons.construction, label: '장비', value: _dispatch!['equipmentTypeName'] ?? _equipmentTypeName(_dispatch!['equipmentType']) ?? '-'),
+                  _InfoRow(icon: Icons.construction, label: '장비', value: _dispatch!['equipmentTypeName'] ?? {'HIGH_LIFT_TRUCK': '고소작업차', 'AERIAL_PLATFORM': '고소작업대'}[_dispatch!['equipmentType']] ?? '-'),
                   if (_dispatch!['workDescription'] != null)
                     _InfoRow(icon: Icons.description, label: '작업내용', value: _dispatch!['workDescription']),
                 ],

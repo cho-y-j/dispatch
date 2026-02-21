@@ -18,6 +18,17 @@ class DispatchProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
 
+  /// DioException에서 서버 에러 메시지 추출, 없으면 fallback 반환
+  String _extractError(dynamic e, String fallback) {
+    if (e is DioException && e.response?.data != null) {
+      final data = e.response!.data;
+      if (data is Map && data['message'] != null) {
+        return data['message'].toString();
+      }
+    }
+    return fallback;
+  }
+
   Future<void> loadAvailableDispatches({
     double? latitude,
     double? longitude,
@@ -44,7 +55,7 @@ class DispatchProvider with ChangeNotifier {
         debugPrint('[DispatchProvider] API 실패: $_error');
       }
     } catch (e, stackTrace) {
-      _error = '배차 목록을 불러오는데 실패했습니다: $e';
+      _error = _extractError(e, '배차 목록을 불러오는데 실패했습니다');
       debugPrint('[DispatchProvider] 에러: $e');
       debugPrint('[DispatchProvider] 스택: $stackTrace');
     }
@@ -68,7 +79,7 @@ class DispatchProvider with ChangeNotifier {
         debugPrint('[DispatchProvider] 로드된 내 배차: ${_myDispatches.length}건');
       }
     } catch (e) {
-      _error = '배차 이력을 불러오는데 실패했습니다';
+      _error = _extractError(e, '배차 이력을 불러오는데 실패했습니다');
       debugPrint('[DispatchProvider] 내 배차 에러: $e');
     }
 
@@ -93,17 +104,7 @@ class DispatchProvider with ChangeNotifier {
         _error = response.data['message'];
       }
     } catch (e) {
-      // DioException에서 서버 에러 메시지 추출
-      if (e is DioException && e.response?.data != null) {
-        final data = e.response!.data;
-        if (data is Map && data['message'] != null) {
-          _error = data['message'];
-        } else {
-          _error = '배차 수락에 실패했습니다';
-        }
-      } else {
-        _error = '배차 수락에 실패했습니다';
-      }
+      _error = _extractError(e, '배차 수락에 실패했습니다');
     }
 
     _isLoading = false;
@@ -127,7 +128,7 @@ class DispatchProvider with ChangeNotifier {
         _error = response.data['message'];
       }
     } catch (e) {
-      _error = '지정 배차 거절에 실패했습니다';
+      _error = _extractError(e, '지정 배차 거절에 실패했습니다');
     }
 
     _isLoading = false;
@@ -167,7 +168,7 @@ class DispatchProvider with ChangeNotifier {
         _error = response.data['message'];
       }
     } catch (e) {
-      _error = '상태 변경에 실패했습니다';
+      _error = _extractError(e, '상태 변경에 실패했습니다');
     }
 
     _isLoading = false;
@@ -196,7 +197,7 @@ class DispatchProvider with ChangeNotifier {
         _error = response.data['message'];
       }
     } catch (e) {
-      _error = '서명에 실패했습니다';
+      _error = _extractError(e, '서명에 실패했습니다');
     }
 
     _isLoading = false;
@@ -220,7 +221,7 @@ class DispatchProvider with ChangeNotifier {
         _error = response.data['message'];
       }
     } catch (e) {
-      _error = '서명에 실패했습니다';
+      _error = _extractError(e, '서명에 실패했습니다');
     }
 
     _isLoading = false;
@@ -255,7 +256,7 @@ class DispatchProvider with ChangeNotifier {
         _error = response.data['message'];
       }
     } catch (e) {
-      _error = '서명에 실패했습니다';
+      _error = _extractError(e, '서명에 실패했습니다');
       debugPrint('[DispatchProvider] signByCompany 에러: $e');
     }
 
@@ -284,7 +285,7 @@ class DispatchProvider with ChangeNotifier {
         _error = response.data['message'];
       }
     } catch (e) {
-      _error = '작업 내용 수정에 실패했습니다';
+      _error = _extractError(e, '작업 내용 수정에 실패했습니다');
       debugPrint('[DispatchProvider] updateWorkDetails 에러: $e');
     }
 
@@ -304,7 +305,7 @@ class DispatchProvider with ChangeNotifier {
       }
       _error = response.data['message'];
     } catch (e) {
-      _error = '사진 업로드에 실패했습니다';
+      _error = _extractError(e, '사진 업로드에 실패했습니다');
       debugPrint('[DispatchProvider] uploadWorkPhoto 에러: $e');
     }
     notifyListeners();
@@ -321,7 +322,7 @@ class DispatchProvider with ChangeNotifier {
       }
       _error = response.data['message'];
     } catch (e) {
-      _error = '사진 삭제에 실패했습니다';
+      _error = _extractError(e, '사진 삭제에 실패했습니다');
       debugPrint('[DispatchProvider] deleteWorkPhoto 에러: $e');
     }
     notifyListeners();

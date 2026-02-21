@@ -65,7 +65,9 @@ export default function MainLayout() {
     //   { path: '/teams', label: '팀 관리', icon: Users },
     // ] : []),
     ...(isAdminLike ? [
-      { path: '/drivers', label: '기사 관리', icon: Users },
+      ...(isAdmin ? [
+        { path: '/drivers', label: '기사 관리', icon: Users },
+      ] : []),
       { path: '/companies', label: '발주처 관리', icon: Building2 },
       ...(isAdmin ? [
         { path: '/warnings', label: '경고/정지 관리', icon: AlertTriangle },

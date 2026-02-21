@@ -43,14 +43,19 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   final _representativeController = TextEditingController();
   final _addressController = TextEditingController();
   final _addressDetailController = TextEditingController();
-  final _companyPhoneController = TextEditingController();
+  // 회사 전화번호 3칸
+  final _phoneAreaController = TextEditingController();
+  final _phoneMidController = TextEditingController();
+  final _phoneLastController = TextEditingController();
 
   // Step 1: FocusNodes
   final _companyNameFocus = FocusNode();
   final _businessNumberFocus = FocusNode();
   final _representativeFocus = FocusNode();
   final _addressDetailFocus = FocusNode();
-  final _companyPhoneFocus = FocusNode();
+  final _phoneAreaFocus = FocusNode();
+  final _phoneMidFocus = FocusNode();
+  final _phoneLastFocus = FocusNode();
 
   // Step 1: GlobalKeys
   final _companyNameKey = GlobalKey();
@@ -82,6 +87,43 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   final _confirmPasswordKey = GlobalKey();
   final _consentKey = GlobalKey();
 
+  @override
+  void initState() {
+    super.initState();
+    // 각 필드 포커스 시 → 현재 필드를 화면 상단 1/3에 배치 (아래 다음 필드 보임)
+    for (final pair in [
+      [_businessNumberFocus, _businessNumberKey],
+      [_representativeFocus, _representativeKey],
+      [_addressDetailFocus, _addressDetailKey],
+      [_phoneAreaFocus, _companyPhoneKey],
+      [_phoneMidFocus, _companyPhoneKey],
+      [_phoneLastFocus, _companyPhoneKey],
+      [_contactNameFocus, _contactNameKey],
+      [_contactEmailFocus, _contactEmailKey],
+      [_contactPhoneFocus, _contactPhoneKey],
+      [_passwordFocus, _passwordKey],
+      [_confirmPasswordFocus, _confirmPasswordKey],
+    ]) {
+      _addAutoScroll(pair[0] as FocusNode, pair[1] as GlobalKey);
+    }
+  }
+
+  void _addAutoScroll(FocusNode focus, GlobalKey key) {
+    focus.addListener(() {
+      if (focus.hasFocus) {
+        Future.delayed(const Duration(milliseconds: 400), () {
+          if (!mounted || key.currentContext == null) return;
+          Scrollable.ensureVisible(
+            key.currentContext!,
+            alignment: 0.3, // 화면 위에서 30% 지점에 배치 → 아래 여유 공간
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+          );
+        });
+      }
+    });
+  }
+
   void _focusAndScroll(FocusNode focus, GlobalKey key) {
     focus.requestFocus();
     Future.delayed(const Duration(milliseconds: 350), () {
@@ -109,6 +151,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   }
 
   void _toggleAllConsent(bool? value) {
+    FocusScope.of(context).unfocus();
     setState(() {
       _allConsent = value ?? false;
       _termsConsent = _allConsent;
@@ -161,7 +204,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     _representativeController.dispose();
     _addressController.dispose();
     _addressDetailController.dispose();
-    _companyPhoneController.dispose();
+    _phoneAreaController.dispose();
+    _phoneMidController.dispose();
+    _phoneLastController.dispose();
     _contactNameController.dispose();
     _contactEmailController.dispose();
     _contactPhoneController.dispose();
@@ -171,7 +216,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     _businessNumberFocus.dispose();
     _representativeFocus.dispose();
     _addressDetailFocus.dispose();
-    _companyPhoneFocus.dispose();
+    _phoneAreaFocus.dispose();
+    _phoneMidFocus.dispose();
+    _phoneLastFocus.dispose();
     _contactNameFocus.dispose();
     _contactEmailFocus.dispose();
     _contactPhoneFocus.dispose();
@@ -186,8 +233,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       _focusAndScroll(_companyNameFocus, _companyNameKey);
       return false;
     }
-    if (_businessNumberController.text.replaceAll('-', '').trim().length != 10) {
-      _showError('사업자번호 10자리를 입력해주세요.');
+    final bizNum = _businessNumberController.text.replaceAll('-', '').trim();
+    if (bizNum.isNotEmpty && bizNum.length != 10) {
+      _showError('사업자번호는 10자리로 입력해주세요.');
       _focusAndScroll(_businessNumberFocus, _businessNumberKey);
       return false;
     }
@@ -281,8 +329,8 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         address: _addressController.text.trim().isNotEmpty
             ? '${_addressController.text.trim()} ${_addressDetailController.text.trim()}'.trim()
             : null,
-        phone: _companyPhoneController.text.trim().isNotEmpty
-            ? _companyPhoneController.text.trim()
+        phone: _phoneAreaController.text.trim().isNotEmpty
+            ? '${_phoneAreaController.text.trim()}-${_phoneMidController.text.trim()}-${_phoneLastController.text.trim()}'
             : null,
         contactName: _contactNameController.text.trim(),
         contactEmail: _contactEmailController.text.trim(),
@@ -456,7 +504,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             }
           },
           decoration: const InputDecoration(
-            labelText: '사업자번호 *',
+            labelText: '사업자번호',
             hintText: '123-45-67890',
             prefixIcon: Icon(Icons.badge),
             border: OutlineInputBorder(),
@@ -515,7 +563,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
           controller: _addressDetailController,
           focusNode: _addressDetailFocus,
           textInputAction: TextInputAction.next,
-          onFieldSubmitted: (_) => _focusAndScroll(_companyPhoneFocus, _companyPhoneKey),
+          onFieldSubmitted: (_) => _focusAndScroll(_phoneAreaFocus, _companyPhoneKey),
           decoration: const InputDecoration(
             labelText: '상세주소',
             hintText: '동/호수 등 상세주소 입력',
@@ -525,21 +573,100 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         ),
         const SizedBox(height: 16),
 
-        TextFormField(
+        // 회사 전화번호 3칸
+        Column(
           key: _companyPhoneKey,
-          controller: _companyPhoneController,
-          focusNode: _companyPhoneFocus,
-          keyboardType: TextInputType.text,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) {
-            _companyPhoneFocus.unfocus();
-          },
-          decoration: const InputDecoration(
-            labelText: '회사 전화번호',
-            hintText: '02-1234-5678',
-            prefixIcon: Icon(Icons.phone),
-            border: OutlineInputBorder(),
-          ),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.phone, color: Colors.grey, size: 20),
+                const SizedBox(width: 8),
+                Text('회사 전화번호', style: TextStyle(fontSize: 14, color: Colors.grey[700])),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                // 지역번호
+                SizedBox(
+                  width: 80,
+                  child: TextFormField(
+                    controller: _phoneAreaController,
+                    focusNode: _phoneAreaFocus,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    maxLength: 4,
+                    textAlign: TextAlign.center,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (v) {
+                      // 02는 2자리, 나머지는 3자리에서 자동 이동
+                      if ((v == '02') || (v.length == 3 && v != '02')) {
+                        _phoneMidFocus.requestFocus();
+                      }
+                    },
+                    decoration: const InputDecoration(
+                      hintText: '02',
+                      counterText: '',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text('-', style: TextStyle(fontSize: 20, color: Colors.grey[400])),
+                ),
+                // 중간번호
+                Expanded(
+                  child: TextFormField(
+                    controller: _phoneMidController,
+                    focusNode: _phoneMidFocus,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    maxLength: 4,
+                    textAlign: TextAlign.center,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (v) {
+                      if (v.length == 4) _phoneLastFocus.requestFocus();
+                    },
+                    decoration: const InputDecoration(
+                      hintText: '1234',
+                      counterText: '',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text('-', style: TextStyle(fontSize: 20, color: Colors.grey[400])),
+                ),
+                // 끝번호
+                Expanded(
+                  child: TextFormField(
+                    controller: _phoneLastController,
+                    focusNode: _phoneLastFocus,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    maxLength: 4,
+                    textAlign: TextAlign.center,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) {
+                      _phoneLastFocus.unfocus();
+                      _nextStep();
+                    },
+                    decoration: const InputDecoration(
+                      hintText: '5678',
+                      counterText: '',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ],
     );
@@ -596,14 +723,33 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
           key: _contactPhoneKey,
           controller: _contactPhoneController,
           focusNode: _contactPhoneFocus,
-          keyboardType: TextInputType.text,
+          keyboardType: TextInputType.phone,
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9\-]'))],
+          maxLength: 13,
           textInputAction: TextInputAction.next,
           onFieldSubmitted: (_) => _focusAndScroll(_passwordFocus, _passwordKey),
+          onChanged: (value) {
+            final digits = value.replaceAll('-', '');
+            if (digits.length > 11) return;
+            String formatted = digits;
+            if (digits.length > 3 && digits.length <= 7) {
+              formatted = '${digits.substring(0, 3)}-${digits.substring(3)}';
+            } else if (digits.length > 7) {
+              formatted = '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
+            }
+            if (formatted != value) {
+              _contactPhoneController.value = TextEditingValue(
+                text: formatted,
+                selection: TextSelection.collapsed(offset: formatted.length),
+              );
+            }
+          },
           decoration: const InputDecoration(
             labelText: '담당자 전화번호 *',
             hintText: '010-1234-5678',
             prefixIcon: Icon(Icons.phone_android),
             border: OutlineInputBorder(),
+            counterText: '',
           ),
         ),
         const SizedBox(height: 24),

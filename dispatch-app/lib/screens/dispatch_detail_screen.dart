@@ -3,17 +3,45 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:geolocator/geolocator.dart';
 import '../providers/dispatch_provider.dart';
 import '../models/dispatch.dart';
 import '../models/chat_message.dart';
+import '../services/api_service.dart';
 import 'signature_screen.dart';
 import 'chat_screen.dart';
 import 'roadview_screen.dart';
 
-class DispatchDetailScreen extends StatelessWidget {
+class DispatchDetailScreen extends StatefulWidget {
   final Dispatch dispatch;
 
   const DispatchDetailScreen({super.key, required this.dispatch});
+
+  @override
+  State<DispatchDetailScreen> createState() => _DispatchDetailScreenState();
+}
+
+class _DispatchDetailScreenState extends State<DispatchDetailScreen> {
+  final ApiService _api = ApiService();
+
+  Future<void> _departWithEta(BuildContext context, DispatchProvider provider, int id) async {
+    final success = await provider.updateStatus(id, 'depart');
+    if (success) {
+      // 출발 성공 → GPS 위치 획득 → ETA 1회 전송
+      try {
+        final position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+          timeLimit: const Duration(seconds: 10),
+        );
+        await _api.updateEta(id, position.latitude, position.longitude);
+      } catch (_) {}
+    } else if (context.mounted) {
+      final errorMsg = provider.error ?? '상태 변경에 실패했습니다';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +49,7 @@ class DispatchDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('배차 상세'),
         actions: [
-          if (dispatch.match != null)
+          if (widget.dispatch.match != null)
             IconButton(
               icon: const Icon(Icons.chat_bubble_outline),
               tooltip: '채팅',
@@ -29,7 +57,7 @@ class DispatchDetailScreen extends StatelessWidget {
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => ChatScreen(
-                      dispatchId: dispatch.id,
+                      dispatchId: widget.dispatch.id,
                       currentUserType: SenderType.DRIVER,
                     ),
                   ),
@@ -40,7 +68,7 @@ class DispatchDetailScreen extends StatelessWidget {
       ),
       body: Consumer<DispatchProvider>(
         builder: (context, provider, child) {
-          final currentDispatch = provider.currentDispatch ?? dispatch;
+          final currentDispatch = provider.currentDispatch ?? widget.dispatch;
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -105,10 +133,10 @@ class DispatchDetailScreen extends StatelessWidget {
             style: TextStyle(color: Colors.white, fontSize: 13),
             textAlign: TextAlign.center,
           ),
-          if (dispatch.preferredDriverExpiresAt != null) ...[
+          if (widget.dispatch.preferredDriverExpiresAt != null) ...[
             const SizedBox(height: 8),
             Text(
-              '만료 시간: ${DateFormat('MM/dd HH:mm').format(dispatch.preferredDriverExpiresAt!)}',
+              '만료 시간: ${DateFormat('MM/dd HH:mm').format(widget.dispatch.preferredDriverExpiresAt!)}',
               style: TextStyle(
                 color: Colors.white.withOpacity(0.9),
                 fontSize: 12,
@@ -446,7 +474,7 @@ class DispatchDetailScreen extends StatelessWidget {
       switch (dispatch.match!.status) {
         case MatchStatus.ACCEPTED:
           return ElevatedButton(
-            onPressed: loading ? null : () => _updateStatus(context, provider, dispatch.id, 'depart'),
+            onPressed: loading ? null : () => _departWithEta(context, provider, dispatch.id),
             style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
             child: loading
                 ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))

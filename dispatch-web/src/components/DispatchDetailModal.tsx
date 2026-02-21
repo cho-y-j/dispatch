@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Dispatch, DispatchStatusLabels, EquipmentTypeLabels, MatchStatus, DispatchStatus } from '../types';
-import { X, FileText, Building2, Truck, User, ChevronRight, Search, UserPlus, Camera, Pen, ExternalLink, Trash2 } from 'lucide-react';
+import { Dispatch, DispatchStatusLabels, EquipmentTypeLabels, MatchStatus, DispatchStatus, UserRole } from '../types';
+import { X, FileText, Building2, Truck, User, ChevronRight, Search, UserPlus, Camera, Pen, ExternalLink, Trash2, Navigation, RefreshCw } from 'lucide-react';
 import { adminDepartForSite, adminArriveAtSite, adminStartWork, adminCompleteWork, adminAssignDriver, adminForceSign, adminCancelDispatch } from '../api/admin';
-import { getApprovedDriversForDispatch } from '../api/dispatch';
+import { getApprovedDriversForDispatch, getEta, requestEta, EtaResponse } from '../api/dispatch';
 import { uploadWorkPhoto, deleteWorkPhoto } from '../api/workReport';
 import { signByClient } from '../api/driver';
 import dayjs from 'dayjs';
@@ -160,6 +160,41 @@ export default function DispatchDetailModal({
   const [showSignPad, setShowSignPad] = useState(false);
   const [signerName, setSignerName] = useState(dispatch.contactName || '');
   const [signLoading, setSignLoading] = useState(false);
+
+  // ETA
+  const [eta, setEta] = useState<EtaResponse | null>(null);
+  const [etaLoading, setEtaLoading] = useState(false);
+  const [etaRequesting, setEtaRequesting] = useState(false);
+  const isAdminDispatch = dispatch.staff?.role === UserRole.ADMIN;
+  const showEta = dispatch.match?.status === MatchStatus.EN_ROUTE && !isAdminDispatch;
+
+  const fetchEta = useCallback(async (fresh = false) => {
+    setEtaLoading(true);
+    try {
+      if (fresh) {
+        setEtaRequesting(true);
+        await requestEta(dispatch.id);
+        setEtaRequesting(false);
+        await new Promise(r => setTimeout(r, 5000));
+      }
+      const res = await getEta(dispatch.id);
+      if (res.success && res.data) setEta(res.data);
+    } catch { /* ignore */ }
+    setEtaLoading(false);
+    setEtaRequesting(false);
+  }, [dispatch.id]);
+
+  useEffect(() => {
+    if (showEta) fetchEta();
+  }, [showEta, fetchEta]);
+
+  const getTimeSinceUpdate = (updatedAt: string | null) => {
+    if (!updatedAt) return '';
+    const diff = Math.floor((Date.now() - new Date(updatedAt).getTime()) / 1000);
+    if (diff < 60) return '방금 갱신됨';
+    if (diff < 3600) return `${Math.floor(diff / 60)}분 전 갱신`;
+    return `${Math.floor(diff / 3600)}시간 전 갱신`;
+  };
 
   // 기사 목록 로드
   useEffect(() => {
@@ -455,6 +490,46 @@ export default function DispatchDetailModal({
               </div>
             )}
           </div>
+
+          {/* ETA 카드 */}
+          {showEta && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+                    <Navigation size={20} className="text-white" />
+                  </div>
+                  <div>
+                    {etaLoading ? (
+                      <p className="text-sm text-gray-500">{etaRequesting ? '기사에게 위치 요청 중...' : '도착 예정 시간 계산 중...'}</p>
+                    ) : eta?.durationMinutes != null ? (
+                      <>
+                        <p className="text-lg font-bold text-blue-700">
+                          약 {eta.durationMinutes}분 후 도착
+                        </p>
+                        {eta.distanceKm != null && (
+                          <p className="text-sm text-blue-600">{eta.distanceKm.toFixed(1)}km 남음</p>
+                        )}
+                        {eta.updatedAt && (
+                          <p className="text-xs text-gray-500 mt-0.5">{getTimeSinceUpdate(eta.updatedAt)}</p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-sm text-gray-500">위치 정보 없음</p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  onClick={() => fetchEta(true)}
+                  disabled={etaLoading}
+                  className="p-2 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center disabled:opacity-50"
+                  title="갱신"
+                >
+                  <RefreshCw size={20} className={etaLoading ? 'animate-spin' : ''} />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* 매칭 정보 */}
           {dispatch.match && (

@@ -229,6 +229,14 @@ public class DispatchController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    @PostMapping("/{id}/eta/request")
+    @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'ADMIN', 'HEAD_OFFICE')")
+    @Operation(summary = "기사 위치 요청", description = "기사에게 현재 위치 전송을 요청합니다 (FCM)")
+    public ResponseEntity<ApiResponse<Void>> requestEta(@PathVariable Long id) {
+        dispatchService.requestDriverLocation(id);
+        return ResponseEntity.ok(ApiResponse.success("위치 요청을 전송했습니다", null));
+    }
+
     // ========== 발주처 서명/확인 API ==========
 
     @PostMapping("/{id}/sign/company")

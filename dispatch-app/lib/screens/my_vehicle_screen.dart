@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 
@@ -56,7 +57,11 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
       }
     } catch (e) {
       setState(() {
-        _error = '장비 목록을 불러오지 못했습니다';
+        if (e is DioException && e.response?.data is Map && e.response!.data['message'] != null) {
+          _error = e.response!.data['message'];
+        } else {
+          _error = '장비 목록을 불러오지 못했습니다';
+        }
         _isLoading = false;
       });
     }
@@ -183,8 +188,12 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
                   if (context.mounted) Navigator.pop(context, true);
                 } catch (e) {
                   if (context.mounted) {
+                    String msg = isEdit ? '수정에 실패했습니다' : '등록에 실패했습니다';
+                    if (e is DioException && e.response?.data is Map && e.response!.data['message'] != null) {
+                      msg = e.response!.data['message'];
+                    }
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(isEdit ? '수정에 실패했습니다' : '등록에 실패했습니다')),
+                      SnackBar(content: Text(msg), backgroundColor: Colors.red),
                     );
                   }
                 }
@@ -236,8 +245,12 @@ class _MyVehicleScreenState extends State<MyVehicleScreen> {
         }
       } catch (e) {
         if (mounted) {
+          String msg = '삭제에 실패했습니다';
+          if (e is DioException && e.response?.data is Map && e.response!.data['message'] != null) {
+            msg = e.response!.data['message'];
+          }
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('삭제에 실패했습니다')),
+            SnackBar(content: Text(msg), backgroundColor: Colors.red),
           );
         }
       }

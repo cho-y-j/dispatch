@@ -26,7 +26,7 @@ public class Company {
     @Column(nullable = false)
     private String name;
 
-    @Column(name = "business_number", nullable = false, unique = true)
+    @Column(name = "business_number", unique = true)
     private String businessNumber;
 
     @Column(name = "business_license_image")

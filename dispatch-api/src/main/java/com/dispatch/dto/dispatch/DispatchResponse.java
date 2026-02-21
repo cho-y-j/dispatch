@@ -3,6 +3,7 @@ package com.dispatch.dto.dispatch;
 import com.dispatch.entity.DispatchMatch;
 import com.dispatch.entity.DispatchRequest;
 import com.dispatch.entity.Equipment;
+import com.dispatch.entity.User;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -72,6 +73,7 @@ public class DispatchResponse {
         private Long id;
         private String name;
         private String phone;
+        private String role;
     }
 
     @Data
@@ -115,6 +117,7 @@ public class DispatchResponse {
                         .id(request.getRequester().getId())
                         .name(request.getRequester().getName())
                         .phone(request.getRequester().getPhone())
+                        .role(request.getRequester().getRole().name())
                         .build())
                 .siteAddress(request.getSiteAddress())
                 .siteDetail(request.getSiteDetail())

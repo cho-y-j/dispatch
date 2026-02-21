@@ -289,6 +289,17 @@ public class NotificationService {
     }
 
     /**
+     * 기사에게 위치 전송 요청 (data-only FCM, 알림 표시 없이)
+     */
+    public void sendLocationRequest(Long driverId, Long dispatchId) {
+        Map<String, String> data = new HashMap<>();
+        data.put("type", "LOCATION_REQUEST");
+        data.put("dispatchId", String.valueOf(dispatchId));
+        fcmService.sendToUser(driverId, null, null, data);
+        log.info("Location request FCM sent: driverId={}, dispatchId={}", driverId, dispatchId);
+    }
+
+    /**
      * 배차 관련 FCM 데이터 생성
      */
     private Map<String, String> createDispatchData(DispatchRequest dispatch) {

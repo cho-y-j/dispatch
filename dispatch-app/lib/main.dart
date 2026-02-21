@@ -23,6 +23,13 @@ import 'config/app_config.dart';
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
   debugPrint('백그라운드 메시지 수신: ${message.messageId}');
+
+  // LOCATION_REQUEST: 백그라운드에서도 위치 전송
+  if (message.data['type'] == 'LOCATION_REQUEST') {
+    await FcmService.instance.handleBackgroundLocationRequest(message.data);
+    return;
+  }
+
   debugPrint('백그라운드 메시지 제목: ${message.notification?.title}');
   debugPrint('백그라운드 메시지 내용: ${message.notification?.body}');
 }

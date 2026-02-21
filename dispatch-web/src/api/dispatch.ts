@@ -48,3 +48,28 @@ export const searchDrivers = async (keyword: string): Promise<ApiResponse<Driver
   const response = await client.get('/drivers/search', { params: { keyword } });
   return response.data;
 };
+
+// ETA 조회
+export interface EtaResponse {
+  dispatchId: number;
+  durationSeconds: number | null;
+  durationMinutes: number | null;
+  distanceMeters: number | null;
+  distanceKm: number | null;
+  driverLatitude: number | null;
+  driverLongitude: number | null;
+  destinationLatitude: number | null;
+  destinationLongitude: number | null;
+  destinationAddress: string | null;
+  updatedAt: string | null;
+}
+
+export const getEta = async (dispatchId: number): Promise<ApiResponse<EtaResponse>> => {
+  const response = await client.get(`/dispatches/${dispatchId}/eta`);
+  return response.data;
+};
+
+export const requestEta = async (dispatchId: number): Promise<ApiResponse<void>> => {
+  const response = await client.post(`/dispatches/${dispatchId}/eta/request`);
+  return response.data;
+};
