@@ -101,7 +101,7 @@ export default function MainLayout() {
       >
         <div className="px-4 flex items-center h-[53px] border-b border-gray-200">
           <div>
-            <h1 className="text-lg font-bold text-blue-600 leading-tight">배차 시스템</h1>
+            <h1 className="text-lg font-bold text-blue-600 leading-tight">리프트온-배차</h1>
             <p className="text-xs text-gray-500 leading-tight">
               {isAdmin ? '관리자' : isHeadOffice ? '원청' : isDriver ? '기사' : '직원'} 웹
             </p>

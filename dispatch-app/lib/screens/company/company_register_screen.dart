@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +19,7 @@ class CompanyRegisterScreen extends StatefulWidget {
 
 class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
   final ApiService _apiService = ApiService();
 
   int _currentStep = 0;
@@ -34,6 +36,77 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
   bool get _requiredConsentsChecked =>
       _termsConsent && _privacyConsent && _thirdPartyConsent;
+
+  // Step 1: 회사 정보
+  final _companyNameController = TextEditingController();
+  final _businessNumberController = TextEditingController();
+  final _representativeController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _addressDetailController = TextEditingController();
+  final _companyPhoneController = TextEditingController();
+
+  // Step 1: FocusNodes
+  final _companyNameFocus = FocusNode();
+  final _businessNumberFocus = FocusNode();
+  final _representativeFocus = FocusNode();
+  final _addressDetailFocus = FocusNode();
+  final _companyPhoneFocus = FocusNode();
+
+  // Step 1: GlobalKeys
+  final _companyNameKey = GlobalKey();
+  final _businessNumberKey = GlobalKey();
+  final _representativeKey = GlobalKey();
+  final _addressKey = GlobalKey();
+  final _addressDetailKey = GlobalKey();
+  final _companyPhoneKey = GlobalKey();
+
+  // Step 2: 담당자 + 계정 정보
+  final _contactNameController = TextEditingController();
+  final _contactEmailController = TextEditingController();
+  final _contactPhoneController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+
+  // Step 2: FocusNodes
+  final _contactNameFocus = FocusNode();
+  final _contactEmailFocus = FocusNode();
+  final _contactPhoneFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  final _confirmPasswordFocus = FocusNode();
+
+  // Step 2: GlobalKeys
+  final _contactNameKey = GlobalKey();
+  final _contactEmailKey = GlobalKey();
+  final _contactPhoneKey = GlobalKey();
+  final _passwordKey = GlobalKey();
+  final _confirmPasswordKey = GlobalKey();
+  final _consentKey = GlobalKey();
+
+  void _focusAndScroll(FocusNode focus, GlobalKey key) {
+    focus.requestFocus();
+    Future.delayed(const Duration(milliseconds: 350), () {
+      if (key.currentContext != null) {
+        Scrollable.ensureVisible(
+          key.currentContext!,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+    });
+  }
+
+  void _scrollTo(GlobalKey key) {
+    Future.delayed(const Duration(milliseconds: 350), () {
+      if (key.currentContext != null) {
+        Scrollable.ensureVisible(
+          key.currentContext!,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
+  }
 
   void _toggleAllConsent(bool? value) {
     setState(() {
@@ -80,23 +153,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     );
   }
 
-  // Step 1: 회사 정보
-  final _companyNameController = TextEditingController();
-  final _businessNumberController = TextEditingController();
-  final _representativeController = TextEditingController();
-  final _addressController = TextEditingController();
-  final _addressDetailController = TextEditingController();
-  final _companyPhoneController = TextEditingController();
-
-  // Step 2: 담당자 + 계정 정보
-  final _contactNameController = TextEditingController();
-  final _contactEmailController = TextEditingController();
-  final _contactPhoneController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
-
   @override
   void dispose() {
+    _scrollController.dispose();
     _companyNameController.dispose();
     _businessNumberController.dispose();
     _representativeController.dispose();
@@ -108,20 +167,33 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     _contactPhoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _companyNameFocus.dispose();
+    _businessNumberFocus.dispose();
+    _representativeFocus.dispose();
+    _addressDetailFocus.dispose();
+    _companyPhoneFocus.dispose();
+    _contactNameFocus.dispose();
+    _contactEmailFocus.dispose();
+    _contactPhoneFocus.dispose();
+    _passwordFocus.dispose();
+    _confirmPasswordFocus.dispose();
     super.dispose();
   }
 
   bool _validateStep1() {
     if (_companyNameController.text.trim().isEmpty) {
       _showError('회사명을 입력해주세요.');
+      _focusAndScroll(_companyNameFocus, _companyNameKey);
       return false;
     }
     if (_businessNumberController.text.replaceAll('-', '').trim().length != 10) {
       _showError('사업자번호 10자리를 입력해주세요.');
+      _focusAndScroll(_businessNumberFocus, _businessNumberKey);
       return false;
     }
     if (_representativeController.text.trim().isEmpty) {
       _showError('대표자명을 입력해주세요.');
+      _focusAndScroll(_representativeFocus, _representativeKey);
       return false;
     }
     return true;
@@ -130,30 +202,37 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   bool _validateStep2() {
     if (_contactNameController.text.trim().isEmpty) {
       _showError('담당자 이름을 입력해주세요.');
+      _focusAndScroll(_contactNameFocus, _contactNameKey);
       return false;
     }
     if (_contactEmailController.text.trim().isEmpty) {
       _showError('담당자 이메일을 입력해주세요.');
+      _focusAndScroll(_contactEmailFocus, _contactEmailKey);
       return false;
     }
     if (!_contactEmailController.text.contains('@')) {
       _showError('올바른 이메일 형식이 아닙니다.');
+      _focusAndScroll(_contactEmailFocus, _contactEmailKey);
       return false;
     }
     if (_contactPhoneController.text.trim().isEmpty) {
       _showError('담당자 전화번호를 입력해주세요.');
+      _focusAndScroll(_contactPhoneFocus, _contactPhoneKey);
       return false;
     }
     if (_passwordController.text.isEmpty) {
       _showError('비밀번호를 입력해주세요.');
+      _focusAndScroll(_passwordFocus, _passwordKey);
       return false;
     }
     if (_passwordController.text != _confirmPasswordController.text) {
       _showError('비밀번호가 일치하지 않습니다.');
+      _focusAndScroll(_confirmPasswordFocus, _confirmPasswordKey);
       return false;
     }
     if (!_requiredConsentsChecked) {
       _showError('필수 약관에 모두 동의해주세요.');
+      _scrollTo(_consentKey);
       return false;
     }
     return true;
@@ -169,6 +248,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     if (_currentStep == 0) {
       if (_validateStep1()) {
         setState(() => _currentStep = 1);
+        // 스텝 전환 후 스크롤 최상단 + 첫 필드 포커스
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _scrollController.jumpTo(0);
+          _focusAndScroll(_contactNameFocus, _contactNameKey);
+        });
       }
     } else {
       if (_validateStep2()) {
@@ -180,6 +264,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   void _previousStep() {
     if (_currentStep > 0) {
       setState(() => _currentStep--);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollController.jumpTo(0);
+      });
     }
   }
 
@@ -208,7 +295,6 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       );
 
       if (response.data['success'] && mounted) {
-        // 자동 로그인 후 홈 화면으로 이동
         final authProvider = context.read<AuthProvider>();
         final loginSuccess = await authProvider.login(
           email: _contactEmailController.text.trim(),
@@ -221,7 +307,6 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
               (route) => false,
             );
           } else {
-            // 로그인 실패 시 로그인 페이지로
             _showSuccessDialog();
           }
         }
@@ -230,7 +315,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       }
     } catch (e) {
       if (mounted) {
-        _showError('회원가입 중 오류가 발생했습니다: $e');
+        String msg = '회원가입 중 오류가 발생했습니다';
+        if (e is DioException && e.response?.data is Map && e.response!.data['message'] != null) {
+          msg = e.response!.data['message'];
+        }
+        _showError(msg);
       }
     } finally {
       if (mounted) {
@@ -293,9 +382,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Form content
             Expanded(
               child: SingleChildScrollView(
+                controller: _scrollController,
                 padding: const EdgeInsets.all(24),
                 child: Form(
                   key: _formKey,
@@ -303,53 +392,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                 ),
               ),
             ),
-
-            // Navigation buttons
             _buildNavigationButtons(),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildProgressIndicator() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(2, (index) {
-          final isActive = index <= _currentStep;
-          final isCompleted = index < _currentStep;
-          return Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isActive ? Colors.orange[600] : Colors.grey[300],
-                ),
-                child: Center(
-                  child: isCompleted
-                      ? const Icon(Icons.check, color: Colors.white, size: 20)
-                      : Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            color: isActive ? Colors.white : Colors.grey[600],
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                ),
-              ),
-              if (index < 1)
-                Container(
-                  width: 60,
-                  height: 3,
-                  color: index < _currentStep ? Colors.orange[600] : Colors.grey[300],
-                ),
-            ],
-          );
-        }),
       ),
     );
   }
@@ -370,7 +415,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 24),
 
         TextFormField(
+          key: _companyNameKey,
           controller: _companyNameController,
+          focusNode: _companyNameFocus,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) => _focusAndScroll(_businessNumberFocus, _businessNumberKey),
           decoration: const InputDecoration(
             labelText: '회사명 *',
             hintText: '(주)회사명',
@@ -381,10 +430,14 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 16),
 
         TextFormField(
+          key: _businessNumberKey,
           controller: _businessNumberController,
+          focusNode: _businessNumberFocus,
           keyboardType: const TextInputType.numberWithOptions(signed: false, decimal: false),
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9\-]'))],
           maxLength: 12,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) => _focusAndScroll(_representativeFocus, _representativeKey),
           onChanged: (value) {
             final digits = value.replaceAll('-', '');
             if (digits.length > 10) return;
@@ -413,7 +466,14 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 16),
 
         TextFormField(
+          key: _representativeKey,
           controller: _representativeController,
+          focusNode: _representativeFocus,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) {
+            // 주소는 readOnly이므로 상세주소로 이동
+            _focusAndScroll(_addressDetailFocus, _addressDetailKey);
+          },
           decoration: const InputDecoration(
             labelText: '대표자명 *',
             hintText: '홍길동',
@@ -424,6 +484,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 16),
 
         TextFormField(
+          key: _addressKey,
           controller: _addressController,
           readOnly: true,
           onTap: () async {
@@ -435,6 +496,8 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
               setState(() {
                 _addressController.text = result.address;
               });
+              // 주소 선택 후 상세주소로 자동 이동
+              _focusAndScroll(_addressDetailFocus, _addressDetailKey);
             }
           },
           decoration: const InputDecoration(
@@ -448,7 +511,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 12),
 
         TextFormField(
+          key: _addressDetailKey,
           controller: _addressDetailController,
+          focusNode: _addressDetailFocus,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) => _focusAndScroll(_companyPhoneFocus, _companyPhoneKey),
           decoration: const InputDecoration(
             labelText: '상세주소',
             hintText: '동/호수 등 상세주소 입력',
@@ -459,8 +526,14 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 16),
 
         TextFormField(
+          key: _companyPhoneKey,
           controller: _companyPhoneController,
+          focusNode: _companyPhoneFocus,
           keyboardType: TextInputType.text,
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (_) {
+            _companyPhoneFocus.unfocus();
+          },
           decoration: const InputDecoration(
             labelText: '회사 전화번호',
             hintText: '02-1234-5678',
@@ -488,7 +561,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 24),
 
         TextFormField(
+          key: _contactNameKey,
           controller: _contactNameController,
+          focusNode: _contactNameFocus,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) => _focusAndScroll(_contactEmailFocus, _contactEmailKey),
           decoration: const InputDecoration(
             labelText: '담당자 이름 *',
             hintText: '김담당',
@@ -499,8 +576,12 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 16),
 
         TextFormField(
+          key: _contactEmailKey,
           controller: _contactEmailController,
+          focusNode: _contactEmailFocus,
           keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) => _focusAndScroll(_contactPhoneFocus, _contactPhoneKey),
           decoration: const InputDecoration(
             labelText: '담당자 이메일 *',
             hintText: 'contact@company.com',
@@ -512,8 +593,12 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 16),
 
         TextFormField(
+          key: _contactPhoneKey,
           controller: _contactPhoneController,
+          focusNode: _contactPhoneFocus,
           keyboardType: TextInputType.text,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) => _focusAndScroll(_passwordFocus, _passwordKey),
           decoration: const InputDecoration(
             labelText: '담당자 전화번호 *',
             hintText: '010-1234-5678',
@@ -527,8 +612,12 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 16),
 
         TextFormField(
+          key: _passwordKey,
           controller: _passwordController,
+          focusNode: _passwordFocus,
           obscureText: _obscurePassword,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) => _focusAndScroll(_confirmPasswordFocus, _confirmPasswordKey),
           decoration: InputDecoration(
             labelText: '비밀번호 *',
             hintText: '6자 이상',
@@ -543,8 +632,15 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         const SizedBox(height: 16),
 
         TextFormField(
+          key: _confirmPasswordKey,
           controller: _confirmPasswordController,
+          focusNode: _confirmPasswordFocus,
           obscureText: _obscureConfirmPassword,
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (_) {
+            _confirmPasswordFocus.unfocus();
+            _scrollTo(_consentKey);
+          },
           decoration: InputDecoration(
             labelText: '비밀번호 확인 *',
             hintText: '비밀번호 재입력',
@@ -560,6 +656,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
         // 약관 동의
         Container(
+          key: _consentKey,
           decoration: BoxDecoration(
             border: Border.all(color: Colors.grey.shade300),
             borderRadius: BorderRadius.circular(8),

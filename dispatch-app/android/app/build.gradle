@@ -54,12 +54,12 @@ android {
         defaultFlavor {
             dimension "app"
             applicationId "com.dispatch.dispatch_app"
-            resValue "string", "app_name", "배차"
+            resValue "string", "app_name", "리프트온-배차"
         }
         sk {
             dimension "app"
             applicationId "com.dispatch.sk"
-            resValue "string", "app_name", "SK 배차"
+            resValue "string", "app_name", "리프트온-SK쉴더스 배차"
         }
     }
 

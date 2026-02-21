@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -25,10 +26,9 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _selectedTime = const TimeOfDay(hour: 9, minute: 0);
   String _selectedEquipmentType = 'AERIAL_PLATFORM';
-  int? _estimatedHours;
   double? _minHeight;
-  int? _minDriverRating;
-  int? _minVehicleYear;
+  double? _minDriverRating;
+  int? _maxEquipmentAge;
   bool _isUrgent = false;
   bool _isLoading = false;
 
@@ -50,6 +50,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
 
   // 하위 옵션 상태
   int? _selectedMeter; // 고소작업대: 7, 10, 12, 15m
+  int? _selectedDays; // 고소작업대: 1~4일
   String? _selectedTonnage; // 고소작업차: "1톤 (12미터)", "2.5톤 (18미터)", "3.5톤 (23미터)", "5톤 (40미터)"
   int? _selectedHours; // 고소작업차: 1~8시간
 
@@ -84,6 +85,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
     setState(() {
       _selectedEquipmentType = value ?? 'AERIAL_PLATFORM';
       _selectedMeter = null;
+      _selectedDays = null;
       _selectedTonnage = null;
       _selectedHours = null;
       _priceController.clear();
@@ -93,13 +95,13 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
   // 단가 조회 및 자동 입력
   Future<void> _fetchPrice() async {
     try {
-      // 고소작업대: 미터 선택 시 (일수는 항상 1로 고정)
-      if (_selectedEquipmentType == 'AERIAL_PLATFORM' && _selectedMeter != null) {
+      // 고소작업대: 미터 + 일수 모두 선택 시
+      if (_selectedEquipmentType == 'AERIAL_PLATFORM' && _selectedMeter != null && _selectedDays != null) {
         final response = await _apiService.lookupPrice(
           equipmentType: 'AERIAL_PLATFORM',
           meter: _selectedMeter,
           durationType: 'DAY',
-          durationValue: 1, // 항상 1일
+          durationValue: _selectedDays!,
         );
         if (response.data['success'] == true && mounted) {
           final price = response.data['data']['basePrice'];
@@ -217,12 +219,10 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
         workTime: '${_selectedTime.hour.toString().padLeft(2, '0')}:${_selectedTime.minute.toString().padLeft(2, '0')}',
         equipmentType: _selectedEquipmentType,
         workDescription: _descriptionController.text.trim(),
-        estimatedHours: _estimatedHours,
         minHeight: _minHeight,
         price: _priceController.text.isNotEmpty ? double.tryParse(_priceController.text) : null,
         isUrgent: _isUrgent,
-        minDriverRating: _minDriverRating,
-        minVehicleYear: _minVehicleYear,
+        minDriverRating: _minDriverRating?.toInt(),
         preferredDriverId: _isPreferredDispatch && _selectedDriver != null ? _selectedDriver!['id'] as int : null,
         workCode: _workCodeController.text.trim().isNotEmpty ? _workCodeController.text.trim() : null,
       );
@@ -239,8 +239,12 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
       }
     } catch (e) {
       if (mounted) {
+        String msg = '배차 등록에 실패했습니다';
+        if (e is DioException && e.response?.data is Map && e.response!.data['message'] != null) {
+          msg = e.response!.data['message'];
+        }
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('배차 등록에 실패했습니다')),
+          SnackBar(content: Text(msg), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -270,15 +274,15 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
       _selectedDate = DateTime.now().add(const Duration(days: 1));
       _selectedTime = const TimeOfDay(hour: 9, minute: 0);
       _selectedEquipmentType = 'AERIAL_PLATFORM';
-      _estimatedHours = null;
       _minHeight = null;
       _minDriverRating = null;
-      _minVehicleYear = null;
+      _maxEquipmentAge = null;
       _isUrgent = false;
       _isPreferredDispatch = false;
       _selectedDriver = null;
       _filteredDrivers = _allDrivers;
       _selectedMeter = null;
+      _selectedDays = null;
       _selectedTonnage = null;
       _selectedHours = null;
     });
@@ -455,31 +459,64 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
             ),
             const SizedBox(height: 12),
 
-            // 고소작업대: 미터 선택
+            // 고소작업대: 미터 + 일수 선택
             if (_selectedEquipmentType == 'AERIAL_PLATFORM') ...[
-              DropdownButtonFormField<int>(
-                value: _selectedMeter,
-                decoration: const InputDecoration(
-                  labelText: '작업 높이 (m) *',
-                  prefixIcon: Icon(Icons.height),
-                  border: OutlineInputBorder(),
-                ),
-                items: [7, 10, 12, 15].map((m) {
-                  return DropdownMenuItem(
-                    value: m,
-                    child: Text('${m}m'),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() => _selectedMeter = value);
-                  _fetchPrice();
-                },
-                validator: (value) {
-                  if (_selectedEquipmentType == 'AERIAL_PLATFORM' && value == null) {
-                    return '작업 높이를 선택해주세요';
-                  }
-                  return null;
-                },
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      value: _selectedMeter,
+                      decoration: const InputDecoration(
+                        labelText: '작업 높이 *',
+                        prefixIcon: Icon(Icons.height),
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [7, 10, 12, 15].map((m) {
+                        return DropdownMenuItem(
+                          value: m,
+                          child: Text('${m}m'),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() => _selectedMeter = value);
+                        _fetchPrice();
+                      },
+                      validator: (value) {
+                        if (_selectedEquipmentType == 'AERIAL_PLATFORM' && value == null) {
+                          return '작업 높이를 선택해주세요';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      value: _selectedDays,
+                      decoration: const InputDecoration(
+                        labelText: '작업 일수 *',
+                        prefixIcon: Icon(Icons.calendar_today),
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [1, 2, 3, 4].map((d) {
+                        return DropdownMenuItem(
+                          value: d,
+                          child: Text('$d일'),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() => _selectedDays = value);
+                        _fetchPrice();
+                      },
+                      validator: (value) {
+                        if (_selectedEquipmentType == 'AERIAL_PLATFORM' && value == null) {
+                          return '작업 일수를 선택해주세요';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
             ],
@@ -546,29 +583,6 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
               const SizedBox(height: 12),
             ],
 
-            // 예상 작업 시간 (고소작업대만)
-            if (_selectedEquipmentType == 'AERIAL_PLATFORM') ...[
-              DropdownButtonFormField<int>(
-                value: _estimatedHours,
-                decoration: const InputDecoration(
-                  labelText: '예상 작업 시간',
-                  prefixIcon: Icon(Icons.timer),
-                  border: OutlineInputBorder(),
-                ),
-                items: [1, 2, 3, 4, 5, 6, 7, 8].map((hours) {
-                  return DropdownMenuItem(
-                    value: hours,
-                    child: Text('$hours시간'),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _estimatedHours = value;
-                  });
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
 
             // 담당자 정보
             Row(
@@ -626,64 +640,42 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
             const SizedBox(height: 16),
 
             // 최소 기사 별점
-            DropdownButtonFormField<int>(
+            DropdownButtonFormField<double>(
               value: _minDriverRating,
               decoration: const InputDecoration(
                 labelText: '최소 기사 별점',
                 prefixIcon: Icon(Icons.star),
                 border: OutlineInputBorder(),
               ),
-              items: [
-                const DropdownMenuItem(
-                  value: null,
-                  child: Text('제한 없음'),
-                ),
-                ...List.generate(5, (index) => index + 1).map((rating) {
-                  return DropdownMenuItem(
-                    value: rating,
-                    child: Row(
-                      children: [
-                        ...List.generate(rating, (_) => const Icon(Icons.star, size: 16, color: Colors.amber)),
-                        const SizedBox(width: 4),
-                        Text('$rating점 이상'),
-                      ],
-                    ),
-                  );
-                }),
+              items: const [
+                DropdownMenuItem<double>(value: null, child: Text('무관')),
+                DropdownMenuItem<double>(value: 3.0, child: Text('3.0점 이상')),
+                DropdownMenuItem<double>(value: 3.5, child: Text('3.5점 이상')),
+                DropdownMenuItem<double>(value: 4.0, child: Text('4.0점 이상')),
+                DropdownMenuItem<double>(value: 4.5, child: Text('4.5점 이상')),
               ],
               onChanged: (value) {
-                setState(() {
-                  _minDriverRating = value;
-                });
+                setState(() => _minDriverRating = value);
               },
             ),
             const SizedBox(height: 16),
 
-            // 최소 차량 연식
+            // 장비 연식 제한
             DropdownButtonFormField<int>(
-              value: _minVehicleYear,
+              value: _maxEquipmentAge,
               decoration: const InputDecoration(
-                labelText: '최소 차량 연식',
+                labelText: '장비 연식 제한',
                 prefixIcon: Icon(Icons.directions_car),
                 border: OutlineInputBorder(),
               ),
-              items: [
-                const DropdownMenuItem(
-                  value: null,
-                  child: Text('제한 없음'),
-                ),
-                ...List.generate(6, (index) {
-                  final year = 2020 + index;
-                  return DropdownMenuItem(
-                    value: year,
-                    child: Text('$year년식 이상'),
-                  );
-                }),
+              items: const [
+                DropdownMenuItem<int>(value: null, child: Text('무관')),
+                DropdownMenuItem<int>(value: 3, child: Text('3년 이내')),
+                DropdownMenuItem<int>(value: 5, child: Text('5년 이내')),
+                DropdownMenuItem<int>(value: 10, child: Text('10년 이내')),
               ],
               onChanged: (value) {
-                setState(() {
-                  _minVehicleYear = value;
-                });
+                setState(() => _maxEquipmentAge = value);
               },
             ),
             const SizedBox(height: 16),

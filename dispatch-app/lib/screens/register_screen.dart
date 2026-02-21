@@ -13,11 +13,27 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
+
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  final _confirmPasswordFocus = FocusNode();
+  final _nameFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+
+  final _emailKey = GlobalKey();
+  final _passwordKey = GlobalKey();
+  final _confirmPasswordKey = GlobalKey();
+  final _nameKey = GlobalKey();
+  final _phoneKey = GlobalKey();
+  final _consentKey = GlobalKey();
+
   bool _obscurePassword = true;
   bool _allConsent = false;
   bool _termsConsent = false;
@@ -46,13 +62,45 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
   }
 
+  void _focusAndScroll(FocusNode focus, GlobalKey key) {
+    focus.requestFocus();
+    Future.delayed(const Duration(milliseconds: 350), () {
+      if (key.currentContext != null) {
+        Scrollable.ensureVisible(
+          key.currentContext!,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+    });
+  }
+
+  void _scrollTo(GlobalKey key) {
+    Future.delayed(const Duration(milliseconds: 350), () {
+      if (key.currentContext != null) {
+        Scrollable.ensureVisible(
+          key.currentContext!,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _scrollController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _nameController.dispose();
     _phoneController.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
+    _confirmPasswordFocus.dispose();
+    _nameFocus.dispose();
+    _phoneFocus.dispose();
     super.dispose();
   }
 
@@ -63,6 +111,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('필수 약관에 모두 동의해주세요')),
       );
+      _scrollTo(_consentKey);
       return;
     }
 
@@ -128,6 +177,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
+          controller: _scrollController,
           padding: const EdgeInsets.all(24),
           child: Form(
             key: _formKey,
@@ -136,8 +186,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
               children: [
                 // 이메일
                 TextFormField(
+                  key: _emailKey,
                   controller: _emailController,
+                  focusNode: _emailFocus,
                   keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _focusAndScroll(_passwordFocus, _passwordKey),
                   decoration: const InputDecoration(
                     labelText: '이메일',
                     prefixIcon: Icon(Icons.email),
@@ -157,8 +211,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 // 비밀번호
                 TextFormField(
+                  key: _passwordKey,
                   controller: _passwordController,
+                  focusNode: _passwordFocus,
                   obscureText: _obscurePassword,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _focusAndScroll(_confirmPasswordFocus, _confirmPasswordKey),
                   decoration: InputDecoration(
                     labelText: '비밀번호',
                     prefixIcon: const Icon(Icons.lock),
@@ -183,8 +241,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 // 비밀번호 확인
                 TextFormField(
+                  key: _confirmPasswordKey,
                   controller: _confirmPasswordController,
+                  focusNode: _confirmPasswordFocus,
                   obscureText: true,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _focusAndScroll(_nameFocus, _nameKey),
                   decoration: const InputDecoration(
                     labelText: '비밀번호 확인',
                     prefixIcon: Icon(Icons.lock_outline),
@@ -201,7 +263,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 // 이름
                 TextFormField(
+                  key: _nameKey,
                   controller: _nameController,
+                  focusNode: _nameFocus,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _focusAndScroll(_phoneFocus, _phoneKey),
                   decoration: const InputDecoration(
                     labelText: '이름',
                     prefixIcon: Icon(Icons.person),
@@ -218,8 +284,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 // 전화번호
                 TextFormField(
+                  key: _phoneKey,
                   controller: _phoneController,
+                  focusNode: _phoneFocus,
                   keyboardType: TextInputType.text,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) {
+                    _phoneFocus.unfocus();
+                    _scrollTo(_consentKey);
+                  },
                   decoration: const InputDecoration(
                     labelText: '전화번호',
                     prefixIcon: Icon(Icons.phone),
@@ -237,6 +310,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 // 약관 동의
                 Container(
+                  key: _consentKey,
                   decoration: BoxDecoration(
                     border: Border.all(color: Colors.grey.shade300),
                     borderRadius: BorderRadius.circular(8),

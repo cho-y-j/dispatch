@@ -23,12 +23,12 @@ class AppConfig {
   );
 
   // 앱 이름
-  static String get appName => isSk ? '리프트온-업체용' : '리프트온';
+  static String get appName => isSk ? '리프트온-SK쉴더스 배차' : '리프트온-배차';
 
   // 테마 색상
   static Color get primaryColor => isSk ? const Color(0xFFE4002B) : Colors.blue;
   static Color get primaryColorDark => isSk ? const Color(0xFFB3001E) : Colors.blue.shade700;
 
   // 로고/브랜딩
-  static String get logoText => isSk ? 'SK 배차 시스템' : '배차 시스템';
+  static String get logoText => isSk ? '리프트온-SK쉴더스 배차' : '리프트온-배차';
 }

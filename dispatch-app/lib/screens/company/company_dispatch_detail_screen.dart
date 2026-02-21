@@ -269,7 +269,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                     label: '일시',
                     value: '${_dispatch!['workDate'] ?? '-'} ${_dispatch!['workTime'] ?? ''}',
                   ),
-                  _InfoRow(icon: Icons.construction, label: '장비', value: _dispatch!['equipmentType'] ?? '-'),
+                  _InfoRow(icon: Icons.construction, label: '장비', value: _dispatch!['equipmentTypeName'] ?? _equipmentTypeName(_dispatch!['equipmentType']) ?? '-'),
                   if (_dispatch!['workDescription'] != null)
                     _InfoRow(icon: Icons.description, label: '작업내용', value: _dispatch!['workDescription']),
                 ],
@@ -500,7 +500,7 @@ class _StatusCard extends StatelessWidget {
         description = _getMatchStatusDescription(matchStatus);
         break;
       case 'COMPLETED':
-        color = Colors.grey;
+        color = Colors.green;
         icon = Icons.check_circle;
         text = '완료';
         description = '작업이 완료되었습니다';
@@ -550,6 +550,11 @@ class _StatusCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String? _equipmentTypeName(String? type) {
+    const map = {'HIGH_LIFT_TRUCK': '고소작업차', 'AERIAL_PLATFORM': '고소작업대'};
+    return type == null ? null : map[type];
   }
 
   String _getMatchStatusDescription(String? matchStatus) {

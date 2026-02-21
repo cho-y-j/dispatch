@@ -8,6 +8,8 @@ import '../services/api_service.dart';
 import '../services/dispatch_filter_service.dart';
 import 'dispatch_detail_screen.dart';
 import 'driver_preferences_screen.dart';
+import 'my_vehicle_screen.dart';
+import 'driver_registration_screen.dart';
 
 class DispatchListScreen extends StatefulWidget {
   const DispatchListScreen({super.key});
@@ -20,13 +22,54 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
   final ApiService _api = ApiService();
   FilterParams? _filterParams;
 
+  // 게이트 상태
+  bool _gateLoading = true;
+  int _equipmentCount = 0;
+  bool _hasDriver = false; // 기사 등록(서류 제출) 여부
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<DispatchProvider>().loadAvailableDispatches();
-      _loadPreferences();
+      _checkGate();
     });
+  }
+
+  Future<void> _checkGate() async {
+    setState(() => _gateLoading = true);
+    try {
+      final results = await Future.wait([
+        _api.getMyEquipments(),
+        _api.getDriverInfo(),
+      ]);
+
+      final equipRes = results[0];
+      final driverRes = results[1];
+
+      if (mounted) {
+        final eqList = equipRes.data['success'] == true ? (equipRes.data['data'] as List?) : null;
+        final hasDriver = driverRes.data['success'] == true && driverRes.data['data'] != null;
+
+        setState(() {
+          _equipmentCount = eqList?.length ?? 0;
+          _hasDriver = hasDriver;
+          _gateLoading = false;
+        });
+
+        // 게이트 통과 시 배차 목록 로드
+        if (_equipmentCount > 0) {
+          context.read<DispatchProvider>().loadAvailableDispatches();
+          _loadPreferences();
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _gateLoading = false);
+        // 게이트 확인 실패 시 일단 배차 목록 로드 시도
+        context.read<DispatchProvider>().loadAvailableDispatches();
+        _loadPreferences();
+      }
+    }
   }
 
   Future<void> _loadPreferences() async {
@@ -43,8 +86,7 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
   }
 
   Future<void> _refresh() async {
-    await context.read<DispatchProvider>().loadAvailableDispatches();
-    await _loadPreferences();
+    await _checkGate();
   }
 
   Future<void> _openFilterSettings() async {
@@ -74,29 +116,14 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
 
-    if (user != null && user.isPending) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.hourglass_empty, size: 64, color: Colors.orange),
-              SizedBox(height: 16),
-              Text(
-                '승인 대기 중',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              SizedBox(height: 8),
-              Text(
-                '기사 등록 및 서류 제출 후\n관리자 승인을 기다려주세요.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey),
-              ),
-            ],
-          ),
-        ),
-      );
+    // 게이트 로딩 중
+    if (_gateLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // 장비 미등록 게이트
+    if (_equipmentCount == 0) {
+      return _buildGateScreen();
     }
 
     return Consumer<DispatchProvider>(
@@ -280,6 +307,162 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
     }
 
     return parts.isEmpty ? '필터 설정됨' : parts.join(' · ');
+  }
+
+  Widget _buildGateScreen() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.construction,
+            size: 80,
+            color: Colors.blue,
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            '배차를 받으려면\n아래 준비가 필요합니다',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 40),
+
+          // 1. 장비 등록
+          _GateStepCard(
+            step: 1,
+            title: '내 장비 등록하기',
+            subtitle: '보유 장비를 등록해주세요',
+            icon: Icons.local_shipping,
+            completed: _equipmentCount > 0,
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MyVehicleScreen()),
+              );
+              _checkGate();
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // 2. 서류 제출
+          _GateStepCard(
+            step: 2,
+            title: '서류 제출하기',
+            subtitle: '운전면허증, 자격증 등을 제출해주세요',
+            icon: Icons.description,
+            completed: _hasDriver,
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const DriverRegistrationScreen()),
+              );
+              _checkGate();
+            },
+          ),
+          const SizedBox(height: 32),
+
+          Text(
+            '장비를 등록하면 배차 목록을 볼 수 있습니다',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey.shade600,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GateStepCard extends StatelessWidget {
+  final int step;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool completed;
+  final VoidCallback onTap;
+
+  const _GateStepCard({
+    required this.step,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.completed,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: completed ? Colors.green.shade50 : Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      elevation: completed ? 0 : 2,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: completed ? Colors.green.shade300 : Colors.grey.shade200,
+              width: completed ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: completed ? Colors.green : Colors.blue,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  completed ? Icons.check : icon,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: completed ? Colors.green.shade700 : Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      completed ? '완료' : subtitle,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: completed ? Colors.green.shade600 : Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                completed ? Icons.check_circle : Icons.chevron_right,
+                color: completed ? Colors.green : Colors.grey,
+                size: 28,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

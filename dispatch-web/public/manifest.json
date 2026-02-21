@@ -1,6 +1,6 @@
 {
-  "name": "배차 관리 시스템",
-  "short_name": "배차관리",
+  "name": "리프트온-배차",
+  "short_name": "리프트온",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#2563eb",

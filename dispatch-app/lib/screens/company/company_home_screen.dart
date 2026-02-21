@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
 import '../../providers/auth_provider.dart';
-import '../login_screen.dart';
 import 'company_dispatch_list_screen.dart';
 import 'company_create_dispatch_screen.dart';
 import 'company_profile_screen.dart';
@@ -72,10 +71,6 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                 ],
               ),
             ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => _showLogoutDialog(context),
-          ),
         ],
       ),
       body: _screens[_currentIndex],
@@ -128,35 +123,5 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
               ],
       ),
     );
-  }
-
-  Future<void> _showLogoutDialog(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('로그아웃'),
-        content: const Text('로그아웃 하시겠습니까?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('로그아웃'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      await context.read<AuthProvider>().logout();
-      if (mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
-        );
-      }
-    }
   }
 }

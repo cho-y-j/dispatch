@@ -329,7 +329,6 @@ class ApiService {
     double? price,
     bool isUrgent = false,
     int? minDriverRating,
-    int? minVehicleYear,
     int? preferredDriverId,
     String? workCode,
   }) {
@@ -347,7 +346,6 @@ class ApiService {
       if (price != null) 'price': price,
       'isUrgent': isUrgent,
       if (minDriverRating != null) 'minDriverRating': minDriverRating,
-      if (minVehicleYear != null) 'minVehicleYear': minVehicleYear,
       if (preferredDriverId != null) 'preferredDriverId': preferredDriverId,
       if (workCode != null && workCode.isNotEmpty) 'workCode': workCode,
     });

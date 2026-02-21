@@ -543,6 +543,11 @@ class _DispatchCard extends StatelessWidget {
     required this.onTap,
   });
 
+  static String? _equipmentTypeName(String? type) {
+    const map = {'HIGH_LIFT_TRUCK': '고소작업차', 'AERIAL_PLATFORM': '고소작업대'};
+    return type == null ? null : map[type];
+  }
+
   Color _getStatusColor(String status, String? matchStatus) {
     if (matchStatus != null) {
       switch (matchStatus) {
@@ -568,7 +573,7 @@ class _DispatchCard extends StatelessWidget {
       case 'IN_PROGRESS':
         return Colors.green;
       case 'COMPLETED':
-        return Colors.grey;
+        return Colors.green;
       case 'CANCELLED':
         return Colors.red;
       default:
@@ -623,7 +628,7 @@ class _DispatchCard extends StatelessWidget {
     final dateStr = dispatch['workDate'] ?? '';
     final timeStr = dispatch['workTime'] ?? '';
     final address = dispatch['siteAddress'] ?? '';
-    final equipmentType = dispatch['equipmentType'] ?? '';
+    final equipmentType = dispatch['equipmentTypeName'] ?? _equipmentTypeName(dispatch['equipmentType']) ?? '';
     final needsSignature = matchStatus == 'COMPLETED';
     final price = dispatch['price'];
 

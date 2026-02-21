@@ -537,7 +537,7 @@ class DispatchDetailScreen extends StatelessWidget {
       case DispatchStatus.IN_PROGRESS:
         return Colors.orange;
       case DispatchStatus.COMPLETED:
-        return Colors.grey;
+        return Colors.green;
       case DispatchStatus.CANCELLED:
         return Colors.red;
     }
@@ -562,11 +562,18 @@ class DispatchDetailScreen extends StatelessWidget {
 
     if (confirmed == true) {
       final success = await provider.rejectPreferredDispatch(id);
-      if (success && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('지정 배차를 거절했습니다. 다른 기사들에게 공개됩니다.')),
-        );
-        Navigator.of(context).pop();
+      if (context.mounted) {
+        if (success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('지정 배차를 거절했습니다. 다른 기사들에게 공개됩니다.')),
+          );
+          Navigator.of(context).pop();
+        } else {
+          final errorMsg = provider.error ?? '지정 배차 거절에 실패했습니다';
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
+          );
+        }
       }
     }
   }
@@ -607,7 +614,13 @@ class DispatchDetailScreen extends StatelessWidget {
   }
 
   Future<void> _updateStatus(BuildContext context, DispatchProvider provider, int id, String action) async {
-    await provider.updateStatus(id, action);
+    final success = await provider.updateStatus(id, action);
+    if (!success && context.mounted) {
+      final errorMsg = provider.error ?? '상태 변경에 실패했습니다';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
+      );
+    }
   }
 
   void _goToSignature(BuildContext context, Dispatch dispatch) {
