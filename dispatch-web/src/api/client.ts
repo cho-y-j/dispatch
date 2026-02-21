@@ -27,7 +27,11 @@ client.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // 로그인/회원가입 요청은 토큰 리프레시 시도하지 않음
+    const authPaths = ['/auth/login', '/auth/register', '/auth/refresh'];
+    const isAuthRequest = authPaths.some(path => originalRequest?.url?.includes(path));
+
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthRequest) {
       originalRequest._retry = true;
 
       const refreshToken = localStorage.getItem('refreshToken');

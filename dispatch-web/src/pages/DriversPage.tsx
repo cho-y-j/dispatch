@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade, createDriver, CreateDriverRequest } from '../api/admin';
+import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade, createDriver, CreateDriverRequest, addEquipmentForDriver, deleteEquipmentForDriver } from '../api/admin';
 import { Driver, VerificationStatus, EquipmentTypeLabels, DriverGrade, DriverGradeLabels } from '../types';
-import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Search, Plus, Copy } from 'lucide-react';
+import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Search, Plus, Copy, Truck, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
 import dayjs from 'dayjs';
 
 type TabType = 'all' | 'pending';
@@ -214,6 +214,7 @@ export default function DriversPage() {
               onApprove={() => handleApprove(driver.id)}
               onReject={() => handleReject(driver.id)}
               processing={processingId === driver.id}
+              onRefresh={fetchDrivers}
             />
           ))}
         </div>
@@ -237,6 +238,7 @@ export default function DriversPage() {
                   driver={driver}
                   onGradeChange={() => handleGradeChange(driver)}
                   onViewDetail={() => handleViewDetail(driver)}
+                  onRefresh={fetchDrivers}
                 />
               ))}
             </tbody>
@@ -273,10 +275,12 @@ function DriverRow({
   driver,
   onGradeChange,
   onViewDetail,
+  onRefresh,
 }: {
   driver: Driver;
   onGradeChange: () => void;
   onViewDetail: () => void;
+  onRefresh: () => void;
 }) {
   const getGradeStyle = (grade?: DriverGrade) => {
     switch (grade) {
@@ -322,12 +326,13 @@ function DriverRow({
         </div>
       </td>
       <td className="px-6 py-4">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1 items-center">
           {driver.equipments?.map((eq, idx) => (
             <span key={idx} className="px-2 py-0.5 bg-gray-100 text-gray-700 text-xs rounded">
               {EquipmentTypeLabels[eq.type]}
             </span>
           ))}
+          <InlineEquipmentAdd driverId={driver.id} onAdded={onRefresh} />
         </div>
       </td>
       <td className="px-6 py-4 whitespace-nowrap">
@@ -374,11 +379,13 @@ function PendingDriverCard({
   onApprove,
   onReject,
   processing,
+  onRefresh,
 }: {
   driver: Driver;
   onApprove: () => void;
   onReject: () => void;
   processing: boolean;
+  onRefresh: () => void;
 }) {
   const handleCardClick = () => {
     const width = 900;
@@ -438,20 +445,9 @@ function PendingDriverCard({
             </div>
           </div>
 
-          {driver.equipments && driver.equipments.length > 0 && (
-            <div className="pt-3 border-t space-y-2">
-              <h4 className="font-medium text-sm text-gray-700">보유 장비</h4>
-              <div className="flex flex-wrap gap-2">
-                {driver.equipments.map((eq, idx) => (
-                  <span key={idx} className="px-3 py-1 bg-gray-100 rounded-full text-sm">
-                    {EquipmentTypeLabels[eq.type]}
-                    {eq.model && ` - ${eq.model}`}
-                    {eq.vehicleNumber && ` (${eq.vehicleNumber})`}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="pt-3 border-t space-y-2">
+            <EquipmentManager driver={driver} onRefresh={onRefresh} />
+          </div>
 
           <div className="pt-3 border-t">
             <span
@@ -850,6 +846,171 @@ function CreateDriverModal({
           </form>
         )}
       </div>
+    </div>
+  );
+}
+
+// 승인 대기 카드용 장비 관리 (토글 방식)
+function EquipmentManager({ driver, onRefresh }: { driver: Driver; onRefresh: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [eqType, setEqType] = useState('AERIAL_PLATFORM');
+  const [model, setModel] = useState('');
+  const [tonnage, setTonnage] = useState('');
+  const [maxHeight, setMaxHeight] = useState('');
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleAdd = async () => {
+    setLoading(true);
+    try {
+      const res = await addEquipmentForDriver(driver.id, {
+        type: eqType,
+        model: model || undefined,
+        tonnage: tonnage || undefined,
+        maxHeight: maxHeight ? parseFloat(maxHeight) : undefined,
+        vehicleNumber: vehicleNumber || undefined,
+      });
+      if (res.success) {
+        setAdding(false);
+        setModel(''); setTonnage(''); setMaxHeight(''); setVehicleNumber('');
+        onRefresh();
+      }
+    } catch { alert('장비 추가 실패'); }
+    finally { setLoading(false); }
+  };
+
+  const handleDelete = async (eqId: number) => {
+    if (!confirm('이 장비를 삭제하시겠습니까?')) return;
+    try {
+      await deleteEquipmentForDriver(driver.id, eqId);
+      onRefresh();
+    } catch { alert('장비 삭제 실패'); }
+  };
+
+  return (
+    <div>
+      <button
+        onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
+        className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-blue-600"
+      >
+        <Truck size={16} />
+        보유 장비 ({driver.equipments?.length || 0})
+        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      </button>
+
+      {open && (
+        <div className="mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
+          {driver.equipments?.map((eq) => (
+            <div key={eq.id} className="flex items-center justify-between bg-gray-50 rounded px-3 py-1.5">
+              <span className="text-sm">
+                {EquipmentTypeLabels[eq.type]}
+                {eq.model && ` - ${eq.model}`}
+                {eq.tonnage && ` (${eq.tonnage})`}
+                {eq.vehicleNumber && ` [${eq.vehicleNumber}]`}
+              </span>
+              <button onClick={() => handleDelete(eq.id)} className="text-red-400 hover:text-red-600">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+
+          {!adding ? (
+            <button
+              onClick={() => setAdding(true)}
+              className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800"
+            >
+              <Plus size={14} /> 장비 추가
+            </button>
+          ) : (
+            <div className="bg-blue-50 rounded-lg p-3 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <select value={eqType} onChange={(e) => setEqType(e.target.value)}
+                  className="text-sm border rounded px-2 py-1.5">
+                  <option value="AERIAL_PLATFORM">고소작업대</option>
+                  <option value="HIGH_LIFT_TRUCK">고소작업차</option>
+                  <option value="SCISSOR_LIFT">시저리프트</option>
+                  <option value="BOOM_LIFT">붐리프트</option>
+                  <option value="LADDER_TRUCK">사다리차</option>
+                  <option value="CRANE">크레인</option>
+                  <option value="FORKLIFT">지게차</option>
+                </select>
+                <input placeholder="차량번호" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)}
+                  className="text-sm border rounded px-2 py-1.5" />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <input placeholder="모델명" value={model} onChange={(e) => setModel(e.target.value)}
+                  className="text-sm border rounded px-2 py-1.5" />
+                <input placeholder="톤수" value={tonnage} onChange={(e) => setTonnage(e.target.value)}
+                  className="text-sm border rounded px-2 py-1.5" />
+                <input placeholder="최대높이(m)" value={maxHeight} onChange={(e) => setMaxHeight(e.target.value)}
+                  className="text-sm border rounded px-2 py-1.5" type="number" />
+              </div>
+              <div className="flex gap-2">
+                <button onClick={handleAdd} disabled={loading}
+                  className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50">
+                  {loading ? '추가 중...' : '추가'}
+                </button>
+                <button onClick={() => setAdding(false)}
+                  className="px-3 py-1 border text-sm rounded text-gray-600 hover:bg-gray-50">
+                  취소
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// 전체 기사 테이블용 인라인 장비 추가 버튼
+function InlineEquipmentAdd({ driverId, onAdded }: { driverId: number; onAdded: () => void }) {
+  const [show, setShow] = useState(false);
+  const [eqType, setEqType] = useState('AERIAL_PLATFORM');
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleAdd = async () => {
+    setLoading(true);
+    try {
+      const res = await addEquipmentForDriver(driverId, { type: eqType, vehicleNumber: vehicleNumber || undefined });
+      if (res.success) {
+        setShow(false);
+        setVehicleNumber('');
+        onAdded();
+      }
+    } catch { alert('장비 추가 실패'); }
+    finally { setLoading(false); }
+  };
+
+  if (!show) {
+    return (
+      <button onClick={(e) => { e.stopPropagation(); setShow(true); }}
+        className="p-0.5 text-gray-400 hover:text-blue-600 rounded" title="장비 추가">
+        <Plus size={14} />
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+      <select value={eqType} onChange={(e) => setEqType(e.target.value)}
+        className="text-xs border rounded px-1 py-0.5">
+        <option value="AERIAL_PLATFORM">고소작업대</option>
+        <option value="HIGH_LIFT_TRUCK">고소작업차</option>
+        <option value="SCISSOR_LIFT">시저리프트</option>
+        <option value="BOOM_LIFT">붐리프트</option>
+      </select>
+      <input placeholder="차량번호" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)}
+        className="text-xs border rounded px-1 py-0.5 w-24" />
+      <button onClick={handleAdd} disabled={loading}
+        className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded disabled:opacity-50">
+        {loading ? '...' : '추가'}
+      </button>
+      <button onClick={() => setShow(false)} className="text-xs text-gray-400 hover:text-gray-600">
+        <X size={12} />
+      </button>
     </div>
   );
 }

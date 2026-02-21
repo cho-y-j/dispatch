@@ -442,7 +442,23 @@ public class DispatchService {
             match.setWorkNotes(request.getWorkNotes());
         }
 
-        log.info("Driver signed: dispatchId={}", dispatchId);
+        // 기사 서명만으로 SIGNED 전환 (현장 담당자 서명 제거)
+        match.setStatus(DispatchMatch.MatchStatus.SIGNED);
+        match.getRequest().setStatus(DispatchRequest.DispatchStatus.COMPLETED);
+
+        log.info("Driver signed, dispatch completed: dispatchId={}", dispatchId);
+
+        // 완료 알림 전송
+        notificationService.notifyDispatchCompleted(match.getRequest());
+
+        // 작업 확인서 PDF 생성
+        try {
+            String pdfUrl = pdfGenerationService.generateWorkReport(match);
+            match.setWorkReportUrl(pdfUrl);
+            log.info("Work report generated: dispatchId={}, url={}", dispatchId, pdfUrl);
+        } catch (Exception e) {
+            log.error("Failed to generate work report PDF: dispatchId={}, error={}", dispatchId, e.getMessage());
+        }
 
         return DispatchResponse.from(match.getRequest(), match);
     }

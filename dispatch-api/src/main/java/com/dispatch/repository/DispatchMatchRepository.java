@@ -51,4 +51,11 @@ public interface DispatchMatchRepository extends JpaRepository<DispatchMatch, Lo
 
     @Query("SELECT m FROM DispatchMatch m WHERE m.status IN :statuses ORDER BY m.completedAt DESC")
     List<DispatchMatch> findByStatusInOrderByCompletedAtDesc(@Param("statuses") List<DispatchMatch.MatchStatus> statuses);
+
+    // 회사별 기사(DriverGroup) 작업 횟수 카운트
+    @Query("SELECT m.driverGroup.id, COUNT(m) FROM DispatchMatch m " +
+           "WHERE m.request.company.id = :companyId " +
+           "AND m.status IN ('COMPLETED', 'SIGNED') " +
+           "GROUP BY m.driverGroup.id")
+    List<Object[]> countCompletedByCompanyGroupByDriverGroup(@Param("companyId") Long companyId);
 }

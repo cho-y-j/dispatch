@@ -733,14 +733,34 @@ class _WorkPhotoSectionState extends State<_WorkPhotoSection> {
               const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.hourglass_empty, color: Colors.orange),
+                  Icon(Icons.edit_note, color: Colors.orange),
                   SizedBox(width: 8),
-                  Text('서명 대기 중', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                  Text('작업 완료', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 4),
               const Center(
-                child: Text('발주처에서 최종 확인 서명을 진행합니다.', style: TextStyle(color: Colors.orange, fontSize: 12)),
+                child: Text('사진을 촬영하고 서명을 진행해주세요.', style: TextStyle(color: Colors.orange, fontSize: 12)),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => SignatureScreen(dispatch: widget.dispatch),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.draw, color: Colors.white),
+                  label: const Text('서명하기', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
               ),
               const Divider(height: 20),
               Row(

@@ -653,8 +653,9 @@ class _DispatchCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: _getStatusColor(status, matchStatus).withValues(alpha: 0.1),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: _getStatusColor(status, matchStatus).withValues(alpha: 0.3)),
                     ),
                     child: Text(
                       _getStatusText(status, matchStatus),
@@ -669,8 +670,9 @@ class _DispatchCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.grey[100],
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: Colors.grey[300]!),
                     ),
                     child: Text(equipmentType, style: TextStyle(color: Colors.grey[700], fontSize: 11)),
                   ),

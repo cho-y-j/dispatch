@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { MapPin, Clock, Phone, MessageCircle, Camera, X, ChevronRight } from 'lucide-react';
 import {
   getDriverHistory, departForSite, arriveAtSite, startWork, completeWork,
-  signByClient, uploadWorkPhoto, deleteWorkPhoto, updateWorkDetails,
+  signByDriver, uploadWorkPhoto, deleteWorkPhoto, updateWorkDetails,
 } from '../../api/driver';
 import { Dispatch, MatchStatus } from '../../types';
 import SignaturePad from '../../components/driver/SignaturePad';
@@ -38,7 +38,6 @@ export default function DriverMyDispatchesPage() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [signatureModal, setSignatureModal] = useState<Dispatch | null>(null);
-  const [clientName, setClientName] = useState('');
   const [photoUploading, setPhotoUploading] = useState(false);
 
   const fetchDispatches = useCallback(async () => {
@@ -130,17 +129,13 @@ export default function DriverMyDispatchesPage() {
     } catch { alert('삭제 실패'); }
   };
 
-  const handleClientSign = async (base64: string) => {
-    if (!signatureModal || !clientName.trim()) {
-      alert('현장 담당자 이름을 입력해주세요.');
-      return;
-    }
+  const handleDriverSign = async (base64: string) => {
+    if (!signatureModal) return;
     try {
-      const res = await signByClient(signatureModal.id, { signature: base64, clientName: clientName.trim() });
+      const res = await signByDriver(signatureModal.id, { signature: base64 });
       if (res.success) {
         alert('서명이 완료되었습니다.');
         setSignatureModal(null);
-        setClientName('');
         fetchDispatches();
       } else {
         alert(res.message || '서명 실패');
@@ -290,10 +285,10 @@ export default function DriverMyDispatchesPage() {
                       )}
                       {ms === 'COMPLETED' && (
                         <button
-                          onClick={() => { setSignatureModal(dispatch); setClientName(''); }}
+                          onClick={() => setSignatureModal(dispatch)}
                           className="flex-1 py-2.5 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700"
                         >
-                          현장 담당자 서명
+                          서명하기
                         </button>
                       )}
                     </div>
@@ -310,20 +305,10 @@ export default function DriverMyDispatchesPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold">현장 담당자 서명</h3>
+              <h3 className="text-lg font-bold">기사 서명</h3>
               <button onClick={() => setSignatureModal(null)} className="p-1 text-gray-400 hover:text-gray-600"><X size={20} /></button>
             </div>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">담당자 이름</label>
-              <input
-                type="text"
-                value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
-                placeholder="현장 담당자 이름"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-              />
-            </div>
-            <SignaturePad onSave={handleClientSign} />
+            <SignaturePad onSave={handleDriverSign} />
           </div>
         </div>
       )}

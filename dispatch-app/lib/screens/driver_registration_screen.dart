@@ -9,6 +9,7 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:path_provider/path_provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import '../widgets/document_camera_screen.dart';
 
 class DriverRegistrationScreen extends StatefulWidget {
   const DriverRegistrationScreen({super.key});
@@ -364,7 +365,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
     }
   }
 
-  void _showFilePickerOptions(Function(File) onPicked, {bool ocrSupported = true}) {
+  void _showFilePickerOptions(Function(File) onPicked, {bool ocrSupported = true, String? documentType}) {
     showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
@@ -375,7 +376,11 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
               title: const Text('카메라로 촬영'),
               onTap: () {
                 Navigator.pop(context);
-                _pickImage(ImageSource.camera, onPicked);
+                if (documentType != null && const ['LICENSE', 'CARGO'].contains(documentType)) {
+                  _pickWithDocumentCamera(documentType!, onPicked);
+                } else {
+                  _pickImage(ImageSource.camera, onPicked);
+                }
               },
             ),
             ListTile(
@@ -399,6 +404,22 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _pickWithDocumentCamera(String docType, Function(File) onPicked) async {
+    final label = docType == 'LICENSE' ? '운전면허증' : '화물운송자격증';
+    final File? result = await Navigator.push<File>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DocumentCameraScreen(
+          documentType: docType,
+          label: label,
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      _showImagePreview(result, onPicked);
+    }
   }
 
   // ========== Step 1: 사업자등록증 OCR/검증 ==========
@@ -1351,7 +1372,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                 onTap: () => _showFilePickerOptions((file) async {
                   setState(() => _driverLicenseFile = file);
                   await _extractDriverLicense(file);
-                }),
+                }, documentType: 'LICENSE'),
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -1424,7 +1445,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
                 onTap: () => _showFilePickerOptions((file) async {
                   setState(() => _cargoFile = file);
                   await _extractCargoLicense(file);
-                }),
+                }, documentType: 'CARGO'),
               ),
               const SizedBox(height: 12),
               TextFormField(

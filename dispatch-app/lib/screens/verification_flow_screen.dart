@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:file_picker/file_picker.dart';
 import '../services/api_service.dart';
+import '../widgets/document_camera_screen.dart';
 
 class VerificationFlowScreen extends StatefulWidget {
   final String type;
@@ -84,8 +85,54 @@ class _VerificationFlowScreenState extends State<VerificationFlowScreen> {
     super.dispose();
   }
 
+  // 가이드 카메라를 사용하는 타입 (운전면허증, 화물운송자격증)
+  bool get _useDocumentCamera => const ['LICENSE', 'CARGO'].contains(widget.type);
+
   // ---------- Image picking + cropping ----------
   Future<void> _pickImage(ImageSource source) async {
+    if (source == ImageSource.camera && _useDocumentCamera) {
+      // 운전면허증/화물운송자격증은 가이드 카메라 사용
+      final File? result = await Navigator.push<File>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DocumentCameraScreen(
+            documentType: widget.type,
+            label: widget.label,
+          ),
+        ),
+      );
+      if (result != null) {
+        // 크롭 UI 표시
+        final cropped = await ImageCropper().cropImage(
+          sourcePath: result.path,
+          uiSettings: [
+            AndroidUiSettings(
+              toolbarTitle: '${widget.label} 영역 선택',
+              toolbarColor: Theme.of(context).primaryColor,
+              toolbarWidgetColor: Colors.white,
+              activeControlsWidgetColor: Theme.of(context).primaryColor,
+              initAspectRatio: CropAspectRatioPreset.original,
+              lockAspectRatio: false,
+            ),
+            IOSUiSettings(
+              title: '${widget.label} 영역 선택',
+            ),
+          ],
+        );
+        if (cropped != null) {
+          setState(() {
+            _imageFile = File(cropped.path);
+            _isPdf = false;
+            _error = null;
+          });
+          if (!_isManualReviewType) {
+            _tryOcrAutoFill();
+          }
+        }
+      }
+      return;
+    }
+
     final picker = ImagePicker();
     final picked = await picker.pickImage(
       source: source,

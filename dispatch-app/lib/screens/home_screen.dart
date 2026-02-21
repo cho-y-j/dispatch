@@ -5,6 +5,7 @@ import 'dispatch_list_screen.dart';
 import 'map_screen.dart';
 import 'my_dispatches_screen.dart';
 import 'profile_screen.dart';
+import 'company/company_create_dispatch_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,17 +17,18 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
 
-  final _screens = const [
-    DispatchListScreen(),
-    MapScreen(),
-    MyDispatchesScreen(),
-    ProfileScreen(),
-  ];
+  late final List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _screens = [
+      const DispatchListScreen(),
+      CompanyCreateDispatchScreen(onCreated: () => setState(() => _currentIndex = 2)),
+      const MyDispatchesScreen(),
+      const ProfileScreen(),
+    ];
   }
 
   @override
@@ -60,8 +62,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             label: '배차 목록',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.map),
-            label: '지도',
+            icon: Icon(Icons.add_circle_outline),
+            label: '배차 등록',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.history),

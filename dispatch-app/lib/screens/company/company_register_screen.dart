@@ -628,10 +628,16 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                     textAlign: TextAlign.center,
                     textInputAction: TextInputAction.next,
                     onChanged: (v) {
-                      if (v.length == 4) _phoneLastFocus.requestFocus();
+                      final isSeoul = _phoneAreaController.text == '02';
+                      final maxMid = isSeoul ? 4 : 3;
+                      if (v.length >= maxMid) {
+                        _phoneMidController.text = v.substring(0, maxMid);
+                        _phoneMidController.selection = TextSelection.collapsed(offset: maxMid);
+                        _phoneLastFocus.requestFocus();
+                      }
                     },
-                    decoration: const InputDecoration(
-                      hintText: '1234',
+                    decoration: InputDecoration(
+                      hintText: _phoneAreaController.text == '02' ? '1234' : '123',
                       counterText: '',
                       border: OutlineInputBorder(),
                       contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 14),
@@ -766,7 +772,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
           onFieldSubmitted: (_) => _focusAndScroll(_confirmPasswordFocus, _confirmPasswordKey),
           decoration: InputDecoration(
             labelText: '비밀번호 *',
-            hintText: '6자 이상',
+            hintText: '비밀번호 입력',
             prefixIcon: const Icon(Icons.lock),
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(

@@ -4,7 +4,7 @@ import { X, FileText, Building2, Truck, User, ChevronRight, Search, UserPlus, Ca
 import { adminDepartForSite, adminArriveAtSite, adminStartWork, adminCompleteWork, adminAssignDriver, adminForceSign, adminCancelDispatch } from '../api/admin';
 import { getApprovedDriversForDispatch, getEta, requestEta, EtaResponse } from '../api/dispatch';
 import { uploadWorkPhoto, deleteWorkPhoto } from '../api/workReport';
-import { signByClient } from '../api/driver';
+// signByClient removed - 현장 담당자 서명 제거됨
 import dayjs from 'dayjs';
 
 interface DriverOption {
@@ -321,17 +321,10 @@ export default function DispatchDetailModal({
 
   // 서명 완료
   const [signDone, setSignDone] = useState(false);
-  const handleSign = async (signatureDataUrl: string) => {
-    if (!signerName.trim()) {
-      alert('서명자 이름을 입력해주세요.');
-      return;
-    }
+  const handleSign = async (_signatureDataUrl: string) => {
     setSignLoading(true);
     try {
-      const res = await signByClient(dispatch.id, {
-        signature: signatureDataUrl,
-        clientName: signerName.trim(),
-      });
+      const res = await adminForceSign(dispatch.id);
       if (res.success) {
         setSignDone(true);
         setShowSignPad(false);
@@ -658,51 +651,13 @@ export default function DispatchDetailModal({
             </div>
           )}
 
-          {/* ===== 서명 섹션 (COMPLETED 상태) ===== */}
+          {/* ===== 서명 안내 (COMPLETED 상태) ===== */}
           {dispatch.match && isCompleted && !signDone && (
             <div className="pt-4 border-t">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                <Pen size={16} />
-                현장 담당자 서명
-              </h3>
-
-              {!showSignPad ? (
-                <button
-                  onClick={() => setShowSignPad(true)}
-                  className="w-full py-3 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
-                >
-                  <Pen size={18} />
-                  서명하기
-                </button>
-              ) : (
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">서명자 이름 *</label>
-                    <input
-                      type="text"
-                      value={signerName}
-                      onChange={e => setSignerName(e.target.value)}
-                      placeholder="현장 담당자 이름"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                  </div>
-                  <label className="block text-xs text-gray-500">아래에 서명해주세요</label>
-                  {signLoading ? (
-                    <div className="flex items-center justify-center py-8">
-                      <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
-                      <span className="ml-2 text-sm text-gray-500">처리 중...</span>
-                    </div>
-                  ) : (
-                    <SignaturePad onSign={handleSign} />
-                  )}
-                  <button
-                    onClick={() => setShowSignPad(false)}
-                    className="w-full py-2 text-sm text-gray-500 hover:text-gray-700"
-                  >
-                    취소
-                  </button>
-                </div>
-              )}
+              <div className="bg-orange-50 border border-orange-200 rounded-lg p-4 text-center">
+                <p className="text-orange-800 font-medium text-sm">기사가 서명을 완료하면 작업이 마무리됩니다.</p>
+                <p className="text-orange-600 text-xs mt-1">아래 '강제 완료' 버튼으로 관리자가 직접 처리할 수도 있습니다.</p>
+              </div>
             </div>
           )}
 

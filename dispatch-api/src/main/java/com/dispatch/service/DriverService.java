@@ -21,8 +21,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.dispatch.dto.verify.VerifyResponse;
 
+import com.dispatch.repository.DispatchMatchRepository;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -37,6 +40,7 @@ public class DriverService {
     private final FileStorageService fileStorageService;
     private final NotificationService notificationService;
     private final VerifyService verifyService;
+    private final DispatchMatchRepository dispatchMatchRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Transactional
@@ -268,6 +272,37 @@ public class DriverService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<DriverResponse> getApprovedDriversForCompany(Long companyId) {
+        List<Driver> drivers = driverRepository.findByVerificationStatus(Driver.VerificationStatus.VERIFIED);
+
+        // 회사별 기사 작업 횟수 조회
+        Map<Long, Long> workCountMap = new HashMap<>();
+        if (companyId != null) {
+            List<Object[]> counts = dispatchMatchRepository.countCompletedByCompanyGroupByDriverGroup(companyId);
+            for (Object[] row : counts) {
+                Long driverGroupId = (Long) row[0];
+                Long count = (Long) row[1];
+                workCountMap.put(driverGroupId, count);
+            }
+        }
+
+        List<DriverResponse> responses = drivers.stream()
+                .map(driver -> {
+                    Long dgId = driver.getUser().getDriverGroup() != null
+                            ? driver.getUser().getDriverGroup().getId() : null;
+                    int count = dgId != null ? workCountMap.getOrDefault(dgId, 0L).intValue() : 0;
+                    return DriverResponse.from(driver, count);
+                })
+                .toList();
+
+        // workCountWithCompany 내림차순 정렬
+        return responses.stream()
+                .sorted((a, b) -> (b.getWorkCountWithCompany() != null ? b.getWorkCountWithCompany() : 0)
+                        - (a.getWorkCountWithCompany() != null ? a.getWorkCountWithCompany() : 0))
+                .toList();
+    }
+
 
     @Transactional
     public DriverResponse approveDriver(Long driverId, Long adminId) {
@@ -466,5 +501,12 @@ public class DriverService {
             driver.setVerificationStatus(Driver.VerificationStatus.VERIFYING);
             driver.setVerificationMessage("서류 검토 중입니다");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public Long getUserIdByDriverId(Long driverId) {
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+        return driver.getUser().getId();
     }
 }

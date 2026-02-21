@@ -339,15 +339,17 @@ export default function CompanyRegistrationPage() {
                       type="text"
                       value={phoneMid}
                       onChange={(e) => {
-                        const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+                        const isSeoul = phoneArea === '02';
+                        const maxMid = isSeoul ? 4 : 3;
+                        const v = e.target.value.replace(/\D/g, '').slice(0, maxMid);
                         setPhoneMid(v);
-                        if (v.length === 4) {
+                        if (v.length >= maxMid) {
                           (document.getElementById('phone-last') as HTMLInputElement)?.focus();
                         }
                       }}
                       className="flex-1 px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
-                      placeholder="1234"
-                      maxLength={4}
+                      placeholder={phoneArea === '02' ? '1234' : '123'}
+                      maxLength={phoneArea === '02' ? 4 : 3}
                     />
                     <span className="text-gray-400 text-lg">-</span>
                     <input
@@ -429,7 +431,7 @@ export default function CompanyRegistrationPage() {
                       value={formData.password}
                       onChange={handleChange}
                       className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                      placeholder="8자 이상"
+                      placeholder="비밀번호 입력"
                     />
                     <button
                       type="button"

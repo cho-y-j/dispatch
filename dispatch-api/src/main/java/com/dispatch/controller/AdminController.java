@@ -52,6 +52,7 @@ public class AdminController {
     private final PriceTableService priceTableService;
     private final KakaoGeocodingService kakaoGeocodingService;
     private final DispatchRequestRepository dispatchRequestRepository;
+    private final EquipmentService equipmentService;
 
     // ==================== 기사 관리 ====================
 
@@ -115,6 +116,38 @@ public class AdminController {
 
         DriverResponse response = driverService.updateDriverGrade(driverId, request, userDetails.getUserId());
         return ResponseEntity.ok(ApiResponse.success("등급이 변경되었습니다", response));
+    }
+
+    // ==================== 기사 장비 관리 (어드민) ====================
+
+    @PostMapping("/drivers/{driverId}/equipments")
+    @Operation(summary = "기사 장비 추가", description = "관리자가 기사의 장비를 추가합니다")
+    public ResponseEntity<ApiResponse<DriverResponse.EquipmentInfo>> addEquipmentForDriver(
+            @PathVariable Long driverId,
+            @RequestBody Map<String, Object> request) {
+
+        Long userId = driverService.getUserIdByDriverId(driverId);
+        DriverResponse.EquipmentInfo info = equipmentService.addEquipment(
+                userId,
+                com.dispatch.entity.Equipment.EquipmentType.valueOf((String) request.get("type")),
+                (String) request.get("model"),
+                (String) request.get("tonnage"),
+                request.get("maxHeight") != null ? Double.parseDouble(request.get("maxHeight").toString()) : null,
+                (String) request.get("vehicleNumber"),
+                null, null
+        );
+        return ResponseEntity.ok(ApiResponse.success("장비가 추가되었습니다", info));
+    }
+
+    @DeleteMapping("/drivers/{driverId}/equipments/{equipmentId}")
+    @Operation(summary = "기사 장비 삭제", description = "관리자가 기사의 장비를 삭제합니다")
+    public ResponseEntity<ApiResponse<Void>> deleteEquipmentForDriver(
+            @PathVariable Long driverId,
+            @PathVariable Long equipmentId) {
+
+        Long userId = driverService.getUserIdByDriverId(driverId);
+        equipmentService.deleteEquipment(userId, equipmentId);
+        return ResponseEntity.ok(ApiResponse.success("장비가 삭제되었습니다", null));
     }
 
     // ==================== 발주처 관리 ====================

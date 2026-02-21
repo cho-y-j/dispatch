@@ -46,7 +46,17 @@ export const completeWork = async (id: number) => {
   return response.data;
 };
 
-// 현장 담당자 서명
+// 기사 서명 (작업 완료 후)
+export const signByDriver = async (id: number, data: {
+  signature: string;
+  finalPrice?: number;
+  workNotes?: string;
+}) => {
+  const response = await client.post(`/dispatches/${id}/sign/driver`, data);
+  return response.data;
+};
+
+// 현장 담당자 서명 (하위 호환용)
 export const signByClient = async (id: number, data: {
   signature: string;
   clientName: string;

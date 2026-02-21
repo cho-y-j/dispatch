@@ -19,6 +19,7 @@ import {
   KeyRound,
   MapPin,
   Truck,
+  PlusCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useWebSocket } from '../hooks/useWebSocket';
@@ -48,6 +49,7 @@ export default function MainLayout() {
 
   const menuItems = isDriver ? [
     { path: '/driver/dispatches', label: '배차 목록', icon: FileText },
+    { path: '/driver/create-dispatch', label: '배차 등록', icon: PlusCircle },
     { path: '/driver/my-dispatches', label: '내 배차', icon: ClipboardCheck },
     { path: '/driver/map', label: '배차 지도', icon: MapPin },
     { path: '/driver/equipment', label: '장비 관리', icon: Truck },

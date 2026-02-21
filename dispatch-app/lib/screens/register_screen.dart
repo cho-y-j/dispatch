@@ -283,16 +283,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // 전화번호
+                // 전화번호 (자동 하이픈)
                 TextFormField(
                   key: _phoneKey,
                   controller: _phoneController,
                   focusNode: _phoneFocus,
-                  keyboardType: TextInputType.text,
+                  keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) {
                     _phoneFocus.unfocus();
                     _scrollTo(_consentKey);
+                  },
+                  onChanged: (value) {
+                    final digits = value.replaceAll('-', '');
+                    if (digits.length > 11) return;
+                    String formatted = digits;
+                    if (digits.length > 3 && digits.length <= 7) {
+                      formatted = '${digits.substring(0, 3)}-${digits.substring(3)}';
+                    } else if (digits.length > 7) {
+                      formatted = '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
+                    }
+                    if (formatted != value) {
+                      _phoneController.value = TextEditingValue(
+                        text: formatted,
+                        selection: TextSelection.collapsed(offset: formatted.length),
+                      );
+                    }
                   },
                   decoration: const InputDecoration(
                     labelText: '전화번호',

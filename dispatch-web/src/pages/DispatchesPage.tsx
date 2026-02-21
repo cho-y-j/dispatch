@@ -1085,14 +1085,20 @@ function CreateDispatchModal({
     setShowCompanyDropdown(false);
   };
 
-  // 기사 목록 로드
+  // 기사 목록 로드 (자주 작업한 기사 우선)
   const loadDrivers = async () => {
     if (driverList.length > 0) return;
     setDriverLoading(true);
     try {
       const response = await getApprovedDriversForDispatch();
       if (response.success && response.data) {
-        setDriverList(response.data);
+        // API에서 이미 정렬되어 오지만, 프론트에서도 정렬 보장
+        const sorted = [...response.data].sort((a, b) => {
+          const countDiff = (b.workCountWithCompany ?? 0) - (a.workCountWithCompany ?? 0);
+          if (countDiff !== 0) return countDiff;
+          return a.name.localeCompare(b.name);
+        });
+        setDriverList(sorted);
       }
     } catch (error) {
       console.error('Failed to load drivers:', error);
@@ -1577,7 +1583,14 @@ function CreateDispatchModal({
                                 <User size={14} className="text-blue-600" />
                               </div>
                               <div>
-                                <div className="font-medium">{driver.name}</div>
+                                <div className="font-medium flex items-center gap-1.5">
+                                  {driver.name}
+                                  {(driver.workCountWithCompany ?? 0) > 0 && (
+                                    <span className="px-1.5 py-0.5 bg-orange-50 text-orange-600 rounded text-[10px] font-semibold">
+                                      {driver.workCountWithCompany}회
+                                    </span>
+                                  )}
+                                </div>
                                 <div className="text-xs text-gray-500">
                                   #{driver.id} · {driver.phone}
                                   {driver.averageRating ? (

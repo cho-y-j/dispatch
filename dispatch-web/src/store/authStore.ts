@@ -10,7 +10,7 @@ interface AuthState {
   isAuthenticated: boolean;
   passwordChangeRequired: boolean;
 
-  login: (email: string, password: string) => Promise<boolean>;
+  login: (email: string, password: string) => Promise<boolean | string>;
   register: (data: { email: string; password: string; name: string; phone: string; role: string }) => Promise<boolean>;
   logout: () => void;
   checkAuth: () => Promise<void>;
@@ -44,11 +44,16 @@ export const useAuthStore = create<AuthState>()(
 
             return true;
           }
-        } catch (error) {
+          // API가 success: false를 반환한 경우
+          set({ isLoading: false });
+          return response.message || false;
+        } catch (error: any) {
           console.error('Login failed:', error);
+          // 서버 에러 메시지 추출
+          const msg = error?.response?.data?.message;
+          set({ isLoading: false });
+          return msg || false;
         }
-        set({ isLoading: false });
-        return false;
       },
 
       register: async (data) => {

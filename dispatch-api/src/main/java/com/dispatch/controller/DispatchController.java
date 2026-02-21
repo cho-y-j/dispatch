@@ -38,8 +38,8 @@ public class DispatchController {
     // ========== 직원용 API ==========
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY', 'HEAD_OFFICE')")
-    @Operation(summary = "배차 등록", description = "새로운 배차를 등록합니다 (직원/관리자/발주처)")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY', 'HEAD_OFFICE', 'DRIVER')")
+    @Operation(summary = "배차 등록", description = "새로운 배차를 등록합니다 (직원/관리자/발주처/기사)")
     public ResponseEntity<ApiResponse<DispatchResponse>> createDispatch(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody DispatchCreateRequest request) {
@@ -267,9 +267,12 @@ public class DispatchController {
 
     @GetMapping("/approved-drivers")
     @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY', 'HEAD_OFFICE')")
-    @Operation(summary = "승인된 기사 목록", description = "지정배차를 위한 승인된 기사 목록을 조회합니다")
-    public ResponseEntity<ApiResponse<List<DriverResponse>>> getApprovedDrivers() {
-        List<DriverResponse> drivers = driverService.getApprovedDrivers();
+    @Operation(summary = "승인된 기사 목록", description = "지정배차를 위한 승인된 기사 목록을 조회합니다 (자주 작업한 기사 우선)")
+    public ResponseEntity<ApiResponse<List<DriverResponse>>> getApprovedDrivers(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long companyId = userDetails.getUser().getCompany() != null
+                ? userDetails.getUser().getCompany().getId() : null;
+        List<DriverResponse> drivers = driverService.getApprovedDriversForCompany(companyId);
         return ResponseEntity.ok(ApiResponse.success(drivers));
     }
 

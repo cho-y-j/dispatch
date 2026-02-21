@@ -21,19 +21,9 @@ class _SignatureScreenState extends State<SignatureScreen> {
     penColor: Colors.black,
   );
 
-  final SignatureController _clientSignatureController = SignatureController(
-    penStrokeWidth: 3,
-    penColor: Colors.black,
-  );
-
-  final _clientNameController = TextEditingController();
-  bool _driverSigned = false;
-
   @override
   void dispose() {
     _driverSignatureController.dispose();
-    _clientSignatureController.dispose();
-    _clientNameController.dispose();
     super.dispose();
   }
 
@@ -77,93 +67,44 @@ class _SignatureScreenState extends State<SignatureScreen> {
                 const SizedBox(height: 24),
 
                 // 기사 서명
-                if (!_driverSigned) ...[
-                  const Text(
-                    '1. 기사 서명',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                const Text(
+                  '기사 서명',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 200,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    height: 200,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey),
-                      borderRadius: BorderRadius.circular(8),
+                  child: Signature(
+                    controller: _driverSignatureController,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => _driverSignatureController.clear(),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('다시 서명'),
                     ),
-                    child: Signature(
-                      controller: _driverSignatureController,
-                      backgroundColor: Colors.white,
+                    ElevatedButton(
+                      onPressed: provider.isLoading ? null : _submitDriverSignature,
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                      child: provider.isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Text('서명 완료', style: TextStyle(color: Colors.white)),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () => _driverSignatureController.clear(),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('다시 서명'),
-                      ),
-                      ElevatedButton(
-                        onPressed: provider.isLoading ? null : _submitDriverSignature,
-                        child: provider.isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('서명 완료'),
-                      ),
-                    ],
-                  ),
-                ] else ...[
-                  // 고객 서명
-                  const Text(
-                    '2. 고객(현장 담당자) 서명',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _clientNameController,
-                    decoration: const InputDecoration(
-                      labelText: '고객 성함',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    height: 200,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Signature(
-                      controller: _clientSignatureController,
-                      backgroundColor: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () => _clientSignatureController.clear(),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('다시 서명'),
-                      ),
-                      ElevatedButton(
-                        onPressed: provider.isLoading ? null : _submitClientSignature,
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-                        child: provider.isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              )
-                            : const Text('최종 완료', style: TextStyle(color: Colors.white)),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ],
             ),
           );
@@ -202,41 +143,6 @@ class _SignatureScreenState extends State<SignatureScreen> {
     final success = await provider.signByDriver(
       widget.dispatch.id,
       base64Signature,
-    );
-
-    if (success && mounted) {
-      setState(() => _driverSigned = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('기사 서명이 완료되었습니다. 고객 서명을 받아주세요.')),
-      );
-    }
-  }
-
-  Future<void> _submitClientSignature() async {
-    if (_clientSignatureController.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('고객 서명을 받아주세요')),
-      );
-      return;
-    }
-
-    if (_clientNameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('고객 성함을 입력해주세요')),
-      );
-      return;
-    }
-
-    final Uint8List? signatureData = await _clientSignatureController.toPngBytes();
-    if (signatureData == null) return;
-
-    final base64Signature = base64Encode(signatureData);
-
-    final provider = context.read<DispatchProvider>();
-    final success = await provider.signByClient(
-      widget.dispatch.id,
-      base64Signature,
-      _clientNameController.text.trim(),
     );
 
     if (success && mounted) {

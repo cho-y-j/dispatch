@@ -21,12 +21,13 @@ export default function LoginPage() {
       return;
     }
 
-    const success = await login(email, password);
-    if (success) {
+    const result = await login(email, password);
+    if (result === true) {
       const currentUser = useAuthStore.getState().user;
       navigate(currentUser?.role === UserRole.DRIVER ? '/driver/dispatches' : '/dashboard');
     } else {
-      setError('로그인에 실패했습니다. 이메일과 비밀번호를 확인해주세요.');
+      const msg = typeof result === 'string' ? result : '이메일 또는 비밀번호가 올바르지 않습니다.';
+      setError(msg);
     }
   };
 

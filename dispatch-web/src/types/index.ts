@@ -74,6 +74,7 @@ export interface Driver {
   representative?: string;
   driverGroupAddress?: string;
   driverGroupPhone?: string;
+  workCountWithCompany?: number;
 }
 
 // 장비 타입

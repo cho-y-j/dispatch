@@ -7,7 +7,8 @@ import '../../services/api_service.dart';
 import '../address_search_screen.dart';
 
 class CompanyCreateDispatchScreen extends StatefulWidget {
-  const CompanyCreateDispatchScreen({super.key});
+  final VoidCallback? onCreated;
+  const CompanyCreateDispatchScreen({super.key, this.onCreated});
 
   @override
   State<CompanyCreateDispatchScreen> createState() => _CompanyCreateDispatchScreenState();
@@ -146,8 +147,16 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
               'phone': d['phone'] ?? '',
               'averageRating': (d['averageRating'] ?? 0.0).toDouble(),
               'totalRatings': d['totalRatings'] ?? 0,
+              'workCountWithCompany': d['workCountWithCompany'] ?? 0,
             };
           }).toList();
+          // 자주 작업한 기사 우선 정렬
+          _allDrivers.sort((a, b) {
+            final countA = (a['workCountWithCompany'] ?? 0) as int;
+            final countB = (b['workCountWithCompany'] ?? 0) as int;
+            if (countB != countA) return countB.compareTo(countA);
+            return (a['name'] as String).compareTo(b['name'] as String);
+          });
           _filteredDrivers = _allDrivers;
         });
       }
@@ -232,6 +241,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
           const SnackBar(content: Text('배차가 등록되었습니다')),
         );
         _clearForm();
+        widget.onCreated?.call();
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(response.data['message'] ?? '등록 실패')),
@@ -890,6 +900,20 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
                                         '${(driver['averageRating'] ?? 0.0).toStringAsFixed(1)} (${driver['totalRatings'] ?? 0}건)',
                                         style: TextStyle(color: Colors.blue[700], fontSize: 11),
                                       ),
+                                      if ((driver['workCountWithCompany'] ?? 0) > 0) ...[
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                          decoration: BoxDecoration(
+                                            color: Colors.orange[50],
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            '함께 ${driver['workCountWithCompany']}회',
+                                            style: TextStyle(color: Colors.orange[700], fontSize: 10, fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ],

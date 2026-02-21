@@ -26,6 +26,7 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
   bool _gateLoading = true;
   int _equipmentCount = 0;
   bool _hasDriver = false; // 기사 등록(서류 제출) 여부
+  bool _hasLicense = false; // 운전면허 제출 여부
 
   @override
   void initState() {
@@ -40,24 +41,42 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
     try {
       final results = await Future.wait<dynamic>([
         _api.getMyEquipments(),
-        _api.getProfile(),
+        _api.getMyVerificationSummary(),
       ]);
 
       final equipRes = results[0];
-      final driverRes = results[1];
+      final verifyRes = results[1];
 
       if (mounted) {
         final eqList = equipRes.data['success'] == true ? (equipRes.data['data'] as List?) : null;
-        final hasDriver = driverRes.data['success'] == true && driverRes.data['data'] != null;
+
+        // 서류 제출 확인
+        bool hasSubmittedDocs = false;
+        bool hasLicense = false;
+        if (verifyRes.data['success'] == true && verifyRes.data['data'] != null) {
+          final verifications = verifyRes.data['data']['verifications'] as Map<String, dynamic>?;
+          if (verifications != null && verifications.isNotEmpty) {
+            hasSubmittedDocs = true;
+            // 운전면허 제출 여부 확인
+            if (verifications.containsKey('LICENSE')) {
+              hasLicense = true;
+            }
+          }
+        }
+
+        // 어드민 수락 여부 확인
+        final user = context.read<AuthProvider>().user;
+        final isAdminApproved = user?.isApproved ?? false;
 
         setState(() {
           _equipmentCount = eqList?.length ?? 0;
-          _hasDriver = hasDriver;
+          _hasDriver = hasSubmittedDocs;
+          _hasLicense = hasLicense;
           _gateLoading = false;
         });
 
-        // 게이트 통과 시 배차 목록 로드
-        if (_equipmentCount > 0) {
+        // 게이트 통과 조건: 장비 있음 OR 운전면허 제출 OR 어드민 수락
+        if (_equipmentCount > 0 || _hasLicense || isAdminApproved) {
           context.read<DispatchProvider>().loadAvailableDispatches();
           _loadPreferences();
         }
@@ -121,8 +140,9 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    // 장비 미등록 게이트
-    if (_equipmentCount == 0) {
+    // 게이트: 장비 OR 운전면허 OR 어드민 수락 → 통과
+    final isAdminApproved = user?.isApproved ?? false;
+    if (_equipmentCount == 0 && !_hasLicense && !isAdminApproved) {
       return _buildGateScreen();
     }
 

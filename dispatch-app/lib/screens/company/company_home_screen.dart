@@ -18,15 +18,19 @@ class CompanyHomeScreen extends StatefulWidget {
 class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
   int _currentIndex = 0;
 
+  void _onDispatchCreated() {
+    setState(() => _currentIndex = 0);
+  }
+
   late final List<Widget> _screens = AppConfig.isSk
       ? [
           const CompanyDispatchListScreen(),
-          const CompanyCreateDispatchScreen(),
+          CompanyCreateDispatchScreen(onCreated: _onDispatchCreated),
           const CompanyProfileScreen(),
         ]
       : [
           const CompanyDispatchListScreen(),
-          const CompanyCreateDispatchScreen(),
+          CompanyCreateDispatchScreen(onCreated: _onDispatchCreated),
           const CompanyWorkReportsScreen(),
           const CompanyTeamScreen(),
           const CompanyProfileScreen(),

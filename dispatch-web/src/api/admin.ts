@@ -69,6 +69,24 @@ export const createDriver = async (data: CreateDriverRequest): Promise<ApiRespon
   return response.data;
 };
 
+// ==================== 기사 장비 관리 ====================
+
+export const addEquipmentForDriver = async (driverId: number, data: {
+  type: string;
+  model?: string;
+  tonnage?: string;
+  maxHeight?: number;
+  vehicleNumber?: string;
+}): Promise<ApiResponse<any>> => {
+  const response = await client.post(`/admin/drivers/${driverId}/equipments`, data);
+  return response.data;
+};
+
+export const deleteEquipmentForDriver = async (driverId: number, equipmentId: number): Promise<ApiResponse<void>> => {
+  const response = await client.delete(`/admin/drivers/${driverId}/equipments/${equipmentId}`);
+  return response.data;
+};
+
 // ==================== 발주처 관리 ====================
 
 export const getAllCompanies = async (): Promise<ApiResponse<Company[]>> => {
