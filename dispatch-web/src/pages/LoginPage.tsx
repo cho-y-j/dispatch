@@ -105,7 +105,7 @@ export default function LoginPage() {
             </p>
             <p className="flex items-center justify-center gap-3">
               <Link to="/register/driver" className="text-blue-600 font-medium hover:underline">
-                기사 회원가입
+                장비 공급사 회원가입
               </Link>
               <span className="text-gray-300">|</span>
               <Link to="/register/company" className="text-blue-600 font-medium hover:underline">

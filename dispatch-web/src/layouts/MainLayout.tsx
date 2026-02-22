@@ -1,4 +1,4 @@
-import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { UserRole } from '../types';
 import {
@@ -9,7 +9,6 @@ import {
   AlertTriangle,
   BarChart3,
   Settings,
-  LogOut,
   Menu,
   X,
   ClipboardCheck,
@@ -28,19 +27,13 @@ import NotificationDropdown from '../components/NotificationDropdown';
 import Footer from '../components/Footer';
 
 export default function MainLayout() {
-  const { user, logout } = useAuthStore();
-  const navigate = useNavigate();
+  const { user } = useAuthStore();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { canInstall, install } = usePwaInstall();
 
   // WebSocket 연결
   useWebSocket();
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
 
   const isAdmin = user?.role === UserRole.ADMIN;
   const isHeadOffice = user?.role === UserRole.HEAD_OFFICE;
@@ -56,16 +49,14 @@ export default function MainLayout() {
     { path: '/driver/documents', label: '서류 관리', icon: KeyRound },
     { path: '/driver/statistics', label: '통계', icon: BarChart3 },
     { path: '/driver/profile', label: '프로필', icon: Users },
-    { path: '/password-change', label: '비밀번호 변경', icon: KeyRound },
   ] : [
     { path: '/dashboard', label: '대시보드', icon: LayoutDashboard },
     { path: '/dispatches', label: '배차 관리', icon: FileText },
     { path: '/dispatch-map', label: '배차 지도', icon: MapPin },
     { path: '/work-reports', label: '작업 확인서', icon: ClipboardCheck },
-    // ...(!isHeadOffice ? [
-    //   { path: '/personnel', label: '인원 관리', icon: UserSearch },
-    //   { path: '/teams', label: '팀 관리', icon: Users },
-    // ] : []),
+    ...(!isAdminLike ? [
+      { path: '/teams', label: '팀 관리', icon: Users },
+    ] : []),
     ...(isAdminLike ? [
       ...(isAdmin ? [
         { path: '/drivers', label: '기사 관리', icon: Users },
@@ -82,7 +73,6 @@ export default function MainLayout() {
     ] : [
       { path: '/company-statistics', label: '통계', icon: BarChart3 },
     ]),
-    { path: '/password-change', label: '비밀번호 변경', icon: KeyRound },
   ];
 
   const isActive = (path: string) => location.pathname === path;
@@ -152,13 +142,14 @@ export default function MainLayout() {
                 <p className="font-medium text-gray-900">{user?.name}</p>
                 <p className="text-sm text-gray-500">{user?.email}</p>
               </div>
-              <button
-                onClick={handleLogout}
-                className="p-2 text-gray-400 hover:text-red-500 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
-                title="로그아웃"
+              <Link
+                to="/account-settings"
+                onClick={() => setSidebarOpen(false)}
+                className="p-2 text-gray-400 hover:text-blue-600 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+                title="설정"
               >
-                <LogOut size={20} />
-              </button>
+                <Settings size={20} />
+              </Link>
             </div>
           </div>
         </div>

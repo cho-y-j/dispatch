@@ -120,8 +120,8 @@ export default function DriverRegistrationPage() {
             <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <User className="w-8 h-8 text-blue-600" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900">기사 회원가입</h1>
-            <p className="text-gray-500 mt-2">배차 시스템 기사 서비스를 이용하세요</p>
+            <h1 className="text-2xl font-bold text-gray-900">장비 공급사 회원가입</h1>
+            <p className="text-gray-500 mt-2">배차 시스템 서비스를 이용하세요</p>
           </div>
 
           {error && (
@@ -156,7 +156,7 @@ export default function DriverRegistrationPage() {
                   value={formData.password}
                   onChange={handleChange}
                   className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                  placeholder="8자 이상"
+                  placeholder="비밀번호 입력"
                 />
                 <button
                   type="button"

@@ -202,9 +202,6 @@ export default function DriverMyDispatchesPage() {
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-gray-900">
-                        {(dispatch.match?.finalPrice || dispatch.price)?.toLocaleString()}원
-                      </span>
                       <ChevronRight size={16} className={`text-gray-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
                     </div>
                   </div>
@@ -284,12 +281,9 @@ export default function DriverMyDispatchesPage() {
                         </button>
                       )}
                       {ms === 'COMPLETED' && (
-                        <button
-                          onClick={() => setSignatureModal(dispatch)}
-                          className="flex-1 py-2.5 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700"
-                        >
-                          서명하기
-                        </button>
+                        <div className="flex-1 py-2.5 bg-orange-50 border border-orange-200 text-orange-700 rounded-lg text-sm font-medium text-center">
+                          발주처 서명 대기 중
+                        </div>
                       )}
                     </div>
                   </div>

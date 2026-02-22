@@ -41,3 +41,8 @@ export const resetPassword = async (token: string, newPassword: string): Promise
   const response = await client.post('/auth/reset-password', { token, newPassword });
   return response.data;
 };
+
+export const updateProfile = async (name: string, phone: string): Promise<ApiResponse<User>> => {
+  const response = await client.put('/auth/profile', { name, phone });
+  return response.data;
+};

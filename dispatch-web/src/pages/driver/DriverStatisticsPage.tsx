@@ -188,15 +188,6 @@ export default function DriverStatisticsPage() {
             <p className="text-xs text-red-600/70">취소</p>
           </div>
         </div>
-        {periodEarnings > 0 && (
-          <div className="mt-3 p-3 bg-gray-50 rounded-lg flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <DollarSign size={16} className="text-gray-500" />
-              <span className="text-sm text-gray-600">기간 매출</span>
-            </div>
-            <span className="text-sm font-bold text-gray-900">{periodEarnings.toLocaleString()}원</span>
-          </div>
-        )}
       </div>
 
       {/* Monthly Chart */}
@@ -215,21 +206,6 @@ export default function DriverStatisticsPage() {
         </div>
       </div>
 
-      {/* Monthly Earnings */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-4">
-        <h3 className="text-sm font-semibold text-gray-700 mb-3">월별 매출</h3>
-        <div className="space-y-2">
-          {monthlyData.slice().reverse().map((m, i) => (
-            <div key={i} className="flex items-center justify-between py-1.5">
-              <span className="text-sm text-gray-600">{m.month}</span>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-gray-400">{m.count}건</span>
-                <span className="text-sm font-medium text-gray-900">{m.earnings.toLocaleString()}원</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
 
       {/* Equipment Distribution */}
       {equipmentEntries.length > 0 && (

@@ -30,6 +30,7 @@ import DriverRegistrationPage from './pages/DriverRegistrationPage';
 import FindAccountPage from './pages/FindAccountPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import PasswordChangePage from './pages/PasswordChangePage';
+import AccountSettingsPage from './pages/AccountSettingsPage';
 import DriverAvailableDispatchesPage from './pages/driver/DriverAvailableDispatchesPage';
 import DriverMyDispatchesPage from './pages/driver/DriverMyDispatchesPage';
 import DriverDocumentsPage from './pages/driver/DriverDocumentsPage';
@@ -39,8 +40,8 @@ import DriverStatisticsPage from './pages/driver/DriverStatisticsPage';
 import DriverEquipmentPage from './pages/driver/DriverEquipmentPage';
 import DriverCreateDispatchPage from './pages/driver/DriverCreateDispatchPage';
 
-function ProtectedRoute({ children, adminOnly = false, allowPasswordChange = false }: { children: React.ReactNode; adminOnly?: boolean; allowPasswordChange?: boolean }) {
-  const { isAuthenticated, user, isLoading, passwordChangeRequired } = useAuthStore();
+function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
+  const { isAuthenticated, user, isLoading } = useAuthStore();
 
   if (isLoading) {
     return (
@@ -52,10 +53,6 @@ function ProtectedRoute({ children, adminOnly = false, allowPasswordChange = fal
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
-  }
-
-  if (passwordChangeRequired && !allowPasswordChange) {
-    return <Navigate to="/change-password" replace />;
   }
 
   if (adminOnly && user?.role !== UserRole.ADMIN && user?.role !== UserRole.HEAD_OFFICE) {
@@ -157,7 +154,7 @@ function App() {
         <Route
           path="/change-password"
           element={
-            <ProtectedRoute allowPasswordChange>
+            <ProtectedRoute>
               <PasswordChangePage />
             </ProtectedRoute>
           }
@@ -263,7 +260,8 @@ function App() {
             }
           />
 
-          {/* Password Change (inside layout) */}
+          {/* Account Settings & Password Change */}
+          <Route path="account-settings" element={<AccountSettingsPage />} />
           <Route path="password-change" element={<PasswordChangePage />} />
 
           {/* Driver Routes */}

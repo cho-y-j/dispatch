@@ -3,8 +3,7 @@ import { Dispatch, DispatchStatusLabels, EquipmentTypeLabels, MatchStatus, Dispa
 import { X, FileText, Building2, Truck, User, ChevronRight, Search, UserPlus, Camera, Pen, ExternalLink, Trash2, Navigation, RefreshCw } from 'lucide-react';
 import { adminDepartForSite, adminArriveAtSite, adminStartWork, adminCompleteWork, adminAssignDriver, adminForceSign, adminCancelDispatch } from '../api/admin';
 import { getApprovedDriversForDispatch, getEta, requestEta, EtaResponse } from '../api/dispatch';
-import { uploadWorkPhoto, deleteWorkPhoto } from '../api/workReport';
-// signByClient removed - 현장 담당자 서명 제거됨
+import { uploadWorkPhoto, deleteWorkPhoto, signByCompany } from '../api/workReport';
 import dayjs from 'dayjs';
 
 interface DriverOption {
@@ -136,12 +135,14 @@ export default function DispatchDetailModal({
   onClose,
   onCancel,
   isAdmin = false,
+  userRole,
   onStatusChange,
 }: {
   dispatch: Dispatch;
   onClose: () => void;
   onCancel?: () => void;
   isAdmin?: boolean;
+  userRole?: string;
   onStatusChange?: () => void;
 }) {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -321,15 +322,30 @@ export default function DispatchDetailModal({
 
   // 서명 완료
   const [signDone, setSignDone] = useState(false);
-  const handleSign = async (_signatureDataUrl: string) => {
+  const handleSign = async (signatureDataUrl: string) => {
     setSignLoading(true);
     try {
-      const res = await adminForceSign(dispatch.id);
-      if (res.success) {
-        setSignDone(true);
-        setShowSignPad(false);
+      if (isAdmin) {
+        const res = await adminForceSign(dispatch.id);
+        if (res.success) {
+          setSignDone(true);
+          setShowSignPad(false);
+        } else {
+          alert(res.message || '서명 처리에 실패했습니다.');
+        }
       } else {
-        alert(res.message || '서명 처리에 실패했습니다.');
+        // 발주처 서명
+        const base64 = signatureDataUrl.replace(/^data:image\/\w+;base64,/, '');
+        const res = await signByCompany(dispatch.id, {
+          signature: base64,
+          clientName: signerName || '발주처 담당자',
+        });
+        if (res.success) {
+          setSignDone(true);
+          setShowSignPad(false);
+        } else {
+          alert(res.message || '서명 처리에 실패했습니다.');
+        }
       }
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '서명 처리에 실패했습니다.';
@@ -365,6 +381,8 @@ export default function DispatchDetailModal({
   const matchStatus = dispatch.match?.status;
   const isCompleted = matchStatus === MatchStatus.COMPLETED;
   const isSigned = matchStatus === MatchStatus.SIGNED;
+  const isCompanyUser = userRole === UserRole.COMPANY || userRole === UserRole.STAFF;
+  const isDriverUser = userRole === UserRole.DRIVER;
   const apiBase = import.meta.env.VITE_API_URL?.replace('/api', '') || '';
 
   return (
@@ -503,6 +521,13 @@ export default function DispatchDetailModal({
                         {eta.distanceKm != null && (
                           <p className="text-sm text-blue-600">{eta.distanceKm.toFixed(1)}km 남음</p>
                         )}
+                        {eta.updatedAt && (
+                          <p className="text-xs text-gray-500 mt-0.5">{getTimeSinceUpdate(eta.updatedAt)}</p>
+                        )}
+                      </>
+                    ) : eta?.driverLatitude != null ? (
+                      <>
+                        <p className="text-sm font-medium text-blue-700">기사 위치 확인됨</p>
                         {eta.updatedAt && (
                           <p className="text-xs text-gray-500 mt-0.5">{getTimeSinceUpdate(eta.updatedAt)}</p>
                         )}
@@ -651,13 +676,44 @@ export default function DispatchDetailModal({
             </div>
           )}
 
-          {/* ===== 서명 안내 (COMPLETED 상태) ===== */}
-          {dispatch.match && isCompleted && !signDone && (
+          {/* ===== COMPLETED 상태: 발주처 서명 ===== */}
+          {dispatch.match && isCompleted && !signDone && !isAdmin && (
             <div className="pt-4 border-t">
-              <div className="bg-orange-50 border border-orange-200 rounded-lg p-4 text-center">
-                <p className="text-orange-800 font-medium text-sm">기사가 서명을 완료하면 작업이 마무리됩니다.</p>
-                <p className="text-orange-600 text-xs mt-1">아래 '강제 완료' 버튼으로 관리자가 직접 처리할 수도 있습니다.</p>
-              </div>
+              {!showSignPad ? (
+                <button
+                  onClick={() => setShowSignPad(true)}
+                  className="w-full py-3 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
+                >
+                  <Pen size={18} />
+                  서명하기
+                </button>
+              ) : (
+                <div className="space-y-3">
+                  <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <Pen size={16} /> 발주처 서명
+                  </h4>
+                  <input
+                    type="text"
+                    value={signerName}
+                    onChange={e => setSignerName(e.target.value)}
+                    placeholder="서명자 이름"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                  {signLoading ? (
+                    <div className="flex justify-center py-8">
+                      <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                    </div>
+                  ) : (
+                    <SignaturePad onSign={handleSign} />
+                  )}
+                  <button
+                    onClick={() => setShowSignPad(false)}
+                    className="w-full py-2 text-sm text-gray-500 hover:text-gray-700"
+                  >
+                    취소
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

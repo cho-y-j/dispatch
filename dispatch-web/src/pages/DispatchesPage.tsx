@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { getMyDispatches, getAllDispatches, createDispatch, cancelDispatch, getApprovedDriversForDispatch } from '../api/dispatch';
-import { searchCompanies } from '../api/admin';
+import { getMyDispatches, getAllDispatches, createDispatch, cancelDispatch, getApprovedDriversForDispatch, getEta, EtaResponse } from '../api/dispatch';
+import { searchCompanies, getAllCompanies } from '../api/admin';
+import { getCompanyMembers } from '../api/team';
+import { getMyCompany } from '../api/company';
 import { createRating } from '../api/rating';
 import { lookupPrice, PriceLookupParams } from '../api/price';
 import { lookupWorkCode } from '../api/workCode';
@@ -18,8 +20,9 @@ import {
   DurationType,
   Company,
   Driver,
+  TeamMember,
 } from '../types';
-import { Plus, X, MapPin, Clock, Loader2, Search, Star, AlertCircle, MessageCircle, Phone, FileText, Building2, Truck, User, ChevronDown, ChevronUp, Filter, SlidersHorizontal, History, CalendarX, RotateCcw, Check } from 'lucide-react';
+import { Plus, X, MapPin, Clock, Loader2, Search, Star, AlertCircle, MessageCircle, Phone, FileText, Building2, Truck, User, ChevronDown, ChevronUp, Filter, SlidersHorizontal, History, CalendarX, RotateCcw, Check, Navigation } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useKakaoAddress, AddressResult } from '../hooks/useKakaoAddress';
 import ChatPanel from '../components/ChatPanel';
@@ -529,6 +532,7 @@ export default function DispatchesPage() {
               onChat={() => handleOpenChat(dispatch)}
               onClick={() => handleViewDetail(dispatch)}
               isPastTab={mainTab === 'past'}
+              isMyDispatch={!isAdminLike}
             />
           ))}
         </div>
@@ -559,6 +563,7 @@ export default function DispatchesPage() {
         <DispatchDetailModal
           dispatch={selectedDispatch}
           isAdmin={isAdminLike}
+          userRole={user?.role}
           onClose={() => {
             setShowDetailModal(false);
             setSelectedDispatch(null);
@@ -646,13 +651,32 @@ function DispatchCard({
   onChat,
   onClick,
   isPastTab,
+  isMyDispatch,
 }: {
   dispatch: Dispatch;
   onRate: () => void;
   onChat: () => void;
   onClick: () => void;
   isPastTab?: boolean;
+  isMyDispatch?: boolean;
 }) {
+  const [eta, setEta] = useState<EtaResponse | null>(null);
+  const showEta = isMyDispatch && dispatch.match?.status === MatchStatus.EN_ROUTE;
+
+  useEffect(() => {
+    if (!showEta) return;
+    let cancelled = false;
+    const fetchEta = async () => {
+      try {
+        const res = await getEta(dispatch.id);
+        if (!cancelled && res.success && res.data) setEta(res.data);
+      } catch { /* ignore */ }
+    };
+    fetchEta();
+    const interval = setInterval(fetchEta, 30000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [showEta, dispatch.id]);
+
   const canRate = dispatch.status === DispatchStatus.COMPLETED &&
                   dispatch.match &&
                   !dispatch.rating;
@@ -741,6 +765,19 @@ function DispatchCard({
                   <Star size={16} fill="currentColor" />
                   <span className="font-medium">{dispatch.rating.rating}</span>
                 </div>
+              )}
+            </div>
+          )}
+
+          {showEta && eta && (
+            <div className="mt-2 flex items-center gap-2 text-sm">
+              <Navigation size={14} className="text-blue-600" />
+              {eta.durationMinutes != null ? (
+                <span className="text-blue-700 font-medium">약 {eta.durationMinutes}분 후 도착{eta.distanceKm != null ? ` (${eta.distanceKm.toFixed(1)}km)` : ''}</span>
+              ) : eta.driverLatitude != null ? (
+                <span className="text-blue-600">기사 위치 확인됨</span>
+              ) : (
+                <span className="text-gray-400">위치 정보 대기중</span>
               )}
             </div>
           )}
@@ -901,11 +938,16 @@ function RatingModal({
   );
 }
 
-// 허용된 장비 타입 (고소작업대, 고소작업차만)
+// 허용된 장비 타입 (고소작업차, 고소작업대)
 const ALLOWED_EQUIPMENT_TYPES = [
-  EquipmentType.AERIAL_PLATFORM,
   EquipmentType.HIGH_LIFT_TRUCK,
+  EquipmentType.AERIAL_PLATFORM,
 ];
+
+const EQUIPMENT_DISPLAY_LABELS: Record<string, string> = {
+  [EquipmentType.HIGH_LIFT_TRUCK]: '고소작업차(스카이)',
+  [EquipmentType.AERIAL_PLATFORM]: '고소작업대(렌탈)',
+};
 
 // 고소작업대 미터 옵션
 const AERIAL_PLATFORM_METERS = [7, 10, 12, 15];
@@ -931,7 +973,7 @@ function CreateDispatchModal({
     siteAddress: '',
     workDate: dayjs().add(1, 'day').format('YYYY-MM-DD'),
     workTime: '09:00',
-    equipmentType: EquipmentType.AERIAL_PLATFORM,
+    equipmentType: EquipmentType.HIGH_LIFT_TRUCK,
     contactName: user?.name || '',
     contactPhone: user?.phone || '',
   });
@@ -945,10 +987,14 @@ function CreateDispatchModal({
   const [priceLoading, setPriceLoading] = useState(false);
 
   // Admin: 발주처 선택
+  const [allCompanies, setAllCompanies] = useState<Company[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [companySearch, setCompanySearch] = useState('');
   const [showCompanyDropdown, setShowCompanyDropdown] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
+
+  // 담당자 선택 (발주처 팀원)
+  const [companyMembers, setCompanyMembers] = useState<TeamMember[]>([]);
 
   // 지정배차: 기사 직접 선택
   const [showDesignatedDriver, setShowDesignatedDriver] = useState(false);
@@ -1061,28 +1107,64 @@ function CreateDispatchModal({
     fetchPrice();
   }, [fetchPrice]);
 
-  const handleCompanySearch = async (keyword: string) => {
+  // 어드민: 전체 발주처 목록 로드 (가나다순)
+  useEffect(() => {
+    if (isAdminLike) {
+      getAllCompanies().then(res => {
+        if (res.success && res.data) {
+          const sorted = [...res.data].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+          setAllCompanies(sorted);
+          setCompanies(sorted);
+        }
+      }).catch(() => {});
+    }
+  }, [isAdminLike]);
+
+  // 발주처 사용자: 내 팀원 목록 로드
+  useEffect(() => {
+    if (!isAdminLike) {
+      getMyCompany().then(res => {
+        if (res.success && res.data) {
+          getCompanyMembers(res.data.id).then(memberRes => {
+            if (memberRes.success && memberRes.data) {
+              setCompanyMembers(memberRes.data);
+            }
+          }).catch(() => {});
+        }
+      }).catch(() => {});
+    }
+  }, [isAdminLike]);
+
+  const handleCompanySearch = (keyword: string) => {
     setCompanySearch(keyword);
     if (keyword.length < 1) {
-      setCompanies([]);
-      return;
+      setCompanies(allCompanies);
+    } else {
+      const filtered = allCompanies.filter(c =>
+        c.name.includes(keyword) || c.representative?.includes(keyword)
+      );
+      setCompanies(filtered);
     }
-    try {
-      const response = await searchCompanies(keyword);
-      if (response.success && response.data) {
-        setCompanies(response.data);
-        setShowCompanyDropdown(true);
-      }
-    } catch (error) {
-      console.error('Failed to search companies:', error);
-    }
+    setShowCompanyDropdown(true);
   };
 
-  const handleSelectCompany = (company: Company) => {
+  const handleSelectCompany = async (company: Company) => {
     setSelectedCompany(company);
     setCompanySearch(company.name);
-    setFormData({ ...formData, companyId: company.id });
+    setFormData(prev => ({ ...prev, companyId: company.id, contactName: '', contactPhone: '' }));
     setShowCompanyDropdown(false);
+    setCompanyMembers([]);
+    // 선택한 발주처의 팀원 로드
+    try {
+      const res = await getCompanyMembers(company.id);
+      if (res.success && res.data) {
+        setCompanyMembers(res.data);
+      }
+    } catch {}
+  };
+
+  const handleSelectMember = (member: TeamMember) => {
+    setFormData(prev => ({ ...prev, contactName: member.name, contactPhone: member.phone || '' }));
   };
 
   // 기사 목록 로드 (자주 작업한 기사 우선)
@@ -1184,9 +1266,9 @@ function CreateDispatchModal({
                   type="text"
                   value={companySearch}
                   onChange={(e) => handleCompanySearch(e.target.value)}
-                  onFocus={() => companies.length > 0 && setShowCompanyDropdown(true)}
+                  onFocus={() => { setCompanies(companySearch ? allCompanies.filter(c => c.name.includes(companySearch)) : allCompanies); setShowCompanyDropdown(true); }}
                   className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-                  placeholder="발주처명으로 검색..."
+                  placeholder="발주처 선택 (가나다순)"
                 />
                 {selectedCompany && (
                   <button
@@ -1194,7 +1276,8 @@ function CreateDispatchModal({
                     onClick={() => {
                       setSelectedCompany(null);
                       setCompanySearch('');
-                      setFormData({ ...formData, companyId: undefined });
+                      setFormData({ ...formData, companyId: undefined, contactName: '', contactPhone: '' });
+                      setCompanyMembers([]);
                     }}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                   >
@@ -1299,19 +1382,22 @@ function CreateDispatchModal({
             <label className="block text-sm font-medium text-gray-700 mb-1">
               필요 장비 *
             </label>
-            <select
-              value={formData.equipmentType}
-              onChange={(e) =>
-                setFormData({ ...formData, equipmentType: e.target.value as EquipmentType })
-              }
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-            >
+            <div className="grid grid-cols-2 gap-3">
               {ALLOWED_EQUIPMENT_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {EquipmentTypeLabels[type]}
-                </option>
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setFormData({ ...formData, equipmentType: type })}
+                  className={`py-3 px-4 rounded-lg border-2 text-sm font-medium transition-colors min-h-[44px] ${
+                    formData.equipmentType === type
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  {EQUIPMENT_DISPLAY_LABELS[type]}
+                </button>
               ))}
-            </select>
+            </div>
           </div>
 
           {/* 고소작업대 하위 옵션: 미터 */}
@@ -1415,6 +1501,32 @@ function CreateDispatchModal({
             />
           </div>
 
+          {/* 담당자 선택 */}
+          {companyMembers.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                담당자 선택
+              </label>
+              <select
+                onChange={(e) => {
+                  const id = Number(e.target.value);
+                  if (id === 0) {
+                    setFormData(prev => ({ ...prev, contactName: '', contactPhone: '' }));
+                  } else {
+                    const m = companyMembers.find(m => m.id === id);
+                    if (m) handleSelectMember(m);
+                  }
+                }}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+              >
+                <option value="0">직접 입력</option>
+                {companyMembers.map(m => (
+                  <option key={m.id} value={m.id}>{m.name}{m.teamName ? ` (${m.teamName})` : ''}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1444,7 +1556,7 @@ function CreateDispatchModal({
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              작업 내용 (선택)
+              작업 내용(안전 옵션 및 서류 요청사항)
             </label>
             <textarea
               value={formData.workDescription || ''}

@@ -22,6 +22,7 @@ export default function CompanyRegistrationPage() {
     contactPhone: '',
     password: '',
   });
+  const [addressDetail, setAddressDetail] = useState('');
   // 회사 전화번호 3칸
   const [phoneArea, setPhoneArea] = useState('');
   const [phoneMid, setPhoneMid] = useState('');
@@ -149,8 +150,10 @@ export default function CompanyRegistrationPage() {
 
     try {
       const companyPhone = phoneArea ? `${phoneArea}-${phoneMid}-${phoneLast}` : '';
+      const fullAddress = addressDetail ? `${formData.address} ${addressDetail}` : formData.address;
       const response = await registerCompany({
         ...formData,
+        address: fullAddress,
         businessNumber: formData.businessNumber || undefined as unknown as string,
         phone: companyPhone || undefined as unknown as string,
         contactPhone: formData.contactPhone.replace(/-/g, '') ? formData.contactPhone : '',
@@ -307,18 +310,25 @@ export default function CompanyRegistrationPage() {
                           setFormData((prev) => ({ ...prev, address: result.address }));
                         })
                       }
-                      className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1"
+                      className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1 shrink-0"
                     >
                       <Search size={16} />
                       검색
                     </button>
                   </div>
+                  <input
+                    type="text"
+                    value={addressDetail}
+                    onChange={(e) => setAddressDetail(e.target.value)}
+                    className="w-full mt-2 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                    placeholder="상세주소 입력 (동/호수 등)"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     회사 전화번호
                   </label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 overflow-hidden">
                     <input
                       type="text"
                       value={phoneArea}
@@ -329,11 +339,11 @@ export default function CompanyRegistrationPage() {
                           (document.getElementById('phone-mid') as HTMLInputElement)?.focus();
                         }
                       }}
-                      className="w-20 px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
+                      className="w-[72px] shrink-0 px-2 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
                       placeholder="02"
                       maxLength={4}
                     />
-                    <span className="text-gray-400 text-lg">-</span>
+                    <span className="text-gray-400 shrink-0">-</span>
                     <input
                       id="phone-mid"
                       type="text"
@@ -347,11 +357,11 @@ export default function CompanyRegistrationPage() {
                           (document.getElementById('phone-last') as HTMLInputElement)?.focus();
                         }
                       }}
-                      className="flex-1 px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
+                      className="flex-1 min-w-0 px-2 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
                       placeholder={phoneArea === '02' ? '1234' : '123'}
                       maxLength={phoneArea === '02' ? 4 : 3}
                     />
-                    <span className="text-gray-400 text-lg">-</span>
+                    <span className="text-gray-400 shrink-0">-</span>
                     <input
                       id="phone-last"
                       type="text"
@@ -360,7 +370,7 @@ export default function CompanyRegistrationPage() {
                         const v = e.target.value.replace(/\D/g, '').slice(0, 4);
                         setPhoneLast(v);
                       }}
-                      className="flex-1 px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
+                      className="flex-1 min-w-0 px-2 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center"
                       placeholder="5678"
                       maxLength={4}
                     />

@@ -20,6 +20,8 @@ services:
       - VERIFY_API_URL=http://verify-api:8081
       - VERIFY_API_KEY=${VERIFY_API_KEY:-your-secure-api-key-here}
       - FIREBASE_ENABLED=true
+      - KAKAO_REST_API_KEY=${KAKAO_REST_API_KEY:-}
+      - KAKAO_MOBILITY_API_KEY=${KAKAO_MOBILITY_API_KEY:-}
     volumes:
       - dispatch-uploads:/app/uploads
     healthcheck:

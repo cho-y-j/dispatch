@@ -202,9 +202,6 @@ export default function DriverAvailableDispatchesPage() {
                     </span>
                     {dispatch.codeNumber && <span className="text-xs text-gray-400">#{dispatch.codeNumber}</span>}
                   </div>
-                  <span className="text-sm font-semibold text-blue-600">
-                    {dispatch.price ? `${dispatch.price.toLocaleString()}원` : '협의'}
-                  </span>
                 </div>
 
                 <div className="flex items-start gap-1.5 text-sm text-gray-700 mb-1">

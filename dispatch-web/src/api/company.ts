@@ -27,6 +27,18 @@ export const getMyCompany = async (): Promise<ApiResponse<Company>> => {
   return response.data;
 };
 
+export const updateMyCompany = async (data: {
+  name?: string;
+  representative?: string;
+  address?: string;
+  phone?: string;
+  contactName?: string;
+  contactPhone?: string;
+}): Promise<ApiResponse<Company>> => {
+  const response = await client.put('/companies/my', data);
+  return response.data;
+};
+
 export const uploadBusinessLicense = async (file: File): Promise<ApiResponse<Company>> => {
   const formData = new FormData();
   formData.append('file', file);

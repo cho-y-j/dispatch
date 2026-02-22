@@ -195,7 +195,7 @@ export default function CompaniesPage() {
                         </>
                       )}
                       {company.status === CompanyStatus.APPROVED && (
-                        <button onClick={() => handleDelete(company.id)} disabled={actionLoading === company.id} className="text-red-600 hover:text-red-900 disabled:opacity-50" title="퇴장"><Ban className="w-5 h-5" /></button>
+                        <button onClick={() => handleDelete(company.id)} disabled={actionLoading === company.id} className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-900 rounded disabled:opacity-50" title="퇴장"><Ban className="w-5 h-5" /></button>
                       )}
                     </div>
                   </td>
@@ -726,7 +726,7 @@ function TeamAccordion({
           <button onClick={onEdit} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded" title="팀 수정">
             <Pencil className="w-4 h-4" />
           </button>
-          <button onClick={onDelete} className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded" title="팀 삭제">
+          <button onClick={onDelete} className="p-1.5 bg-red-50 text-red-500 hover:text-red-700 hover:bg-red-100 rounded" title="팀 삭제">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
@@ -764,7 +764,7 @@ function TeamAccordion({
                       </div>
                     </div>
                   </div>
-                  <button onClick={() => onRemoveMember(member)} className="p-1 text-gray-300 hover:text-red-500" title="팀에서 제거">
+                  <button onClick={() => onRemoveMember(member)} className="p-1.5 bg-red-50 text-red-400 hover:text-red-600 hover:bg-red-100 rounded" title="팀에서 제거">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
