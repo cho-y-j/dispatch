@@ -6,9 +6,11 @@ import com.dispatch.dto.company.CompanyResponse;
 import com.dispatch.dto.company.CompanyUpdateRequest;
 import com.dispatch.dto.verify.VerifyResponse;
 import com.dispatch.entity.Company;
+import com.dispatch.entity.Driver;
 import com.dispatch.entity.User;
 import com.dispatch.exception.CustomException;
 import com.dispatch.repository.CompanyRepository;
+import com.dispatch.repository.DriverRepository;
 import com.dispatch.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +29,7 @@ public class CompanyService {
 
     private final CompanyRepository companyRepository;
     private final UserRepository userRepository;
+    private final DriverRepository driverRepository;
     private final FileStorageService fileStorageService;
     private final VerifyService verifyService;
     private final PasswordEncoder passwordEncoder;
@@ -69,7 +72,7 @@ public class CompanyService {
         // 회사 생성
         Company company = Company.builder()
                 .name(request.getName())
-                .businessNumber(request.getBusinessNumber())
+                .businessNumber(request.getBusinessNumber() != null && !request.getBusinessNumber().isBlank() ? request.getBusinessNumber() : null)
                 .representative(request.getRepresentative())
                 .address(request.getAddress())
                 .phone(request.getPhone())
@@ -125,7 +128,7 @@ public class CompanyService {
         // 회사 생성 (관리자 생성이므로 바로 승인)
         Company company = Company.builder()
                 .name(request.getName())
-                .businessNumber(request.getBusinessNumber())
+                .businessNumber(request.getBusinessNumber() != null && !request.getBusinessNumber().isBlank() ? request.getBusinessNumber() : null)
                 .representative(request.getRepresentative())
                 .address(request.getAddress())
                 .phone(request.getPhone())
@@ -173,7 +176,7 @@ public class CompanyService {
     public List<CompanyResponse> getAllCompanies() {
         return companyRepository.findAll()
                 .stream()
-                .map(CompanyResponse::from)
+                .map(this::enrichWithPreferredDriver)
                 .toList();
     }
 
@@ -184,7 +187,7 @@ public class CompanyService {
     public List<CompanyResponse> getPendingCompanies() {
         return companyRepository.findPendingCompanies()
                 .stream()
-                .map(CompanyResponse::from)
+                .map(this::enrichWithPreferredDriver)
                 .toList();
     }
 
@@ -195,7 +198,7 @@ public class CompanyService {
     public CompanyResponse getCompany(Long companyId) {
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
-        return CompanyResponse.from(company);
+        return enrichWithPreferredDriver(company);
     }
 
     /**
@@ -322,7 +325,7 @@ public class CompanyService {
             throw CustomException.notFound("소속된 발주처가 없습니다");
         }
 
-        return CompanyResponse.from(user.getCompany());
+        return enrichWithPreferredDriver(user.getCompany());
     }
 
     /**
@@ -332,8 +335,50 @@ public class CompanyService {
     public List<CompanyResponse> searchCompanies(String keyword) {
         return companyRepository.searchByKeyword(keyword)
                 .stream()
-                .map(CompanyResponse::from)
+                .map(this::enrichWithPreferredDriver)
                 .toList();
+    }
+
+    /**
+     * 전담 기사 설정/변경/해제
+     */
+    @Transactional
+    public CompanyResponse setPreferredDriver(Long companyId, Long driverId) {
+        Company company = companyRepository.findById(companyId)
+                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+
+        if (driverId != null) {
+            // 기사 존재 확인
+            driverRepository.findById(driverId)
+                    .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+        }
+
+        company.setPreferredDriverId(driverId);
+        log.info("Preferred driver set: companyId={}, driverId={}", companyId, driverId);
+
+        return enrichWithPreferredDriver(company);
+    }
+
+    /**
+     * CompanyResponse에 전담 기사 정보 보강
+     */
+    private CompanyResponse enrichWithPreferredDriver(Company company) {
+        if (company.getPreferredDriverId() == null) {
+            return CompanyResponse.from(company);
+        }
+        try {
+            Driver driver = driverRepository.findById(company.getPreferredDriverId()).orElse(null);
+            if (driver != null && driver.getUser() != null) {
+                String name = driver.getUser().getName();
+                String phone = driver.getUser().getPhone();
+                String address = driver.getUser().getDriverGroup() != null
+                        ? driver.getUser().getDriverGroup().getAddress() : null;
+                return CompanyResponse.from(company, name, phone, address);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to enrich preferred driver info: companyId={}, driverId={}", company.getId(), company.getPreferredDriverId(), e);
+        }
+        return CompanyResponse.from(company);
     }
 
     private String generateRandomPassword() {

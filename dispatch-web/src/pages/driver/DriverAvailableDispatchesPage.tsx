@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { MapPin, Clock, Wrench, RefreshCw, Search, Filter, ChevronDown, ChevronUp } from 'lucide-react';
-import { getAvailableDispatches, acceptDispatch } from '../../api/driver';
+import { useNavigate } from 'react-router-dom';
+import { MapPin, Clock, Wrench, RefreshCw, Search, Filter, ChevronDown, ChevronUp, ChevronRight } from 'lucide-react';
+import { getAvailableDispatches, acceptDispatch, getDriverHistory } from '../../api/driver';
 import { Dispatch, EquipmentType } from '../../types';
 
 const EQUIPMENT_LABELS: Record<string, string> = {
@@ -34,8 +35,18 @@ const REGION_TREE: Record<string, string[]> = {
   '제주': ['제주시','서귀포시'],
 };
 
+const MATCH_STATUS_LABELS: Record<string, { label: string; color: string }> = {
+  ACCEPTED: { label: '수락됨', color: 'bg-yellow-100 text-yellow-700' },
+  EN_ROUTE: { label: '이동 중', color: 'bg-blue-100 text-blue-700' },
+  ARRIVED: { label: '도착', color: 'bg-purple-100 text-purple-700' },
+  WORKING: { label: '작업 중', color: 'bg-orange-100 text-orange-700' },
+  COMPLETED: { label: '작업 완료', color: 'bg-green-100 text-green-700' },
+};
+
 export default function DriverAvailableDispatchesPage() {
+  const navigate = useNavigate();
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
+  const [myActiveDispatches, setMyActiveDispatches] = useState<Dispatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,9 +59,19 @@ export default function DriverAvailableDispatchesPage() {
   const fetchDispatches = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await getAvailableDispatches();
-      if (response.success && response.data) {
-        setDispatches(response.data);
+      const [availRes, historyRes] = await Promise.all([
+        getAvailableDispatches(),
+        getDriverHistory(),
+      ]);
+      if (availRes.success && availRes.data) {
+        setDispatches(availRes.data);
+      }
+      if (historyRes.success && historyRes.data) {
+        const active = (historyRes.data as Dispatch[]).filter(d => {
+          const ms = d.match?.status;
+          return ms && ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'WORKING', 'COMPLETED'].includes(ms);
+        });
+        setMyActiveDispatches(active);
       }
     } catch (error) {
       console.error('Failed to fetch dispatches:', error);
@@ -172,6 +193,49 @@ export default function DriverAvailableDispatchesPage() {
           </div>
         )}
       </div>
+
+      {/* 내 진행중 배차 */}
+      {myActiveDispatches.length > 0 && (
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-base font-bold text-gray-900">내 진행중 배차</h2>
+            <button
+              onClick={() => navigate('/driver/my-dispatches')}
+              className="text-sm text-blue-600 hover:underline flex items-center gap-0.5"
+            >
+              전체보기 <ChevronRight size={14} />
+            </button>
+          </div>
+          <div className="space-y-2">
+            {myActiveDispatches.map(d => {
+              const ms = d.match?.status || '';
+              const statusInfo = MATCH_STATUS_LABELS[ms] || { label: ms, color: 'bg-gray-100 text-gray-600' };
+              return (
+                <div
+                  key={d.id}
+                  onClick={() => navigate('/driver/my-dispatches')}
+                  className="bg-white rounded-lg border border-blue-200 p-3 cursor-pointer hover:bg-blue-50 transition-colors"
+                >
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.label}</span>
+                    <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">
+                      {EQUIPMENT_LABELS[d.equipmentType] || d.equipmentType}
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-1.5 text-sm text-gray-700">
+                    <MapPin size={14} className="mt-0.5 shrink-0 text-gray-400" />
+                    <span className="line-clamp-1">{d.siteAddress}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-1">
+                    <Clock size={13} className="shrink-0 text-gray-400" />
+                    <span>{formatDate(d.workDate)} {d.workTime}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Count */}
       <p className="text-sm text-gray-500 mb-3">{filtered.length}건의 배차</p>

@@ -86,6 +86,10 @@ public class DispatchRequest {
     @Column(name = "equipment_requirements")
     private String equipmentRequirements;
 
+    // 톤수 (고소작업차)
+    @Column(name = "tonnage")
+    private String tonnage;
+
     // 코드 번호
     @Column(name = "code_number")
     private String codeNumber;

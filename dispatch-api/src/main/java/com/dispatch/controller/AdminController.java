@@ -228,6 +228,16 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success(companies));
     }
 
+    @PutMapping("/companies/{companyId}/preferred-driver")
+    @Operation(summary = "전담 기사 설정", description = "발주처의 전담 기사를 설정/변경/해제합니다")
+    public ResponseEntity<ApiResponse<CompanyResponse>> setPreferredDriver(
+            @PathVariable Long companyId,
+            @RequestBody java.util.Map<String, Long> body) {
+        Long driverId = body.get("driverId");
+        CompanyResponse response = companyService.setPreferredDriver(companyId, driverId);
+        return ResponseEntity.ok(ApiResponse.success("전담 기사가 설정되었습니다", response));
+    }
+
     // ==================== 경고 관리 ====================
 
     @GetMapping("/warnings")

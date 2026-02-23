@@ -25,7 +25,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _screens = [
       const DispatchListScreen(),
-      CompanyCreateDispatchScreen(onCreated: () => setState(() => _currentIndex = 2)),
+      CompanyCreateDispatchScreen(onCreated: () => setState(() => _currentIndex = 3)),
+      const MapScreen(),
       const MyDispatchesScreen(),
       const ProfileScreen(),
     ];
@@ -64,6 +65,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           BottomNavigationBarItem(
             icon: Icon(Icons.add_circle_outline),
             label: '배차 등록',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.map_outlined),
+            label: '지도',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.history),

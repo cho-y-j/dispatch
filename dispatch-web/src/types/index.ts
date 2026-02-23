@@ -180,6 +180,7 @@ export interface Dispatch {
   estimatedHours?: number;
   equipmentType: EquipmentType;
   equipmentRequirements?: string;
+  tonnage?: string;
   minHeight?: number;
   price?: number;
   priceNegotiable?: boolean;
@@ -234,6 +235,10 @@ export interface Company {
   verificationMessage?: string;
   warningCount: number;
   employeeCount: number;
+  preferredDriverId?: number;
+  preferredDriverName?: string;
+  preferredDriverPhone?: string;
+  preferredDriverAddress?: string;
   createdAt: string;
   approvedAt?: string;
 }

@@ -33,6 +33,12 @@ public class CompanyResponse {
     private Integer warningCount;
     private Integer employeeCount;
 
+    // 전담 기사 정보
+    private Long preferredDriverId;
+    private String preferredDriverName;
+    private String preferredDriverPhone;
+    private String preferredDriverAddress;
+
     private LocalDateTime createdAt;
     private LocalDateTime approvedAt;
 
@@ -53,8 +59,17 @@ public class CompanyResponse {
                 .verificationMessage(company.getVerificationMessage())
                 .warningCount(company.getWarningCount())
                 .employeeCount(company.getEmployees() != null ? company.getEmployees().size() : 0)
+                .preferredDriverId(company.getPreferredDriverId())
                 .createdAt(company.getCreatedAt())
                 .approvedAt(company.getApprovedAt())
                 .build();
+    }
+
+    public static CompanyResponse from(Company company, String driverName, String driverPhone, String driverAddress) {
+        CompanyResponse response = from(company);
+        response.setPreferredDriverName(driverName);
+        response.setPreferredDriverPhone(driverPhone);
+        response.setPreferredDriverAddress(driverAddress);
+        return response;
     }
 }

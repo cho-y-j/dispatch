@@ -1,65 +1,91 @@
-import { useState, useEffect, useCallback, DragEvent } from 'react';
-import { Plus, GripVertical, Trash2, Edit2, UserPlus, X, Users } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef, DragEvent } from 'react';
+import {
+  Plus, GripVertical, Trash2, Pencil, UserPlus, X, Users,
+  Search, ChevronDown, ArrowRightLeft, Mail, Phone, Copy,
+} from 'lucide-react';
 import { Team, TeamMember, TeamCreateRequest, TeamMemberCreateRequest } from '../types';
 import { useAuthStore } from '../store/authStore';
 import * as teamApi from '../api/team';
+
+interface MemberWithTeam extends TeamMember {
+  teamId: number;
+  _teamName: string;
+}
 
 export default function TeamManagementPage() {
   const { user } = useAuthStore();
   const isMaster = user?.orgRole !== 'SUB';
 
   const [teams, setTeams] = useState<Team[]>([]);
+  const [allMembers, setAllMembers] = useState<MemberWithTeam[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [memberTab, setMemberTab] = useState<'all' | 'unassigned'>('all');
+  const [memberSearch, setMemberSearch] = useState('');
+  const [expandedTeams, setExpandedTeams] = useState<Set<number>>(new Set());
 
   // Drag state
-  const [dragMember, setDragMember] = useState<{ member: TeamMember; fromTeamId: number } | null>(null);
+  const [dragMember, setDragMember] = useState<MemberWithTeam | null>(null);
   const [dragOverTeamId, setDragOverTeamId] = useState<number | null>(null);
+
+  // Quick assign popover
+  const [quickAssignMember, setQuickAssignMember] = useState<MemberWithTeam | null>(null);
 
   // Modals
   const [showTeamModal, setShowTeamModal] = useState(false);
-  const [editTeam, setEditTeam] = useState<Team | null>(null);
+  const [editingTeam, setEditingTeam] = useState<Team | null>(null);
   const [showMemberModal, setShowMemberModal] = useState(false);
   const [memberTeamId, setMemberTeamId] = useState<number | null>(null);
-  const [showTransferConfirm, setShowTransferConfirm] = useState<{
-    member: TeamMember;
-    fromTeamId: number;
-    toTeamId: number;
-    fromTeamName: string;
-    toTeamName: string;
-  } | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState<{ member: TeamMember; teamId: number } | null>(null);
-  const [showDeleteTeamConfirm, setShowDeleteTeamConfirm] = useState<Team | null>(null);
 
-  // Form state
-  const [teamForm, setTeamForm] = useState<TeamCreateRequest>({ name: '', description: '' });
-  const [memberForm, setMemberForm] = useState<TeamMemberCreateRequest>({
-    name: '', email: '', phone: '', password: '', orgRole: 'SUB',
-  });
-  const [submitting, setSubmitting] = useState(false);
+  // Inline team creation
+  const [showInlineTeamInput, setShowInlineTeamInput] = useState(false);
+  const [inlineTeamName, setInlineTeamName] = useState('');
+  const [inlineTeamLoading, setInlineTeamLoading] = useState(false);
 
-  const fetchTeams = useCallback(async () => {
+  const loadData = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
     try {
-      setLoading(true);
-      const res = await teamApi.getTeams();
-      if (res.success && res.data) {
-        setTeams(res.data);
+      const [teamsRes, membersRes] = await Promise.all([
+        teamApi.getTeams(),
+        teamApi.getMyMembers(),
+      ]);
+      if (teamsRes.success && teamsRes.data) {
+        setTeams(teamsRes.data);
+        if (teamsRes.data.length > 0 && expandedTeams.size === 0) {
+          setExpandedTeams(new Set([teamsRes.data[0].id]));
+        }
       }
-    } catch {
-      setError('팀 목록을 불러오지 못했습니다');
+      if (membersRes.success && membersRes.data) {
+        setAllMembers(membersRes.data.map((m: any) => ({
+          ...m,
+          teamId: m.teamId || 0,
+          _teamName: m.teamName || '',
+        })));
+      }
+    } catch (error) {
+      console.error('Failed to load data:', error);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    fetchTeams();
-  }, [fetchTeams]);
+  useEffect(() => { loadData(true); }, [loadData]);
+
+  const unassignedCount = allMembers.filter(m => !m.teamId).length;
+
+  const filteredMembers = allMembers.filter(m => {
+    if (m.name === '탈퇴회원') return false;
+    if (memberTab === 'unassigned' && m.teamId) return false;
+    if (memberSearch.trim()) {
+      const q = memberSearch.toLowerCase();
+      return m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q) || (m.phone || '').includes(q);
+    }
+    return true;
+  });
 
   // --- Drag & Drop ---
-  const handleDragStart = (e: DragEvent, member: TeamMember, teamId: number) => {
+  const handleDragStart = (e: DragEvent, member: MemberWithTeam) => {
     if (!isMaster) return;
-    setDragMember({ member, fromTeamId: teamId });
+    setDragMember(member);
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', String(member.id));
   };
@@ -67,510 +93,686 @@ export default function TeamManagementPage() {
   const handleDragOver = (e: DragEvent, teamId: number) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    setDragOverTeamId(teamId);
+    if (dragOverTeamId !== teamId) setDragOverTeamId(teamId);
   };
 
-  const handleDragLeave = () => {
-    setDragOverTeamId(null);
-  };
+  const handleDragLeave = () => setDragOverTeamId(null);
 
-  const handleDrop = (e: DragEvent, toTeamId: number) => {
+  const handleDrop = async (e: DragEvent, toTeamId: number) => {
     e.preventDefault();
     setDragOverTeamId(null);
-    if (!dragMember || dragMember.fromTeamId === toTeamId) {
+    if (!dragMember || dragMember.teamId === toTeamId) {
       setDragMember(null);
       return;
     }
-    const fromTeam = teams.find(t => t.id === dragMember.fromTeamId);
-    const toTeam = teams.find(t => t.id === toTeamId);
-    setShowTransferConfirm({
-      member: dragMember.member,
-      fromTeamId: dragMember.fromTeamId,
-      toTeamId,
-      fromTeamName: fromTeam?.name || '',
-      toTeamName: toTeam?.name || '',
-    });
+    await doTransfer(dragMember, toTeamId);
     setDragMember(null);
   };
 
-  const handleTransferConfirm = async () => {
-    if (!showTransferConfirm) return;
-    try {
-      setSubmitting(true);
-      await teamApi.transferMember(showTransferConfirm.member.id, showTransferConfirm.toTeamId);
-      setShowTransferConfirm(null);
-      fetchTeams();
-    } catch {
-      alert('팀 이동에 실패했습니다');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const doTransfer = async (member: MemberWithTeam, toTeamId: number) => {
+    const fromTeamId = member.teamId;
+    const toTeam = teams.find(t => t.id === toTeamId);
 
-  // --- Team CRUD ---
-  const handleCreateTeam = async () => {
-    if (!teamForm.name.trim()) return;
-    try {
-      setSubmitting(true);
-      if (editTeam) {
-        await teamApi.updateTeam(editTeam.id, teamForm);
-      } else {
-        await teamApi.createTeam(teamForm);
+    // Optimistic update - teams
+    setTeams(prev => prev.map(t => {
+      if (t.id === fromTeamId) {
+        return { ...t, members: (t.members || []).filter(m => m.id !== member.id), memberCount: Math.max(0, t.memberCount - 1) };
       }
+      if (t.id === toTeamId) {
+        const moved: TeamMember = { ...member, teamName: t.name };
+        return { ...t, members: [...(t.members || []), moved], memberCount: t.memberCount + 1 };
+      }
+      return t;
+    }));
+
+    // Optimistic update - allMembers
+    setAllMembers(prev => prev.map(m =>
+      m.id === member.id ? { ...m, teamId: toTeamId, _teamName: toTeam?.name || '', teamName: toTeam?.name || '' } : m
+    ));
+
+    setExpandedTeams(prev => new Set([...prev, toTeamId]));
+
+    try {
+      await teamApi.transferMember(member.id, toTeamId);
+    } catch {
+      alert('팀 이동에 실패했습니다.');
+      loadData();
+    }
+  };
+
+  const handleQuickAssign = async (member: MemberWithTeam, toTeamId: number) => {
+    setQuickAssignMember(null);
+    if (member.teamId === toTeamId) return;
+    await doTransfer(member, toTeamId);
+  };
+
+  const toggleExpand = (teamId: number) => {
+    setExpandedTeams(prev => {
+      const next = new Set(prev);
+      if (next.has(teamId)) next.delete(teamId); else next.add(teamId);
+      return next;
+    });
+  };
+
+  // Inline team creation
+  const handleInlineCreateTeam = async () => {
+    if (!inlineTeamName.trim()) return;
+    setInlineTeamLoading(true);
+    try {
+      await teamApi.createTeam({ name: inlineTeamName, description: '' });
+      setInlineTeamName('');
+      setShowInlineTeamInput(false);
+      await loadData();
+    } catch {
+      alert('팀 생성에 실패했습니다.');
+    } finally {
+      setInlineTeamLoading(false);
+    }
+  };
+
+  // Team CRUD
+  const handleEditTeam = async (data: TeamCreateRequest) => {
+    if (!editingTeam) return;
+    try {
+      await teamApi.updateTeam(editingTeam.id, data);
       setShowTeamModal(false);
-      setEditTeam(null);
-      setTeamForm({ name: '', description: '' });
-      fetchTeams();
-    } catch {
-      alert(editTeam ? '팀 수정에 실패했습니다' : '팀 생성에 실패했습니다');
-    } finally {
-      setSubmitting(false);
-    }
+      setEditingTeam(null);
+      await loadData();
+    } catch { alert('팀 수정에 실패했습니다.'); }
   };
 
-  const handleDeleteTeam = async () => {
-    if (!showDeleteTeamConfirm) return;
+  const handleDeleteTeam = async (team: Team) => {
+    if (!confirm(`"${team.name}" 팀을 삭제하시겠습니까? 멤버가 있으면 삭제할 수 없습니다.`)) return;
     try {
-      setSubmitting(true);
-      await teamApi.deleteTeam(showDeleteTeamConfirm.id);
-      setShowDeleteTeamConfirm(null);
-      fetchTeams();
-    } catch {
-      alert('팀 삭제에 실패했습니다. 멤버가 있는 팀은 삭제할 수 없습니다.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // --- Member CRUD ---
-  const handleCreateMember = async () => {
-    if (!memberTeamId || !memberForm.name.trim() || !memberForm.email.trim() || !memberForm.password.trim()) return;
-    try {
-      setSubmitting(true);
-      await teamApi.createTeamMember(memberTeamId, memberForm);
-      setShowMemberModal(false);
-      setMemberTeamId(null);
-      setMemberForm({ name: '', email: '', phone: '', password: '', orgRole: 'SUB' });
-      fetchTeams();
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '팀원 추가에 실패했습니다';
+      await teamApi.deleteTeam(team.id);
+      await loadData();
+    } catch (error: unknown) {
+      const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || '팀 삭제에 실패했습니다.';
       alert(msg);
-    } finally {
-      setSubmitting(false);
     }
   };
 
-  const handleRemoveMember = async () => {
-    if (!showDeleteConfirm) return;
+  // Member CRUD
+  const handleCreateMember = async (data: TeamMemberCreateRequest, teamId: number | null) => {
     try {
-      setSubmitting(true);
-      await teamApi.removeTeamMember(showDeleteConfirm.teamId, showDeleteConfirm.member.id);
-      setShowDeleteConfirm(null);
-      fetchTeams();
-    } catch {
-      alert('팀원 제거에 실패했습니다');
-    } finally {
-      setSubmitting(false);
+      if (teamId) {
+        await teamApi.createTeamMember(teamId, data);
+      } else {
+        // 팀 미배정으로 생성
+        await teamApi.createMyMember(data);
+      }
+      await loadData();
+    } catch (error: unknown) {
+      const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || '팀원 추가에 실패했습니다.';
+      alert(msg);
+      throw error;
     }
+  };
+
+  const handleWithdrawMember = async (member: TeamMember) => {
+    if (!confirm(`"${member.name}" 님의 계정을 삭제(탈퇴)하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`)) return;
+    try {
+      await teamApi.withdrawMember(member.id);
+      await loadData();
+    } catch (error: unknown) {
+      const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || '계정 삭제에 실패했습니다.';
+      alert(msg);
+    }
+  };
+
+  const handleRemoveMember = async (teamId: number, member: TeamMember) => {
+    if (!confirm(`"${member.name}" 님을 팀에서 제거하시겠습니까?`)) return;
+    try {
+      await teamApi.removeTeamMember(teamId, member.id);
+      await loadData();
+    } catch { alert('팀원 제거에 실패했습니다.'); }
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex justify-center py-24">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
       </div>
     );
   }
 
-  if (error) {
-    return (
-      <div className="text-center py-12 text-red-500">{error}</div>
-    );
-  }
-
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
+    <div className="p-6 h-full flex flex-col">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-5">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">팀 관리</h1>
           <p className="text-sm text-gray-500 mt-1">팀을 생성하고 팀원을 관리합니다{isMaster ? ' (드래그로 팀 이동)' : ''}</p>
         </div>
-        {isMaster && (
-          <button
-            onClick={() => {
-              setEditTeam(null);
-              setTeamForm({ name: '', description: '' });
-              setShowTeamModal(true);
-            }}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            <Plus size={18} />
-            새 팀
-          </button>
-        )}
       </div>
 
-      {/* Kanban Board */}
-      <div className="flex gap-4 overflow-x-auto pb-4" style={{ minHeight: '60vh' }}>
-        {teams.map(team => (
-          <div
-            key={team.id}
-            className={`flex-shrink-0 w-72 bg-gray-50 rounded-xl border-2 transition-colors ${
-              dragOverTeamId === team.id ? 'border-blue-400 bg-blue-50' : 'border-gray-200'
-            }`}
-            onDragOver={(e) => handleDragOver(e, team.id)}
-            onDragLeave={handleDragLeave}
-            onDrop={(e) => handleDrop(e, team.id)}
-          >
-            {/* Team Header */}
-            <div className="p-4 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Users size={18} className="text-blue-600" />
-                  <h3 className="font-semibold text-gray-900">{team.name}</h3>
-                  <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
-                    {team.members?.length || 0}
-                  </span>
-                </div>
-                {isMaster && (
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => {
-                        setEditTeam(team);
-                        setTeamForm({ name: team.name, description: team.description || '' });
-                        setShowTeamModal(true);
-                      }}
-                      className="p-1 text-gray-400 hover:text-blue-600"
-                      title="팀 수정"
-                    >
-                      <Edit2 size={14} />
-                    </button>
-                    <button
-                      onClick={() => setShowDeleteTeamConfirm(team)}
-                      className="p-1 text-gray-400 hover:text-red-500"
-                      title="팀 삭제"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                )}
-              </div>
-              {team.description && (
-                <p className="text-xs text-gray-500 mt-1">{team.description}</p>
-              )}
-            </div>
-
-            {/* Members */}
-            <div className="p-3 space-y-2 min-h-[120px]">
+      {/* Split View */}
+      <div className="flex gap-5 flex-1 min-h-0">
+        {/* ========== LEFT: 팀원 목록 ========== */}
+        <div className="w-[380px] flex-shrink-0 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col">
+          <div className="p-4 border-b border-gray-100">
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                <Users className="w-5 h-5 text-blue-600" />
+                팀원 목록
+                <span className="text-sm font-normal text-gray-500">({allMembers.filter(m => m.name !== '탈퇴회원').length}명)</span>
+              </h2>
               {isMaster && (
                 <button
-                  onClick={() => {
-                    setMemberTeamId(team.id);
-                    setMemberForm({ name: '', email: '', phone: '', password: '', orgRole: 'SUB' });
-                    setShowMemberModal(true);
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 border border-dashed border-gray-300 rounded-lg text-sm text-gray-500 hover:border-blue-400 hover:text-blue-600 transition-colors"
+                  onClick={() => { setMemberTeamId(null); setShowMemberModal(true); }}
+                  className="flex items-center gap-1 px-2.5 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors"
                 >
-                  <UserPlus size={14} />
-                  멤버 추가
+                  <UserPlus className="w-3.5 h-3.5" />
+                  계정 생성
                 </button>
               )}
+            </div>
 
-              {team.members?.map(member => (
-                <div
+            {/* Tabs */}
+            <div className="flex gap-2 mb-3">
+              <button onClick={() => setMemberTab('all')}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${memberTab === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+                전체
+              </button>
+              <button onClick={() => setMemberTab('unassigned')}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${memberTab === 'unassigned' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+                미배정
+                {unassignedCount > 0 && (
+                  <span className={`ml-1 text-xs px-1.5 py-0.5 rounded-full ${memberTab === 'unassigned' ? 'bg-blue-500 text-white' : 'bg-orange-100 text-orange-700'}`}>
+                    {unassignedCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Search */}
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <input type="text" value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)}
+                placeholder="이름, 이메일, 전화번호 검색..."
+                className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          </div>
+
+          {/* Member List */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-2">
+            {filteredMembers.length === 0 ? (
+              <div className="text-center py-8 text-gray-400 text-sm">
+                {memberSearch ? '검색 결과가 없습니다' : memberTab === 'unassigned' ? '미배정 인원이 없습니다' : '팀원이 없습니다'}
+              </div>
+            ) : (
+              filteredMembers.map(member => (
+                <MemberItem
                   key={member.id}
-                  draggable={isMaster}
-                  onDragStart={(e) => handleDragStart(e, member, team.id)}
-                  className={`bg-white rounded-lg border border-gray-200 p-3 shadow-sm ${
-                    isMaster ? 'cursor-grab active:cursor-grabbing hover:shadow-md' : ''
-                  } transition-shadow`}
-                >
-                  <div className="flex items-start gap-2">
-                    {isMaster && (
-                      <GripVertical size={14} className="text-gray-300 mt-1 flex-shrink-0" />
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-sm text-gray-900 truncate">{member.name}</span>
-                        <span className={`text-xs px-1.5 py-0.5 rounded ${
-                          member.orgRole === 'MASTER'
-                            ? 'bg-amber-100 text-amber-700'
-                            : 'bg-gray-100 text-gray-600'
-                        }`}>
-                          {member.orgRole === 'MASTER' ? '관리자' : '팀원'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-500 truncate mt-0.5">{member.email}</p>
-                      {member.phone && (
-                        <p className="text-xs text-gray-400 mt-0.5">{member.phone}</p>
-                      )}
-                    </div>
-                    {isMaster && (
-                      <button
-                        onClick={() => setShowDeleteConfirm({ member, teamId: team.id })}
-                        className="p-1 text-gray-300 hover:text-red-500 flex-shrink-0"
-                        title="팀원 제거"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
+                  member={member}
+                  teams={teams}
+                  isMaster={isMaster}
+                  onDragStart={handleDragStart}
+                  onQuickAssign={handleQuickAssign}
+                  onWithdraw={() => handleWithdrawMember(member)}
+                  quickAssignOpen={quickAssignMember?.id === member.id}
+                  onToggleQuickAssign={(m) => setQuickAssignMember(quickAssignMember?.id === m.id ? null : m)}
+                />
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* ========== RIGHT: 팀 보드 ========== */}
+        <div className="flex-1 flex flex-col min-w-0">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+              <Users className="w-5 h-5 text-blue-600" />
+              팀 보드
+              <span className="text-sm font-normal text-gray-500">({teams.length}개 팀)</span>
+            </h2>
+          </div>
+
+          <div className="flex-1 overflow-y-auto space-y-3 pb-4">
+            {teams.map(team => (
+              <TeamAccordion
+                key={team.id}
+                team={team}
+                expanded={expandedTeams.has(team.id)}
+                onToggle={() => toggleExpand(team.id)}
+                dragOver={dragOverTeamId === team.id}
+                onDragOver={(e) => handleDragOver(e, team.id)}
+                onDragLeave={handleDragLeave}
+                onDrop={(e) => handleDrop(e, team.id)}
+                onEdit={isMaster ? () => { setEditingTeam(team); setShowTeamModal(true); } : undefined}
+                onDelete={isMaster ? () => handleDeleteTeam(team) : undefined}
+                onRemoveMember={isMaster ? (m) => handleRemoveMember(team.id, m) : undefined}
+              />
+            ))}
+
+            {/* Inline Team Creation */}
+            {isMaster && (
+              showInlineTeamInput ? (
+                <div className="bg-white rounded-xl border-2 border-blue-300 p-4">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={inlineTeamName}
+                      onChange={(e) => setInlineTeamName(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') handleInlineCreateTeam(); if (e.key === 'Escape') { setShowInlineTeamInput(false); setInlineTeamName(''); } }}
+                      placeholder="팀 이름 입력 후 Enter..."
+                      className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    />
+                    <button onClick={handleInlineCreateTeam} disabled={inlineTeamLoading || !inlineTeamName.trim()}
+                      className="px-3 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                      {inlineTeamLoading ? '...' : '생성'}
+                    </button>
+                    <button onClick={() => { setShowInlineTeamInput(false); setInlineTeamName(''); }}
+                      className="p-2 text-gray-400 hover:text-gray-600">
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
-              ))}
-
-              {(!team.members || team.members.length === 0) && (
-                <div className="text-center py-6 text-sm text-gray-400">
-                  멤버 없음
-                </div>
-              )}
-            </div>
+              ) : (
+                <button
+                  onClick={() => setShowInlineTeamInput(true)}
+                  className="w-full py-4 border-2 border-dashed border-gray-300 rounded-xl text-gray-400 hover:border-blue-400 hover:text-blue-500 transition-colors flex items-center justify-center gap-2"
+                >
+                  <Plus className="w-5 h-5" />
+                  새 팀 만들기
+                </button>
+              )
+            )}
           </div>
-        ))}
-
-        {/* New Team placeholder */}
-        {isMaster && (
-          <div
-            onClick={() => {
-              setEditTeam(null);
-              setTeamForm({ name: '', description: '' });
-              setShowTeamModal(true);
-            }}
-            className="flex-shrink-0 w-72 bg-gray-50/50 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/50 transition-colors"
-            style={{ minHeight: 200 }}
-          >
-            <div className="text-center text-gray-400">
-              <Plus size={32} className="mx-auto mb-2" />
-              <p className="text-sm">새 팀 추가</p>
-            </div>
-          </div>
-        )}
-
-        {teams.length === 0 && !isMaster && (
-          <div className="text-center py-12 text-gray-500 w-full">
-            등록된 팀이 없습니다
-          </div>
-        )}
+        </div>
       </div>
 
-      {/* Team Create/Edit Modal */}
-      {showTeamModal && (
-        <Modal onClose={() => setShowTeamModal(false)}>
-          <h2 className="text-lg font-bold mb-4">{editTeam ? '팀 수정' : '새 팀 생성'}</h2>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">팀 이름 *</label>
-              <input
-                type="text"
-                value={teamForm.name}
-                onChange={(e) => setTeamForm({ ...teamForm, name: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="예: 강남 현장팀"
-                autoFocus
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">설명</label>
-              <input
-                type="text"
-                value={teamForm.description || ''}
-                onChange={(e) => setTeamForm({ ...teamForm, description: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="팀 설명 (선택사항)"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setShowTeamModal(false)}
-                className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
-              >
-                취소
-              </button>
-              <button
-                onClick={handleCreateTeam}
-                disabled={submitting || !teamForm.name.trim()}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-              >
-                {submitting ? '처리 중...' : editTeam ? '수정' : '생성'}
-              </button>
-            </div>
-          </div>
-        </Modal>
+      {/* Modals */}
+      {showTeamModal && editingTeam && (
+        <TeamFormModal
+          team={editingTeam}
+          onClose={() => { setShowTeamModal(false); setEditingTeam(null); }}
+          onSubmit={handleEditTeam}
+        />
       )}
-
-      {/* Member Create Modal */}
       {showMemberModal && (
-        <Modal onClose={() => setShowMemberModal(false)}>
-          <h2 className="text-lg font-bold mb-4">팀원 계정 생성</h2>
-          <p className="text-sm text-gray-500 mb-4">새 팀원의 계정을 생성합니다. 첫 로그인 시 비밀번호 변경이 필요합니다.</p>
-          <div className="space-y-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">이름 *</label>
-              <input
-                type="text"
-                value={memberForm.name}
-                onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="홍길동"
-                autoFocus
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">이메일 *</label>
-              <input
-                type="email"
-                value={memberForm.email}
-                onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="example@company.com"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">전화번호</label>
-              <input
-                type="tel"
-                value={memberForm.phone}
-                onChange={(e) => setMemberForm({ ...memberForm, phone: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="010-1234-5678"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">임시 비밀번호 *</label>
-              <input
-                type="text"
-                value={memberForm.password}
-                onChange={(e) => setMemberForm({ ...memberForm, password: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="첫 로그인 시 변경 필요"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">역할</label>
-              <select
-                value={memberForm.orgRole}
-                onChange={(e) => setMemberForm({ ...memberForm, orgRole: e.target.value as 'MASTER' | 'SUB' })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="SUB">팀원 (현장 작업)</option>
-                <option value="MASTER">관리자 (관리 + 현장 작업)</option>
-              </select>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setShowMemberModal(false)}
-                className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
-              >
-                취소
-              </button>
-              <button
-                onClick={handleCreateMember}
-                disabled={submitting || !memberForm.name.trim() || !memberForm.email.trim() || !memberForm.password.trim()}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-              >
-                {submitting ? '처리 중...' : '계정 생성'}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {/* Transfer Confirm Modal */}
-      {showTransferConfirm && (
-        <Modal onClose={() => setShowTransferConfirm(null)}>
-          <h2 className="text-lg font-bold mb-4">팀 이동 확인</h2>
-          <p className="text-gray-700">
-            <span className="font-semibold">{showTransferConfirm.member.name}</span>님을{' '}
-            <span className="text-blue-600 font-semibold">{showTransferConfirm.fromTeamName}</span>에서{' '}
-            <span className="text-blue-600 font-semibold">{showTransferConfirm.toTeamName}</span>(으)로
-            이동하시겠습니까?
-          </p>
-          <div className="flex justify-end gap-2 mt-6">
-            <button
-              onClick={() => setShowTransferConfirm(null)}
-              className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
-            >
-              취소
-            </button>
-            <button
-              onClick={handleTransferConfirm}
-              disabled={submitting}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-            >
-              {submitting ? '이동 중...' : '이동'}
-            </button>
-          </div>
-        </Modal>
-      )}
-
-      {/* Delete Member Confirm Modal */}
-      {showDeleteConfirm && (
-        <Modal onClose={() => setShowDeleteConfirm(null)}>
-          <h2 className="text-lg font-bold mb-4">팀원 제거</h2>
-          <p className="text-gray-700">
-            <span className="font-semibold">{showDeleteConfirm.member.name}</span>님을 팀에서 제거하시겠습니까?
-          </p>
-          <p className="text-sm text-gray-500 mt-2">계정은 삭제되지 않으며 팀 소속만 해제됩니다.</p>
-          <div className="flex justify-end gap-2 mt-6">
-            <button
-              onClick={() => setShowDeleteConfirm(null)}
-              className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
-            >
-              취소
-            </button>
-            <button
-              onClick={handleRemoveMember}
-              disabled={submitting}
-              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
-            >
-              {submitting ? '처리 중...' : '제거'}
-            </button>
-          </div>
-        </Modal>
-      )}
-
-      {/* Delete Team Confirm Modal */}
-      {showDeleteTeamConfirm && (
-        <Modal onClose={() => setShowDeleteTeamConfirm(null)}>
-          <h2 className="text-lg font-bold mb-4">팀 삭제</h2>
-          <p className="text-gray-700">
-            <span className="font-semibold">{showDeleteTeamConfirm.name}</span> 팀을 삭제하시겠습니까?
-          </p>
-          <p className="text-sm text-gray-500 mt-2">멤버가 있는 팀은 삭제할 수 없습니다.</p>
-          <div className="flex justify-end gap-2 mt-6">
-            <button
-              onClick={() => setShowDeleteTeamConfirm(null)}
-              className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
-            >
-              취소
-            </button>
-            <button
-              onClick={handleDeleteTeam}
-              disabled={submitting}
-              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
-            >
-              {submitting ? '처리 중...' : '삭제'}
-            </button>
-          </div>
-        </Modal>
+        <MemberFormModal
+          onClose={() => { setShowMemberModal(false); setMemberTeamId(null); loadData(); }}
+          onSubmit={handleCreateMember}
+          teams={teams}
+          preselectedTeamId={memberTeamId}
+        />
       )}
     </div>
   );
 }
 
-function Modal({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+// ===================================================================
+// 좌측 멤버 아이템 (드래그 + 퀵 어사인 + 삭제)
+// ===================================================================
+function MemberItem({
+  member, teams, isMaster, onDragStart, onQuickAssign, onWithdraw, quickAssignOpen, onToggleQuickAssign,
+}: {
+  member: MemberWithTeam;
+  teams: Team[];
+  isMaster: boolean;
+  onDragStart: (e: DragEvent, m: MemberWithTeam) => void;
+  onQuickAssign: (m: MemberWithTeam, toTeamId: number) => void;
+  onWithdraw: () => void;
+  quickAssignOpen: boolean;
+  onToggleQuickAssign: (m: MemberWithTeam) => void;
+}) {
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!quickAssignOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        onToggleQuickAssign(member);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [quickAssignOpen]);
+
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div
-        className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 relative"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-        >
-          <X size={20} />
-        </button>
-        {children}
+    <div
+      draggable={isMaster}
+      onDragStart={(e) => onDragStart(e, member)}
+      className={`bg-gray-50 rounded-lg border border-gray-200 p-3 ${isMaster ? 'cursor-grab active:cursor-grabbing' : ''} hover:shadow-sm transition-shadow relative`}
+    >
+      <div className="flex items-center gap-2">
+        {isMaster && <GripVertical className="w-4 h-4 text-gray-300 flex-shrink-0" />}
+        <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 text-sm font-medium flex-shrink-0">
+          {member.name.charAt(0)}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-sm text-gray-900 truncate">{member.name}</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full flex-shrink-0 ${
+              member.orgRole === 'MASTER' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'
+            }`}>
+              {member.orgRole === 'MASTER' ? '관리자' : '팀원'}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className={`text-xs px-1.5 py-0.5 rounded truncate ${member.teamId ? 'text-blue-600 bg-blue-50' : 'text-orange-600 bg-orange-50'}`}>
+              {member._teamName || '미배정'}
+            </span>
+          </div>
+        </div>
+
+        {isMaster && (
+          <div className="flex items-center gap-0.5">
+            {/* Quick Assign Button */}
+            <div className="relative" ref={popoverRef}>
+              <button
+                onClick={(e) => { e.stopPropagation(); onToggleQuickAssign(member); }}
+                className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                title="팀 이동"
+              >
+                <ArrowRightLeft className="w-4 h-4" />
+              </button>
+
+              {quickAssignOpen && (
+                <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-20 py-1">
+                  <div className="px-3 py-1.5 text-xs font-medium text-gray-400 uppercase">이동할 팀</div>
+                  {teams.filter(t => t.id !== member.teamId).map(t => (
+                    <button
+                      key={t.id}
+                      onClick={(e) => { e.stopPropagation(); onQuickAssign(member, t.id); }}
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50 hover:text-blue-700 flex items-center justify-between"
+                    >
+                      <span className="truncate">{t.name}</span>
+                      <span className="text-xs text-gray-400 flex-shrink-0 ml-2">{t.memberCount}명</span>
+                    </button>
+                  ))}
+                  {teams.filter(t => t.id !== member.teamId).length === 0 && (
+                    <div className="px-3 py-2 text-sm text-gray-400">다른 팀이 없습니다</div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Withdraw (Account Delete) Button */}
+            <button
+              onClick={(e) => { e.stopPropagation(); onWithdraw(); }}
+              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+              title="계정 삭제"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ===================================================================
+// 우측 팀 아코디언 카드
+// ===================================================================
+function TeamAccordion({
+  team, expanded, onToggle, dragOver,
+  onDragOver, onDragLeave, onDrop,
+  onEdit, onDelete, onRemoveMember,
+}: {
+  team: Team;
+  expanded: boolean;
+  onToggle: () => void;
+  dragOver: boolean;
+  onDragOver: (e: DragEvent) => void;
+  onDragLeave: () => void;
+  onDrop: (e: DragEvent) => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  onRemoveMember?: (m: TeamMember) => void;
+}) {
+  return (
+    <div
+      className={`bg-white rounded-xl border-2 transition-colors ${dragOver ? 'border-blue-400 bg-blue-50/30 shadow-md' : 'border-gray-200'}`}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between p-4 cursor-pointer select-none" onClick={onToggle}>
+        <div className="flex items-center gap-3">
+          <div className={`transition-transform ${expanded ? 'rotate-0' : '-rotate-90'}`}>
+            <ChevronDown className="w-5 h-5 text-gray-400" />
+          </div>
+          <Users className="w-5 h-5 text-blue-600" />
+          <h3 className="font-semibold text-gray-900">{team.name}</h3>
+          <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
+            {team.members?.length || 0}명
+          </span>
+          {team.description && <span className="text-xs text-gray-400 hidden sm:inline">- {team.description}</span>}
+        </div>
+        {(onEdit || onDelete) && (
+          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            {onEdit && (
+              <button onClick={onEdit} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded" title="팀 수정">
+                <Pencil className="w-4 h-4" />
+              </button>
+            )}
+            {onDelete && (
+              <button onClick={onDelete} className="p-1.5 bg-red-50 text-red-500 hover:text-red-700 hover:bg-red-100 rounded" title="팀 삭제">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Body (Accordion) */}
+      {expanded && (
+        <div className="px-4 pb-4 border-t border-gray-100">
+          {(!team.members || team.members.length === 0) ? (
+            <div className="text-center py-6 text-sm text-gray-400">
+              {dragOver ? (
+                <p className="text-blue-500 font-medium">여기에 드롭하여 팀원 배정</p>
+              ) : (
+                <p>멤버가 없습니다</p>
+              )}
+            </div>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {team.members.map(member => (
+                <div key={member.id} className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 text-xs font-medium">
+                      {member.name.charAt(0)}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-medium text-gray-900">{member.name}</span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${member.orgRole === 'MASTER' ? 'bg-amber-100 text-amber-700' : 'bg-gray-200 text-gray-500'}`}>
+                          {member.orgRole === 'MASTER' ? '관리자' : '팀원'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
+                        <span className="flex items-center gap-0.5"><Mail className="w-3 h-3" />{member.email}</span>
+                        {member.phone && <span className="flex items-center gap-0.5"><Phone className="w-3 h-3" />{member.phone}</span>}
+                      </div>
+                    </div>
+                  </div>
+                  {onRemoveMember && (
+                    <button onClick={() => onRemoveMember(member)} className="p-1.5 bg-red-50 text-red-400 hover:text-red-600 hover:bg-red-100 rounded" title="팀에서 제거">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===================================================================
+// Modals
+// ===================================================================
+function TeamFormModal({ team, onClose, onSubmit }: {
+  team: Team;
+  onClose: () => void;
+  onSubmit: (data: TeamCreateRequest) => Promise<void>;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [name, setName] = useState(team.name);
+  const [description, setDescription] = useState(team.description || '');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    await onSubmit({ name, description });
+    setLoading(false);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={onClose}>
+      <div className="bg-white rounded-lg p-6 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-xl font-bold mb-4">팀 수정</h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">팀 이름 *</label>
+            <input type="text" required value={name} onChange={(e) => setName(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="팀 이름" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">설명</label>
+            <input type="text" value={description} onChange={(e) => setDescription(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="팀 설명 (선택)" />
+          </div>
+          <div className="flex gap-3 pt-2">
+            <button type="button" onClick={onClose} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">취소</button>
+            <button type="submit" disabled={loading} className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+              {loading ? '처리 중...' : '수정'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
+  onClose: () => void;
+  onSubmit: (data: TeamMemberCreateRequest, teamId: number | null) => Promise<void>;
+  teams: Team[];
+  preselectedTeamId: number | null;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [selectedTeamId, setSelectedTeamId] = useState<number | ''>(preselectedTeamId || '');
+  const [formData, setFormData] = useState<TeamMemberCreateRequest>({
+    name: '', email: '', phone: '', password: '11112222', orgRole: 'SUB',
+  });
+  const [result, setResult] = useState<{ email: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await onSubmit(formData, selectedTeamId ? (selectedTeamId as number) : null);
+      setResult({ email: formData.email, password: formData.password });
+    } catch {
+      // onSubmit handles error alert
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = () => {
+    if (!result) return;
+    navigator.clipboard.writeText(`이메일: ${result.email}\n비밀번호: ${result.password}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={onClose}>
+      <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-xl font-bold mb-4">팀원 계정 생성</h2>
+
+        {result ? (
+          <div className="space-y-4">
+            <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+              <p className="text-green-800 font-medium mb-3">계정이 생성되었습니다!</p>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">이메일:</span>
+                  <span className="font-medium">{result.email}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">초기 비밀번호:</span>
+                  <span className="font-mono font-medium">{result.password}</span>
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-gray-500">이 정보를 팀원에게 전달해주세요. 초기 비밀번호는 다시 확인할 수 없습니다.</p>
+            <div className="flex gap-3">
+              <button onClick={handleCopy}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
+                <Copy className="w-4 h-4" />
+                {copied ? '복사됨!' : '계정정보 복사'}
+              </button>
+              <button onClick={onClose}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                확인
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <p className="text-sm text-gray-500 mb-4">새 팀원의 로그인 계정을 생성합니다.</p>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">소속 팀 (선택)</label>
+                <select value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value ? Number(e.target.value) : '')}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                  <option value="">미배정</option>
+                  {teams.map(t => (
+                    <option key={t.id} value={t.id}>{t.name} ({t.members?.length || 0}명)</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">이름 *</label>
+                <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="홍길동" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">이메일 *</label>
+                <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="example@company.com" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">전화번호 *</label>
+                <input type="tel" required value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="010-1234-5678" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">초기 비밀번호 *</label>
+                <input type="text" required value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="8자 이상" />
+                <p className="text-xs text-gray-500 mt-1">기본값: 11112222</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">역할</label>
+                <select value={formData.orgRole} onChange={(e) => setFormData({ ...formData, orgRole: e.target.value as 'MASTER' | 'SUB' })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                  <option value="SUB">팀원 (SUB)</option>
+                  <option value="MASTER">관리자 (MASTER)</option>
+                </select>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={onClose} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">취소</button>
+                <button type="submit" disabled={loading || !formData.name || !formData.email || !formData.password}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                  {loading ? '생성 중...' : '계정 생성'}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );

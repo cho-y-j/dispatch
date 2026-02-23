@@ -50,8 +50,8 @@ export default function MainLayout() {
     { path: '/driver/statistics', label: '통계', icon: BarChart3 },
     { path: '/driver/profile', label: '프로필', icon: Users },
   ] : [
-    { path: '/dashboard', label: '대시보드', icon: LayoutDashboard },
     { path: '/dispatches', label: '배차 관리', icon: FileText },
+    { path: '/dashboard', label: '대시보드', icon: LayoutDashboard },
     { path: '/dispatch-map', label: '배차 지도', icon: MapPin },
     { path: '/work-reports', label: '작업 확인서', icon: ClipboardCheck },
     ...(!isAdminLike ? [
@@ -95,7 +95,7 @@ export default function MainLayout() {
       >
         <div className="px-4 flex items-center h-[53px] border-b border-gray-200">
           <div>
-            <h1 className="text-lg font-bold text-blue-600 leading-tight">리프트온-배차</h1>
+            <h1 className="text-lg font-bold text-blue-600 leading-tight">리프트온 배차시스템</h1>
             <p className="text-xs text-gray-500 leading-tight">
               {isAdmin ? '관리자' : isHeadOffice ? '원청' : isDriver ? '기사' : '직원'} 웹
             </p>

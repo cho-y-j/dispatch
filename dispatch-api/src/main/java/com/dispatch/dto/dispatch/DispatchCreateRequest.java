@@ -50,6 +50,8 @@ public class DispatchCreateRequest {
 
     private String equipmentRequirements;
 
+    private String tonnage;  // 톤수 (고소작업차)
+
     private BigDecimal price;
 
     private Boolean priceNegotiable;

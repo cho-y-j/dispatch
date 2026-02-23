@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { getMyDispatches, getAllDispatches, createDispatch, cancelDispatch, getApprovedDriversForDispatch, getEta, EtaResponse } from '../api/dispatch';
 import { searchCompanies, getAllCompanies } from '../api/admin';
-import { getCompanyMembers } from '../api/team';
+import { getCompanyMembers, getMyMembers } from '../api/team';
 import { getMyCompany } from '../api/company';
 import { createRating } from '../api/rating';
 import { lookupPrice, PriceLookupParams } from '../api/price';
@@ -44,6 +45,7 @@ function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 }
 
 export default function DispatchesPage() {
+  const navigate = useNavigate();
   const { user } = useAuthStore();
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -531,6 +533,7 @@ export default function DispatchesPage() {
               onRate={() => handleRateDriver(dispatch)}
               onChat={() => handleOpenChat(dispatch)}
               onClick={() => handleViewDetail(dispatch)}
+              onMap={() => navigate(`/dispatch-map?lat=${dispatch.latitude}&lng=${dispatch.longitude}&id=${dispatch.id}`)}
               isPastTab={mainTab === 'past'}
               isMyDispatch={!isAdminLike}
             />
@@ -569,7 +572,6 @@ export default function DispatchesPage() {
             setSelectedDispatch(null);
           }}
           onCancel={async () => {
-            if (!confirm('이 배차를 취소하시겠습니까?')) return;
             try {
               const res = await cancelDispatch(selectedDispatch.id);
               if (res.success) {
@@ -650,6 +652,7 @@ function DispatchCard({
   onRate,
   onChat,
   onClick,
+  onMap,
   isPastTab,
   isMyDispatch,
 }: {
@@ -657,6 +660,7 @@ function DispatchCard({
   onRate: () => void;
   onChat: () => void;
   onClick: () => void;
+  onMap: () => void;
   isPastTab?: boolean;
   isMyDispatch?: boolean;
 }) {
@@ -784,6 +788,15 @@ function DispatchCard({
         </div>
 
         <div className="flex flex-col gap-2 ml-4" onClick={(e) => e.stopPropagation()}>
+          {dispatch.latitude && dispatch.longitude && (
+            <button
+              onClick={onMap}
+              className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors flex items-center gap-1 min-h-[44px] justify-center"
+            >
+              <MapPin size={16} />
+              지도
+            </button>
+          )}
           {canChat && driverPhone && (
             <a
               href={`tel:${driverPhone}`}
@@ -938,6 +951,23 @@ function RatingModal({
   );
 }
 
+// 주소를 짧게 변환 (예: "경상북도 문경시 ..." → "경북 문경")
+const SHORT_PROVINCE: Record<string, string> = {
+  '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천',
+  '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종',
+  '경기도': '경기', '강원특별자치도': '강원', '강원도': '강원',
+  '충청북도': '충북', '충청남도': '충남', '전라북도': '전북', '전북특별자치도': '전북',
+  '전라남도': '전남', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주',
+};
+function shortAddress(addr?: string | null): string {
+  if (!addr) return '';
+  const parts = addr.trim().split(/\s+/);
+  if (parts.length < 2) return addr;
+  const province = SHORT_PROVINCE[parts[0]] || parts[0];
+  const city = parts[1].replace(/(시|군|구)$/, '');
+  return `${province} ${city}`;
+}
+
 // 허용된 장비 타입 (고소작업차, 고소작업대)
 const ALLOWED_EQUIPMENT_TYPES = [
   EquipmentType.HIGH_LIFT_TRUCK,
@@ -950,7 +980,7 @@ const EQUIPMENT_DISPLAY_LABELS: Record<string, string> = {
 };
 
 // 고소작업대 미터 옵션
-const AERIAL_PLATFORM_METERS = [7, 10, 12, 15];
+const AERIAL_PLATFORM_METERS = [6.5, 7, 8, 10, 12, 14, 15, 16];
 
 // 고소작업차 톤수 옵션
 const HIGH_LIFT_TRUCK_TONNAGES = ['1톤 (12미터)', '2.5톤 (18미터)', '3.5톤 (23미터)', '5톤 (40미터)', '16톤이상'];
@@ -1120,16 +1150,33 @@ function CreateDispatchModal({
     }
   }, [isAdminLike]);
 
-  // 발주처 사용자: 내 팀원 목록 로드
+  // 발주처 사용자: 내 팀원 목록 로드 + 전담 기사 자동 선택
   useEffect(() => {
     if (!isAdminLike) {
+      // 내 회사 팀원 로드 (발주처 전용 API)
+      getMyMembers().then(memberRes => {
+        if (memberRes.success && memberRes.data) {
+          setCompanyMembers(memberRes.data);
+        }
+      }).catch(() => {});
       getMyCompany().then(res => {
         if (res.success && res.data) {
-          getCompanyMembers(res.data.id).then(memberRes => {
-            if (memberRes.success && memberRes.data) {
-              setCompanyMembers(memberRes.data);
-            }
-          }).catch(() => {});
+          // 전담 기사가 있으면 자동 지정배차
+          if (res.data.preferredDriverId) {
+            setShowDesignatedDriver(true);
+            getApprovedDriversForDispatch().then(driverRes => {
+              if (driverRes.success && driverRes.data) {
+                const sorted = [...driverRes.data].sort((a, b) => {
+                  const countDiff = (b.workCountWithCompany ?? 0) - (a.workCountWithCompany ?? 0);
+                  if (countDiff !== 0) return countDiff;
+                  return a.name.localeCompare(b.name);
+                });
+                setDriverList(sorted);
+                const preferred = sorted.find(d => d.id === res.data!.preferredDriverId);
+                if (preferred) setSelectedDriver(preferred);
+              }
+            }).catch(() => {});
+          }
         }
       }).catch(() => {});
     }
@@ -1161,6 +1208,27 @@ function CreateDispatchModal({
         setCompanyMembers(res.data);
       }
     } catch {}
+    // 전담 기사가 있으면 자동 지정배차
+    if (company.preferredDriverId) {
+      setShowDesignatedDriver(true);
+      // 기사 목록 로드 후 전담 기사 자동 선택
+      try {
+        const driverRes = await getApprovedDriversForDispatch();
+        if (driverRes.success && driverRes.data) {
+          const sorted = [...driverRes.data].sort((a, b) => {
+            const countDiff = (b.workCountWithCompany ?? 0) - (a.workCountWithCompany ?? 0);
+            if (countDiff !== 0) return countDiff;
+            return a.name.localeCompare(b.name);
+          });
+          setDriverList(sorted);
+          const preferred = sorted.find(d => d.id === company.preferredDriverId);
+          if (preferred) setSelectedDriver(preferred);
+        }
+      } catch {}
+    } else {
+      setShowDesignatedDriver(false);
+      setSelectedDriver(null);
+    }
   };
 
   const handleSelectMember = (member: TeamMember) => {
@@ -1224,6 +1292,9 @@ function CreateDispatchModal({
     }
     if (minRating) {
       submitData.minDriverRating = minRating;
+    }
+    if (selectedTonnage) {
+      submitData.tonnage = selectedTonnage;
     }
     await onSubmit(submitData as unknown as CreateDispatchRequest);
     setLoading(false);
@@ -1414,7 +1485,7 @@ function CreateDispatchModal({
                 <option value="">선택하세요</option>
                 {AERIAL_PLATFORM_METERS.map((m) => (
                   <option key={m} value={m}>
-                    {m}m
+                    수직형 {m}m
                   </option>
                 ))}
               </select>
@@ -1697,6 +1768,9 @@ function CreateDispatchModal({
                               <div>
                                 <div className="font-medium flex items-center gap-1.5">
                                   {driver.name}
+                                  {driver.driverGroupAddress && (
+                                    <span className="text-xs text-gray-400 font-normal">({shortAddress(driver.driverGroupAddress)})</span>
+                                  )}
                                   {(driver.workCountWithCompany ?? 0) > 0 && (
                                     <span className="px-1.5 py-0.5 bg-orange-50 text-orange-600 rounded text-[10px] font-semibold">
                                       {driver.workCountWithCompany}회
@@ -1726,6 +1800,9 @@ function CreateDispatchModal({
                     <div className="flex items-center gap-2 p-2 bg-green-50 rounded-lg text-sm">
                       <User size={14} className="text-green-600" />
                       <span className="text-green-800 font-medium">{selectedDriver.name}</span>
+                      {selectedDriver.driverGroupAddress && (
+                        <span className="text-green-600 text-xs">({shortAddress(selectedDriver.driverGroupAddress)})</span>
+                      )}
                       <span className="text-green-600">#{selectedDriver.id}</span>
                       <button
                         type="button"

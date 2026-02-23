@@ -45,6 +45,7 @@ public class DispatchResponse {
     private String equipmentTypeName;
     private Double minHeight;
     private String equipmentRequirements;
+    private String tonnage;
 
     // 요금
     private BigDecimal price;
@@ -133,6 +134,7 @@ public class DispatchResponse {
                 .equipmentTypeName(request.getEquipmentType().getDisplayName())
                 .minHeight(request.getMinHeight())
                 .equipmentRequirements(request.getEquipmentRequirements())
+                .tonnage(request.getTonnage())
                 .price(request.getPrice())
                 .priceNegotiable(request.getPriceNegotiable())
                 .codeNumber(request.getCodeNumber())

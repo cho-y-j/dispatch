@@ -201,11 +201,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
         if (authProvider.isAuthenticated) {
           final user = authProvider.user!;
 
-          // 비밀번호 변경 필요 시 비밀번호 변경 화면으로 이동
-          if (authProvider.passwordChangeRequired) {
-            return const PasswordChangeScreen();
-          }
-
           // WebSocket 연결
           final token = authProvider.token;
           if (token != null) {

@@ -3,11 +3,6 @@ import { User, Phone, Mail, Building2, Shield, Star, ToggleLeft, ToggleRight, Sa
 import { getDriverProfile, updateDriverProfile, setDriverActive, getDriverRatingSummary, getDriverRatings } from '../../api/driver';
 import { useAuthStore } from '../../store/authStore';
 
-const GRADE_LABELS: Record<string, { label: string; color: string }> = {
-  GRADE_1: { label: '1등급 (최우선)', color: 'text-yellow-600 bg-yellow-50' },
-  GRADE_2: { label: '2등급', color: 'text-blue-600 bg-blue-50' },
-  GRADE_3: { label: '3등급 (기본)', color: 'text-gray-600 bg-gray-50' },
-};
 
 const VERIFICATION_LABELS: Record<string, { label: string; color: string }> = {
   VERIFIED: { label: '인증 완료', color: 'text-green-600 bg-green-50' },
@@ -163,7 +158,6 @@ export default function DriverProfilePage() {
     );
   }
 
-  const gradeInfo = GRADE_LABELS[profile.grade || 'GRADE_3'] || GRADE_LABELS.GRADE_3;
   const verInfo = VERIFICATION_LABELS[profile.verificationStatus] || { label: profile.verificationStatus, color: 'text-gray-600 bg-gray-50' };
 
   return (
@@ -179,7 +173,6 @@ export default function DriverProfilePage() {
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-1">
               <h2 className="text-lg font-bold text-gray-900">{profile.name}</h2>
-              <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${gradeInfo.color}`}>{gradeInfo.label}</span>
             </div>
             <div className="flex items-center gap-3 text-sm text-gray-500">
               <span className="flex items-center gap-1"><Mail size={14} />{profile.email}</span>

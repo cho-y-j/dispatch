@@ -156,6 +156,11 @@ export const searchCompanies = async (keyword: string): Promise<ApiResponse<Comp
   return response.data;
 };
 
+export const setPreferredDriver = async (companyId: number, driverId: number | null): Promise<ApiResponse<Company>> => {
+  const response = await client.put(`/admin/companies/${companyId}/preferred-driver`, { driverId });
+  return response.data;
+};
+
 // ==================== 경고 관리 ====================
 
 export const getAllWarnings = async (): Promise<ApiResponse<Warning[]>> => {

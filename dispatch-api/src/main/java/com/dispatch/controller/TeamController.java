@@ -24,6 +24,7 @@ import java.util.List;
 public class TeamController {
 
     private final TeamService teamService;
+    private final com.dispatch.service.UserWithdrawalService userWithdrawalService;
 
     @PostMapping
     @Operation(summary = "팀 생성")
@@ -111,6 +112,39 @@ public class TeamController {
         return ResponseEntity.ok(ApiResponse.success("팀원이 제거되었습니다", null));
     }
 
+    @GetMapping("/members")
+    @Operation(summary = "내 회사 전체 멤버 목록 (팀 미배정 포함)")
+    public ResponseEntity<ApiResponse<List<TeamMemberResponse>>> getMyCompanyMembers(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        var user = userDetails.getUser();
+        if (user.getCompany() == null) {
+            throw com.dispatch.exception.CustomException.badRequest("소속 회사가 없습니다");
+        }
+        List<TeamMemberResponse> response = teamService.getCompanyMembers(user.getCompany().getId());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/members")
+    @Operation(summary = "내 회사 멤버 생성 (팀 미배정)")
+    public ResponseEntity<ApiResponse<TeamMemberResponse>> createMyCompanyMember(
+            @Valid @RequestBody TeamMemberCreateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        var user = userDetails.getUser();
+        if (user.getCompany() == null) {
+            throw com.dispatch.exception.CustomException.badRequest("소속 회사가 없습니다");
+        }
+        if (user.getOrgRole() != com.dispatch.entity.User.OrgRole.MASTER
+                && user.getRole() != com.dispatch.entity.User.UserRole.ADMIN) {
+            throw com.dispatch.exception.CustomException.forbidden("권한이 없습니다");
+        }
+        TeamMemberResponse response = teamService.createCompanyMember(user.getCompany().getId(), request);
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success("멤버가 생성되었습니다", response));
+    }
+
     @GetMapping("/company/{companyId}/members")
     @PreAuthorize("hasAnyRole('HEAD_OFFICE', 'ADMIN')")
     @Operation(summary = "발주처 전체 멤버 목록 (팀 미배정 포함)")
@@ -123,7 +157,7 @@ public class TeamController {
 
     @PostMapping("/company/{companyId}/members")
     @PreAuthorize("hasAnyRole('HEAD_OFFICE', 'ADMIN')")
-    @Operation(summary = "발주처 멤버 생성 (팀 미배정)")
+    @Operation(summary = "발주처 멤버 생성 (팀 미배정) - 어드민용")
     public ResponseEntity<ApiResponse<TeamMemberResponse>> createCompanyMember(
             @PathVariable Long companyId,
             @Valid @RequestBody TeamMemberCreateRequest request) {
@@ -132,6 +166,23 @@ public class TeamController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(ApiResponse.success("멤버가 생성되었습니다", response));
+    }
+
+    @DeleteMapping("/members/{userId}/withdraw")
+    @Operation(summary = "팀원 계정 삭제 (탈퇴)", description = "팀원의 계정을 탈퇴 처리합니다")
+    public ResponseEntity<ApiResponse<Void>> withdrawMember(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        // MASTER 또는 ADMIN만 가능
+        var caller = userDetails.getUser();
+        if (caller.getOrgRole() != com.dispatch.entity.User.OrgRole.MASTER
+                && caller.getRole() != com.dispatch.entity.User.UserRole.ADMIN
+                && caller.getRole() != com.dispatch.entity.User.UserRole.HEAD_OFFICE) {
+            throw com.dispatch.exception.CustomException.forbidden("권한이 없습니다");
+        }
+        userWithdrawalService.withdraw(userId);
+        return ResponseEntity.ok(ApiResponse.success("팀원이 탈퇴 처리되었습니다", null));
     }
 
     @PutMapping("/members/{userId}/transfer")

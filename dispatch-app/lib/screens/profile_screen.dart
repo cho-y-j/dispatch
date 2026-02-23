@@ -13,6 +13,7 @@ import 'my_documents_screen.dart';
 import 'notification_settings_screen.dart';
 import 'my_ratings_screen.dart';
 import 'my_team_screen.dart';
+import '../main.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -319,8 +320,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       ),
                     );
-                    if (confirm == true) {
+                    if (confirm == true && mounted) {
+                      final nav = Navigator.of(context);
                       await context.read<AuthProvider>().logout();
+                      if (mounted) {
+                        nav.pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const AuthWrapper()),
+                          (route) => false,
+                        );
+                      }
                     }
                   },
                 ),
@@ -355,7 +363,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('회원 탈퇴가 완료되었습니다')),
                           );
+                          final nav = Navigator.of(context);
                           await context.read<AuthProvider>().logout();
+                          if (mounted) {
+                            nav.pushAndRemoveUntil(
+                              MaterialPageRoute(builder: (_) => const AuthWrapper()),
+                              (route) => false,
+                            );
+                          }
                         }
                       } catch (e) {
                         if (mounted) {

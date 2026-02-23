@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/user.dart';
 import '../../services/api_service.dart';
+import '../../main.dart';
 
 class CompanyProfileScreen extends StatefulWidget {
   const CompanyProfileScreen({super.key});
@@ -262,8 +263,15 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                     ],
                   ),
                 );
-                if (confirm == true) {
+                if (confirm == true && mounted) {
+                  final nav = Navigator.of(context);
                   await context.read<AuthProvider>().logout();
+                  if (mounted) {
+                    nav.pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const AuthWrapper()),
+                      (route) => false,
+                    );
+                  }
                 }
               },
             ),

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { UserRole } from '../types';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Download, BookOpen, Phone } from 'lucide-react';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import Footer from '../components/Footer';
 
 export default function LoginPage() {
@@ -11,6 +12,11 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const { login, isLoading } = useAuthStore();
   const navigate = useNavigate();
+  const { canInstall, install, isInstalled } = usePwaInstall();
+  const [showIosGuide, setShowIosGuide] = useState(false);
+
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +43,7 @@ export default function LoginPage() {
       <div className="max-w-md w-full mx-4">
         <div className="bg-white rounded-lg shadow-lg p-8">
           <div className="text-center mb-8">
-            <h1 className="text-2xl font-bold text-gray-900">배차 시스템</h1>
+            <h1 className="text-2xl font-bold text-gray-900">리프트온 배차시스템</h1>
             <p className="text-gray-500 mt-2">로그인</p>
           </div>
 
@@ -113,7 +119,57 @@ export default function LoginPage() {
               </Link>
             </p>
           </div>
+
+          {/* 문의 전화번호 */}
+          <div className="mt-4 pt-4 border-t border-gray-100">
+            <a href="tel:070-4131-0610" className="flex items-center justify-center gap-2 text-sm text-gray-500 hover:text-blue-600 transition-colors">
+              <Phone size={14} />
+              문의: 070-4131-0610
+            </a>
+          </div>
         </div>
+
+        {/* PWA 설치 + 사용자 가이드 */}
+        <div className="mt-4 flex gap-3">
+          {canInstall && (
+            <button
+              onClick={install}
+              className="flex-1 flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+            >
+              <Download size={16} />
+              앱 설치
+            </button>
+          )}
+          {isIos && !isStandalone && !isInstalled && (
+            <button
+              onClick={() => setShowIosGuide(!showIosGuide)}
+              className="flex-1 flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+            >
+              <Download size={16} />
+              앱 설치 (iOS)
+            </button>
+          )}
+          <a
+            href="/user-guide.pptx"
+            download="SK쉴더스 리프트온 사용가이드.pptx"
+            className="flex-1 flex items-center justify-center gap-2 py-3 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+          >
+            <BookOpen size={16} />
+            사용가이드
+          </a>
+        </div>
+
+        {/* iOS 설치 안내 */}
+        {showIosGuide && (
+          <div className="mt-3 bg-white rounded-lg shadow-sm border border-gray-200 p-4 text-sm text-gray-600 space-y-2">
+            <p className="font-medium text-gray-900">iOS 앱 설치 방법</p>
+            <ol className="list-decimal list-inside space-y-1">
+              <li>하단의 <strong>공유 버튼</strong> (□↑) 탭</li>
+              <li><strong>"홈 화면에 추가"</strong> 선택</li>
+              <li><strong>"추가"</strong> 탭</li>
+            </ol>
+          </div>
+        )}
       </div>
       </div>
       <Footer />

@@ -149,7 +149,7 @@ export default function DriverEquipmentPage() {
   };
 
   const getSpecLabel = (eq: EquipmentItem) => {
-    if (eq.type === EquipmentType.AERIAL_PLATFORM && eq.maxHeight) return `높이: ${eq.maxHeight}m`;
+    if (eq.type === EquipmentType.AERIAL_PLATFORM && eq.maxHeight) return `수직형 ${eq.maxHeight}m`;
     if (eq.type === EquipmentType.HIGH_LIFT_TRUCK && eq.tonnage) return `${eq.tonnage}`;
     return null;
   };
@@ -263,26 +263,30 @@ export default function DriverEquipmentPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">차량 번호</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  {isAerialPlatform ? '관리 번호' : '차량 번호'}
+                </label>
                 <input
                   type="text"
                   value={form.vehicleNumber}
                   onChange={e => setForm({ ...form, vehicleNumber: e.target.value })}
-                  placeholder="예: 12가 3456"
+                  placeholder={isAerialPlatform ? '예: AP-001' : '예: 12가 3456'}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">모델명</label>
-                <input
-                  type="text"
-                  value={form.model}
-                  onChange={e => setForm({ ...form, model: e.target.value })}
-                  placeholder="예: S-1930E"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-              </div>
+              {!isAerialPlatform && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">모델명</label>
+                  <input
+                    type="text"
+                    value={form.model}
+                    onChange={e => setForm({ ...form, model: e.target.value })}
+                    placeholder="예: S-1930E"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+              )}
 
               {/* 고소작업대: 높이 드롭다운 / 고소작업차: 톤수 드롭다운 */}
               {isAerialPlatform ? (
@@ -294,8 +298,8 @@ export default function DriverEquipmentPage() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                   >
                     <option value="">선택하세요</option>
-                    {[7, 10, 12, 15].map(m => (
-                      <option key={m} value={String(m)}>{m}m</option>
+                    {[6.5, 7, 8, 10, 12, 14, 15, 16].map(m => (
+                      <option key={m} value={String(m)}>수직형 {m}m</option>
                     ))}
                   </select>
                 </div>

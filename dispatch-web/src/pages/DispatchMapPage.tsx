@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { getAllDispatches } from '../api/dispatch';
-import { Dispatch, EquipmentTypeLabels } from '../types';
+import { useSearchParams } from 'react-router-dom';
+import { getAllDispatches, getMyDispatches } from '../api/dispatch';
+import { useAuthStore } from '../store/authStore';
+import { Dispatch, EquipmentTypeLabels, UserRole } from '../types';
 import { RefreshCw, Search, X, ChevronDown, ChevronUp, Filter, RotateCcw, Eye, EyeOff } from 'lucide-react';
 
 const KAKAO_JS_KEY = import.meta.env.VITE_KAKAO_JS_KEY;
@@ -27,6 +29,14 @@ function createMarkerSvg(color: string): string {
 }
 
 export default function DispatchMapPage() {
+  const { user } = useAuthStore();
+  const isAdminLike = user?.role === UserRole.ADMIN || user?.role === UserRole.HEAD_OFFICE;
+  const [searchParams] = useSearchParams();
+  const targetLat = searchParams.get('lat');
+  const targetLng = searchParams.get('lng');
+  const targetId = searchParams.get('id');
+  const targetAppliedRef = useRef(false);
+
   const mapRef = useRef<HTMLDivElement>(null);
   const roadviewRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
@@ -70,7 +80,7 @@ export default function DispatchMapPage() {
   const loadDispatches = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await getAllDispatches();
+      const res = isAdminLike ? await getAllDispatches() : await getMyDispatches();
       if (res.success) {
         setDispatches(res.data || []);
       }
@@ -79,7 +89,7 @@ export default function DispatchMapPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdminLike]);
 
   useEffect(() => {
     loadDispatches();
@@ -226,7 +236,7 @@ export default function DispatchMapPage() {
         image: markerImage,
       });
 
-      window.kakao.maps.event.addListener(marker, 'click', () => {
+      const openInfoWindow = () => {
         setSelectedDispatch(d);
         if (infoWindowRef.current) infoWindowRef.current.close();
 
@@ -262,15 +272,36 @@ export default function DispatchMapPage() {
         const iw = new window.kakao.maps.InfoWindow({ content, removable: true });
         iw.open(mapInstanceRef.current, marker);
         infoWindowRef.current = iw;
-      });
+      };
+
+      window.kakao.maps.event.addListener(marker, 'click', openInfoWindow);
+      window.kakao.maps.event.addListener(marker, 'mouseover', openInfoWindow);
 
       markersRef.current.push(marker);
       bounds.extend(pos);
       hasMarkers = true;
+
+      // URL params로 특정 배차 위치로 이동
+      if (targetId && String(d.id) === targetId && !targetAppliedRef.current) {
+        targetAppliedRef.current = true;
+        setTimeout(() => {
+          mapInstanceRef.current.setCenter(pos);
+          mapInstanceRef.current.setLevel(5);
+          openInfoWindow();
+        }, 300);
+      }
     });
 
-    if (hasMarkers) {
+    if (hasMarkers && !targetAppliedRef.current) {
       mapInstanceRef.current.setBounds(bounds);
+    }
+
+    // URL params로 lat/lng만 있고 id 매칭 안 된 경우
+    if (targetLat && targetLng && !targetAppliedRef.current) {
+      targetAppliedRef.current = true;
+      const pos = new window.kakao.maps.LatLng(parseFloat(targetLat), parseFloat(targetLng));
+      mapInstanceRef.current.setCenter(pos);
+      mapInstanceRef.current.setLevel(5);
     }
   }, [sdkReady, filteredDispatches]);
 
@@ -467,10 +498,10 @@ export default function DispatchMapPage() {
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
           </div>
         )}
-        <div className="flex h-full">
-          <div ref={mapRef} className={`h-full ${roadviewVisible ? 'w-1/2' : 'w-full'} transition-all`} />
+        <div className="flex flex-col lg:flex-row h-full">
+          <div ref={mapRef} className={`transition-all ${roadviewVisible ? 'h-1/2 lg:h-full w-full lg:w-1/2' : 'h-full w-full'}`} />
           {roadviewVisible && (
-            <div className="w-1/2 h-full relative border-l">
+            <div className="h-1/2 lg:h-full w-full lg:w-1/2 relative border-t lg:border-t-0 lg:border-l">
               <div className="absolute top-2 right-2 z-10">
                 <button
                   onClick={() => { setRoadviewVisible(false); setRoadviewError(false); setTimeout(() => mapInstanceRef.current?.relayout(), 100); }}

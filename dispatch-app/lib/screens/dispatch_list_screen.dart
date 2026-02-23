@@ -8,8 +8,8 @@ import '../services/api_service.dart';
 import '../services/dispatch_filter_service.dart';
 import 'dispatch_detail_screen.dart';
 import 'driver_preferences_screen.dart';
-import 'my_vehicle_screen.dart';
 import 'driver_registration_screen.dart';
+import 'equipment_registration_screen.dart';
 
 class DispatchListScreen extends StatefulWidget {
   const DispatchListScreen({super.key});
@@ -64,10 +64,6 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
           }
         }
 
-        // 어드민 수락 여부 확인
-        final user = context.read<AuthProvider>().user;
-        final isAdminApproved = user?.isApproved ?? false;
-
         setState(() {
           _equipmentCount = eqList?.length ?? 0;
           _hasDriver = hasSubmittedDocs;
@@ -75,8 +71,8 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
           _gateLoading = false;
         });
 
-        // 게이트 통과 조건: 장비 있음 OR 운전면허 제출 OR 어드민 수락
-        if (_equipmentCount > 0 || _hasLicense || isAdminApproved) {
+        // 게이트 통과 조건: 장비 있음 OR 운전면허 제출
+        if (_equipmentCount > 0 || _hasLicense) {
           context.read<DispatchProvider>().loadAvailableDispatches();
           _loadPreferences();
         }
@@ -140,9 +136,8 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    // 게이트: 장비 OR 운전면허 OR 어드민 수락 → 통과
-    final isAdminApproved = user?.isApproved ?? false;
-    if (_equipmentCount == 0 && !_hasLicense && !isAdminApproved) {
+    // 게이트: 장비 OR 운전면허 → 통과
+    if (_equipmentCount == 0 && !_hasLicense) {
       return _buildGateScreen();
     }
 
@@ -361,7 +356,7 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
             onTap: () async {
               await Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const MyVehicleScreen()),
+                MaterialPageRoute(builder: (_) => const EquipmentRegistrationScreen()),
               );
               _checkGate();
             },

@@ -56,7 +56,7 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
   }
 
   if (adminOnly && user?.role !== UserRole.ADMIN && user?.role !== UserRole.HEAD_OFFICE) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/dispatches" replace />;
   }
 
   return <>{children}</>;
@@ -77,7 +77,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
     if (user?.role === UserRole.DRIVER) {
       return <Navigate to="/driver/dispatches" replace />;
     }
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/dispatches" replace />;
   }
 
   return <>{children}</>;
@@ -88,7 +88,7 @@ function RoleRedirect() {
   if (user?.role === UserRole.DRIVER) {
     return <Navigate to="/driver/dispatches" replace />;
   }
-  return <Navigate to="/dashboard" replace />;
+  return <Navigate to="/dispatches" replace />;
 }
 
 function App() {

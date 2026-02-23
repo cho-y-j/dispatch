@@ -31,6 +31,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
   int? _etaMinutes;
   double? _etaDistanceKm;
   DateTime? _etaUpdatedAt;
+  double? _driverLatitude;
   bool _etaLoading = false;
   bool _etaRequesting = false;
 
@@ -86,6 +87,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
         setState(() {
           _etaMinutes = data['durationMinutes'];
           _etaDistanceKm = data['distanceKm']?.toDouble();
+          _driverLatitude = data['driverLatitude']?.toDouble();
           _etaUpdatedAt = data['updatedAt'] != null
               ? DateTime.tryParse(data['updatedAt'])
               : null;
@@ -157,10 +159,28 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                                       ),
                                   ],
                                 )
-                              : Text(
-                                  '위치 정보 없음',
-                                  style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
-                                ),
+                              : _driverLatitude != null
+                                ? Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '기사 위치 확인됨',
+                                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.blue.shade700),
+                                      ),
+                                      if (_etaUpdatedAt != null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: Text(
+                                            _getTimeSinceUpdate(),
+                                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                          ),
+                                        ),
+                                    ],
+                                  )
+                                : Text(
+                                    '위치 정보 없음',
+                                    style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
+                                  ),
                     ),
                     SizedBox(
                       width: 40,
@@ -664,7 +684,6 @@ class _StatusCard extends StatelessWidget {
     }
 
     return Card(
-      color: color.withOpacity(0.1),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Row(

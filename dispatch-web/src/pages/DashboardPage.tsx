@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { getMyDispatches, getAllDispatches, cancelDispatch } from '../api/dispatch';
 import { getPendingDrivers } from '../api/admin';
@@ -37,6 +37,7 @@ type SortOption = 'regNewest' | 'regOldest' | 'workSoonest' | 'workLatest' | 'pr
 type PriceRange = 'under10' | '10to30' | '30to50' | 'over50';
 
 export default function DashboardPage() {
+  const navigate = useNavigate();
   const { user } = useAuthStore();
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
   const [pendingDrivers, setPendingDrivers] = useState<Driver[]>([]);
@@ -264,8 +265,8 @@ export default function DashboardPage() {
     setPriceFilters([]);
   };
 
-  const handleCancel = async (dispatchId: number) => {
-    if (!confirm('이 배차를 취소하시겠습니까?')) return;
+  const handleCancel = async (dispatchId: number, skipConfirm = false) => {
+    if (!skipConfirm && !confirm('이 배차를 취소하시겠습니까?')) return;
     setCancelling(dispatchId);
     try {
       const res = await cancelDispatch(dispatchId);
@@ -542,6 +543,7 @@ export default function DashboardPage() {
                 onClick={() => setSelectedDispatch(dispatch)}
                 onCancel={handleCancel}
                 onChat={() => setChatDispatch(dispatch)}
+                onMap={() => navigate(`/dispatch-map?lat=${dispatch.latitude}&lng=${dispatch.longitude}&id=${dispatch.id}`)}
                 cancelling={cancelling === dispatch.id}
                 isAdmin={isAdmin}
               />
@@ -558,7 +560,7 @@ export default function DashboardPage() {
           onClose={() => setSelectedDispatch(null)}
           onCancel={
             (selectedDispatch.status === DispatchStatus.OPEN || selectedDispatch.status === DispatchStatus.MATCHED)
-              ? () => handleCancel(selectedDispatch.id)
+              ? () => handleCancel(selectedDispatch.id, true)
               : undefined
           }
           onStatusChange={() => {
@@ -754,6 +756,7 @@ function DispatchRow({
   onClick,
   onCancel,
   onChat,
+  onMap,
   cancelling,
   isAdmin,
 }: {
@@ -762,6 +765,7 @@ function DispatchRow({
   onClick: () => void;
   onCancel: (id: number) => void;
   onChat: () => void;
+  onMap: () => void;
   cancelling: boolean;
   isAdmin: boolean;
 }) {
@@ -855,6 +859,15 @@ function DispatchRow({
           {DispatchStatusLabels[dispatch.status]}
         </span>
         <div className="flex flex-wrap justify-end gap-1.5">
+          {dispatch.latitude && dispatch.longitude && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onMap(); }}
+              className="px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors flex items-center gap-1"
+            >
+              <MapPin size={12} />
+              지도
+            </button>
+          )}
           {canChat && (
             <button
               onClick={(e) => { e.stopPropagation(); onChat(); }}

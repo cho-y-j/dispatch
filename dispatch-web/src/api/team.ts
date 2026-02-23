@@ -41,6 +41,21 @@ export const transferMember = async (userId: number, toTeamId: number): Promise<
   return response.data;
 };
 
+export const withdrawMember = async (userId: number): Promise<ApiResponse<void>> => {
+  const response = await client.delete(`/teams/members/${userId}/withdraw`);
+  return response.data;
+};
+
+export const getMyMembers = async (): Promise<ApiResponse<TeamMember[]>> => {
+  const response = await client.get('/teams/members');
+  return response.data;
+};
+
+export const createMyMember = async (data: TeamMemberCreateRequest): Promise<ApiResponse<TeamMember>> => {
+  const response = await client.post('/teams/members', data);
+  return response.data;
+};
+
 export const getCompanyTeams = async (companyId: number): Promise<ApiResponse<Team[]>> => {
   const response = await client.get(`/teams/company/${companyId}`);
   return response.data;

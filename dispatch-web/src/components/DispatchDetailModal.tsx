@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Dispatch, DispatchStatusLabels, EquipmentTypeLabels, MatchStatus, DispatchStatus, UserRole } from '../types';
-import { X, FileText, Building2, Truck, User, ChevronRight, Search, UserPlus, Camera, Pen, ExternalLink, Trash2, Navigation, RefreshCw } from 'lucide-react';
+import { X, FileText, Building2, Truck, User, ChevronRight, Search, UserPlus, Camera, Pen, ExternalLink, Trash2, Navigation, RefreshCw, AlertTriangle, Phone } from 'lucide-react';
 import { adminDepartForSite, adminArriveAtSite, adminStartWork, adminCompleteWork, adminAssignDriver, adminForceSign, adminCancelDispatch } from '../api/admin';
 import { getApprovedDriversForDispatch, getEta, requestEta, EtaResponse } from '../api/dispatch';
 import { uploadWorkPhoto, deleteWorkPhoto, signByCompany } from '../api/workReport';
@@ -161,6 +161,9 @@ export default function DispatchDetailModal({
   const [showSignPad, setShowSignPad] = useState(false);
   const [signerName, setSignerName] = useState(dispatch.contactName || '');
   const [signLoading, setSignLoading] = useState(false);
+
+  // 취소 확인
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   // ETA
   const [eta, setEta] = useState<EtaResponse | null>(null);
@@ -384,6 +387,17 @@ export default function DispatchDetailModal({
   const isCompanyUser = userRole === UserRole.COMPANY || userRole === UserRole.STAFF;
   const isDriverUser = userRole === UserRole.DRIVER;
   const apiBase = import.meta.env.VITE_API_URL?.replace('/api', '') || '';
+
+  // 회차비 계산 (출발 후 취소 시)
+  const isDriverDeparted = matchStatus && [MatchStatus.EN_ROUTE, MatchStatus.ARRIVED, MatchStatus.WORKING].includes(matchStatus as MatchStatus);
+  const driverPhone = dispatch.match?.driverPhone || dispatch.match?.driver?.phone;
+  const getReturnFee = (): number => {
+    const t = dispatch.tonnage;
+    if (!t) return 100000; // 기본값
+    if (t.includes('16') || t.includes('이상')) return 200000;
+    if (t === '5톤') return 150000;
+    return 100000; // 1~3.5톤
+  };
 
   return (
     <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4" onClick={onClose}>
@@ -844,13 +858,69 @@ export default function DispatchDetailModal({
           {/* 취소 버튼 */}
           {dispatch.status !== DispatchStatus.COMPLETED && dispatch.status !== 'CANCELLED' && (onCancel || isAdmin) && (
             <div className="pt-4 border-t">
-              <button
-                onClick={isAdmin && !onCancel ? handleAdminCancel : onCancel}
-                disabled={actionLoading === 'cancel'}
-                className="w-full py-3 bg-red-50 text-red-600 rounded-lg font-medium hover:bg-red-100 transition-colors border border-red-200 disabled:opacity-50"
-              >
-                {actionLoading === 'cancel' ? '취소 처리 중...' : '배차 취소'}
-              </button>
+              {!showCancelConfirm ? (
+                <button
+                  onClick={() => setShowCancelConfirm(true)}
+                  disabled={actionLoading === 'cancel'}
+                  className="w-full py-3 bg-red-50 text-red-600 rounded-lg font-medium hover:bg-red-100 transition-colors border border-red-200 disabled:opacity-50"
+                >
+                  배차 취소
+                </button>
+              ) : (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-red-700 font-semibold">
+                    <AlertTriangle size={18} />
+                    배차 취소 확인
+                  </div>
+
+                  {/* 기사 전화 안내 */}
+                  {driverPhone && (
+                    <div className="bg-white rounded-lg p-3 border border-red-100">
+                      <p className="text-sm text-gray-700 font-medium mb-2">장비 공급사에게 전화 후 취소하세요</p>
+                      <a
+                        href={`tel:${driverPhone}`}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
+                      >
+                        <Phone size={14} />
+                        {driverPhone}
+                      </a>
+                    </div>
+                  )}
+
+                  {/* 회차비 안내 (출발 후) */}
+                  {isDriverDeparted && (
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                      <p className="text-sm text-yellow-800 font-semibold">
+                        회차비 {getReturnFee().toLocaleString()}원 발생합니다
+                      </p>
+                      <p className="text-xs text-yellow-600 mt-1">기사가 이미 출발한 상태이므로 회차비가 청구됩니다.</p>
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setShowCancelConfirm(false)}
+                      className="flex-1 py-2.5 bg-gray-100 text-gray-600 rounded-lg text-sm font-medium hover:bg-gray-200"
+                    >
+                      돌아가기
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowCancelConfirm(false);
+                        if (isAdmin && !onCancel) {
+                          handleAdminCancel();
+                        } else {
+                          onCancel?.();
+                        }
+                      }}
+                      disabled={actionLoading === 'cancel'}
+                      className="flex-1 py-2.5 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50"
+                    >
+                      {actionLoading === 'cancel' ? '취소 처리 중...' : '취소 확인'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

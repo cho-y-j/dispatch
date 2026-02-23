@@ -67,6 +67,10 @@ public class Company {
     @Builder.Default
     private Integer warningCount = 0;
 
+    // 전담 기사 (장비공급사)
+    @Column(name = "preferred_driver_id")
+    private Long preferredDriverId;
+
     // 승인 정보
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;

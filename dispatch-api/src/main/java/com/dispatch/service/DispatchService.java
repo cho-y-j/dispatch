@@ -134,6 +134,7 @@ public class DispatchService {
                 .equipmentType(request.getEquipmentType())
                 .minHeight(request.getMinHeight())
                 .equipmentRequirements(request.getEquipmentRequirements())
+                .tonnage(request.getTonnage())
                 .price(request.getPrice())
                 .priceNegotiable(request.getPriceNegotiable() != null ? request.getPriceNegotiable() : false)
                 .codeNumber(request.getCodeNumber())
@@ -727,24 +728,25 @@ public class DispatchService {
         }
 
         DispatchRequest dispatch = match.getRequest();
-        if (dispatch.getLatitude() == null || dispatch.getLongitude() == null) {
-            throw CustomException.badRequest("목적지 좌표가 없습니다");
-        }
 
-        // 기사 위치 저장
+        // 기사 위치 저장 (목적지 좌표 없어도 저장)
         match.setDriverLatitude(request.getLatitude());
         match.setDriverLongitude(request.getLongitude());
         match.setEtaUpdatedAt(LocalDateTime.now());
 
-        // 카카오 모빌리티 API로 ETA 계산
-        KakaoMobilityService.EtaResult eta = kakaoMobilityService.calculateEta(
-                request.getLongitude(), request.getLatitude(),
-                dispatch.getLongitude(), dispatch.getLatitude());
+        // 목적지 좌표가 있으면 카카오 모빌리티 API로 ETA 계산
+        if (dispatch.getLatitude() != null && dispatch.getLongitude() != null) {
+            KakaoMobilityService.EtaResult eta = kakaoMobilityService.calculateEta(
+                    request.getLongitude(), request.getLatitude(),
+                    dispatch.getLongitude(), dispatch.getLatitude());
 
-        if (eta != null) {
-            match.setEtaDurationSeconds(eta.getDurationSeconds());
-            match.setEtaDistanceMeters(eta.getDistanceMeters());
-            log.info("ETA updated: dispatchId={}, {}분, {}km", dispatchId, eta.getDurationMinutes(), eta.getDistanceKm());
+            if (eta != null) {
+                match.setEtaDurationSeconds(eta.getDurationSeconds());
+                match.setEtaDistanceMeters(eta.getDistanceMeters());
+                log.info("ETA updated: dispatchId={}, {}분, {}km", dispatchId, eta.getDurationMinutes(), eta.getDistanceKm());
+            }
+        } else {
+            log.info("ETA skipped (no destination coords): dispatchId={}", dispatchId);
         }
 
         return EtaResponse.builder()

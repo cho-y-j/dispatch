@@ -22,14 +22,36 @@ const EQUIPMENT_LABELS: Record<string, string> = {
   BOOM_LIFT: '붐리프트', LADDER_TRUCK: '사다리차', CRANE: '크레인', FORKLIFT: '지게차', OTHER: '기타',
 };
 
-const STATUS_STEPS = [
+// 장비별 플로우 정의
+const HIGH_LIFT_TRUCK_STEPS = [
+  { status: 'ACCEPTED', label: '수락' },
+  { status: 'EN_ROUTE', label: '이동' },
+  { status: 'WORKING', label: '도착 및\n작업시작' },  // ARRIVED+WORKING 합침
+  { status: 'COMPLETED', label: '완료' },
+];
+
+const AERIAL_PLATFORM_STEPS = [
+  { status: 'ACCEPTED', label: '수락' },
+  { status: 'EN_ROUTE', label: '출발' },
+  { status: 'ARRIVED', label: '하차' },
+  { status: 'COMPLETED', label: '회수' },
+];
+
+const DEFAULT_STEPS = [
   { status: 'ACCEPTED', label: '수락' },
   { status: 'EN_ROUTE', label: '이동' },
   { status: 'ARRIVED', label: '도착' },
   { status: 'WORKING', label: '작업' },
   { status: 'COMPLETED', label: '완료' },
-  { status: 'SIGNED', label: '서명' },
 ];
+
+function getStepsForEquipment(equipmentType?: string) {
+  switch (equipmentType) {
+    case 'HIGH_LIFT_TRUCK': return HIGH_LIFT_TRUCK_STEPS;
+    case 'AERIAL_PLATFORM': return AERIAL_PLATFORM_STEPS;
+    default: return DEFAULT_STEPS;
+  }
+}
 
 export default function DriverMyDispatchesPage() {
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
@@ -74,11 +96,28 @@ export default function DriverMyDispatchesPage() {
       arrive: '도착 확인하시겠습니까?',
       'start-work': '작업을 시작하시겠습니까?',
       complete: '작업을 완료하시겠습니까?',
+      arriveAndStartWork: '도착 및 작업을 시작하시겠습니까?',
     };
     if (!confirm(confirmMsg[action] || '진행하시겠습니까?')) return;
 
     setActionLoading(dispatchId);
     try {
+      if (action === 'arriveAndStartWork') {
+        // 고소작업차: 도착 + 작업시작 연속 호출
+        const arriveRes = await arriveAtSite(dispatchId);
+        if (!arriveRes.success) {
+          alert(arriveRes.message || '도착 처리에 실패했습니다.');
+          return;
+        }
+        const workRes = await startWork(dispatchId);
+        if (workRes.success) {
+          fetchDispatches();
+        } else {
+          alert(workRes.message || '작업시작 처리에 실패했습니다.');
+        }
+        return;
+      }
+
       const actions: Record<string, (id: number) => Promise<any>> = {
         depart: departForSite,
         arrive: arriveAtSite,
@@ -101,7 +140,24 @@ export default function DriverMyDispatchesPage() {
     }
   };
 
-  const getNextAction = (matchStatus?: string): { label: string; action: string } | null => {
+  const getNextAction = (matchStatus?: string, equipmentType?: string): { label: string; action: string } | null => {
+    if (equipmentType === 'HIGH_LIFT_TRUCK') {
+      switch (matchStatus) {
+        case 'ACCEPTED': return { label: '이동', action: 'depart' };
+        case 'EN_ROUTE': return { label: '도착 및 작업시작', action: 'arriveAndStartWork' };
+        case 'WORKING': return { label: '완료', action: 'complete' };
+        default: return null;
+      }
+    }
+    if (equipmentType === 'AERIAL_PLATFORM') {
+      switch (matchStatus) {
+        case 'ACCEPTED': return { label: '출발', action: 'depart' };
+        case 'EN_ROUTE': return { label: '하차', action: 'arrive' };
+        case 'ARRIVED': return { label: '회수', action: 'complete' };
+        default: return null;
+      }
+    }
+    // Default flow
     switch (matchStatus) {
       case 'ACCEPTED': return { label: '출발', action: 'depart' };
       case 'EN_ROUTE': return { label: '도착 확인', action: 'arrive' };
@@ -150,7 +206,18 @@ export default function DriverMyDispatchesPage() {
     return `${d.getMonth() + 1}/${d.getDate()}(${['일','월','화','수','목','금','토'][d.getDay()]})`;
   };
 
-  const getStepIndex = (status?: string) => STATUS_STEPS.findIndex(s => s.status === status);
+  const getStepIndex = (status?: string, equipmentType?: string) => {
+    const steps = getStepsForEquipment(equipmentType);
+    // For HIGH_LIFT_TRUCK, ARRIVED maps to WORKING step
+    if (equipmentType === 'HIGH_LIFT_TRUCK' && status === 'ARRIVED') {
+      return steps.findIndex(s => s.status === 'WORKING');
+    }
+    // For AERIAL_PLATFORM, WORKING maps to ARRIVED step (skip WORKING)
+    if (equipmentType === 'AERIAL_PLATFORM' && status === 'WORKING') {
+      return steps.findIndex(s => s.status === 'ARRIVED');
+    }
+    return steps.findIndex(s => s.status === status);
+  };
 
   return (
     <div>
@@ -187,9 +254,10 @@ export default function DriverMyDispatchesPage() {
           {currentList.map(dispatch => {
             const ms = dispatch.match?.status;
             const statusInfo = MATCH_STATUS_LABELS[ms || ''] || { label: ms || '', color: 'bg-gray-100 text-gray-600' };
-            const nextAction = getNextAction(ms);
+            const nextAction = getNextAction(ms, dispatch.equipmentType);
             const isExpanded = expandedId === dispatch.id;
-            const stepIdx = getStepIndex(ms);
+            const steps = getStepsForEquipment(dispatch.equipmentType);
+            const stepIdx = getStepIndex(ms, dispatch.equipmentType);
 
             return (
               <div key={dispatch.id} className="bg-white rounded-lg shadow-sm border border-gray-200">
@@ -220,12 +288,19 @@ export default function DriverMyDispatchesPage() {
                     {/* Status Stepper */}
                     {tab === 'active' && (
                       <div className="flex items-center justify-between">
-                        {STATUS_STEPS.slice(0, 5).map((step, i) => (
+                        {steps.map((step, i) => (
                           <div key={step.status} className="flex items-center">
-                            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium ${
-                              i <= stepIdx ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'
-                            }`}>{i + 1}</div>
-                            {i < 4 && <div className={`w-6 sm:w-10 h-0.5 ${i < stepIdx ? 'bg-blue-600' : 'bg-gray-200'}`} />}
+                            <div className="flex flex-col items-center">
+                              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
+                                i <= stepIdx ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'
+                              }`}>{i + 1}</div>
+                              <span className={`text-[10px] mt-1 text-center leading-tight whitespace-pre-line ${
+                                i <= stepIdx ? 'text-blue-600 font-medium' : 'text-gray-400'
+                              }`}>{step.label}</span>
+                            </div>
+                            {i < steps.length - 1 && (
+                              <div className={`w-6 sm:w-10 h-0.5 mb-4 ${i < stepIdx ? 'bg-blue-600' : 'bg-gray-200'}`} />
+                            )}
                           </div>
                         ))}
                       </div>
@@ -244,10 +319,10 @@ export default function DriverMyDispatchesPage() {
                       </div>
                     )}
 
-                    {/* Work Photos - for COMPLETED status */}
-                    {ms === 'COMPLETED' && (
+                    {/* Work Photos - 모든 활성 상태에서 가능 */}
+                    {ms && ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'WORKING', 'COMPLETED'].includes(ms) && (
                       <div>
-                        <p className="text-xs text-gray-500 mb-2">작업 사진</p>
+                        <p className="text-xs text-gray-500 mb-2">작업 사진 (선택)</p>
                         <div className="flex flex-wrap gap-2">
                           {(dispatch.match as any)?.workPhotos?.map((url: string, i: number) => (
                             <div key={i} className="relative w-20 h-20">
