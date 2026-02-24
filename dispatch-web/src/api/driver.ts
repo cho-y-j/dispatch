@@ -46,6 +46,12 @@ export const completeWork = async (id: number) => {
   return response.data;
 };
 
+// 장비 회수 (고소작업대 전용: 설치 협력사 서명 후)
+export const retrieveEquipment = async (id: number) => {
+  const response = await client.post(`/dispatches/${id}/retrieve`);
+  return response.data;
+};
+
 // 장비 공급사 서명 (작업 완료 후)
 export const signByDriver = async (id: number, data: {
   signature: string;
@@ -193,5 +199,52 @@ export const updateEquipment = async (id: number, data: {
 // 장비 삭제
 export const deleteEquipment = async (id: number) => {
   const response = await client.delete(`/equipments/${id}`);
+  return response.data;
+};
+
+// === Fleet Management (장비업체) ===
+
+// 조직 장비 목록 (배정 장비 공급사 + 사용 중 여부 포함)
+export const getGroupEquipments = async () => {
+  const response = await client.get('/equipments/group');
+  return response.data;
+};
+
+// 장비에 장비 공급사 배정
+export const assignDriverToEquipment = async (equipmentId: number, driverId: number) => {
+  const response = await client.put(`/equipments/${equipmentId}/assign-driver`, { driverId });
+  return response.data;
+};
+
+// 장비 장비 공급사 배정 해제
+export const unassignDriverFromEquipment = async (equipmentId: number) => {
+  const response = await client.delete(`/equipments/${equipmentId}/assign-driver`);
+  return response.data;
+};
+
+// 내 팀원 목록
+export const getMyTeamMembers = async () => {
+  const response = await client.get('/drivers/my-team');
+  return response.data;
+};
+
+// 그룹에 장비 공급사 추가 (MASTER)
+export const addTeamMember = async (phone: string) => {
+  const response = await client.post('/drivers/my-team/add', { phone });
+  return response.data;
+};
+
+// 그룹에서 장비 공급사 제거 (MASTER)
+export const removeTeamMember = async (userId: number) => {
+  const response = await client.delete(`/drivers/my-team/${userId}`);
+  return response.data;
+};
+
+// MASTER 대리 수락
+export const acceptDispatchAsSupplier = async (dispatchId: number, data: {
+  equipmentId: number;
+  executorId: number;
+}) => {
+  const response = await client.post(`/dispatches/${dispatchId}/accept-as-supplier`, data);
   return response.data;
 };

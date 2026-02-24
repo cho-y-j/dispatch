@@ -31,7 +31,7 @@ public class PriceController {
             @Parameter(description = "장비 타입 (AERIAL_PLATFORM, HIGH_LIFT_TRUCK)")
             @RequestParam Equipment.EquipmentType equipmentType,
 
-            @Parameter(description = "미터 (고소작업대용: 7, 10, 12, 15)")
+            @Parameter(description = "미터 (고소작업대용: 8, 10, 12, 14)")
             @RequestParam(required = false) Integer meter,
 
             @Parameter(description = "톤수 (고소작업차용: 1~3.5톤, 5톤, 16톤이상)")

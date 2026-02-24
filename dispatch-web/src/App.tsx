@@ -92,6 +92,9 @@ function RoleRedirect() {
   if (user?.role === UserRole.DRIVER) {
     return <Navigate to="/driver/dispatches" replace />;
   }
+  if (user?.role === UserRole.HEAD_OFFICE) {
+    return <Navigate to="/dashboard" replace />;
+  }
   return <Navigate to="/dispatches" replace />;
 }
 

@@ -357,6 +357,119 @@ public class DispatchService {
         return DispatchResponse.from(dispatch, match);
     }
 
+    /**
+     * MASTER(장비업체 대표)가 소속 장비 공급사를 지정하여 배차 대리 수락
+     */
+    @Transactional
+    public DispatchResponse acceptAsSupplier(Long userId, Long dispatchId, Long equipmentId, Long executorId) {
+        User masterUser = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        if (masterUser.getOrgRole() != User.OrgRole.MASTER) {
+            throw CustomException.forbidden("조직 관리자(MASTER)만 대리 수락할 수 있습니다");
+        }
+
+        DriverGroup driverGroup = masterUser.getDriverGroup();
+        if (driverGroup == null) {
+            throw CustomException.badRequest("소속 운송사/팀이 없습니다");
+        }
+
+        // 비관적 잠금으로 배차 조회
+        DispatchRequest dispatch = dispatchRequestRepository.findByIdForUpdate(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        if (dispatch.getStatus() != DispatchRequest.DispatchStatus.OPEN) {
+            throw CustomException.conflict("이미 처리된 배차입니다");
+        }
+
+        // 장비 검증
+        Equipment equipment = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> CustomException.notFound("장비를 찾을 수 없습니다"));
+
+        if (!equipment.getDriverGroup().getId().equals(driverGroup.getId())) {
+            throw CustomException.forbidden("소속 조직의 장비만 사용할 수 있습니다");
+        }
+
+        if (equipment.getType() != dispatch.getEquipmentType()) {
+            throw CustomException.badRequest("배차 요구 장비 타입과 일치하지 않습니다");
+        }
+
+        if (equipment.getStatus() != Equipment.EquipmentStatus.ACTIVE) {
+            throw CustomException.badRequest("비활성 상태의 장비는 사용할 수 없습니다");
+        }
+
+        // 장비 사용 중 체크
+        var activeStatuses = List.of(
+                DispatchMatch.MatchStatus.ACCEPTED,
+                DispatchMatch.MatchStatus.EN_ROUTE,
+                DispatchMatch.MatchStatus.ARRIVED,
+                DispatchMatch.MatchStatus.WORKING);
+        if (dispatchMatchRepository.findActiveByEquipmentId(equipmentId, activeStatuses).isPresent()) {
+            throw CustomException.conflict("해당 장비는 현재 다른 배차에서 사용 중입니다");
+        }
+
+        // 수행자(장비 공급사) 검증
+        User executor = userRepository.findById(executorId)
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
+
+        if (executor.getDriverGroup() == null ||
+            !executor.getDriverGroup().getId().equals(driverGroup.getId())) {
+            throw CustomException.forbidden("같은 조직의 장비 공급사만 배정할 수 있습니다");
+        }
+
+        Driver executorDriver = driverRepository.findByUserId(executor.getId())
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
+
+        if (executorDriver.getVerificationStatus() != Driver.VerificationStatus.VERIFIED) {
+            throw CustomException.forbidden("검증이 완료되지 않은 장비 공급사는 배정할 수 없습니다");
+        }
+
+        // 매칭 생성
+        DispatchMatch match = DispatchMatch.builder()
+                .request(dispatch)
+                .driverGroup(driverGroup)
+                .executor(executor)
+                .equipment(equipment)
+                .matchedAt(LocalDateTime.now())
+                .status(DispatchMatch.MatchStatus.ACCEPTED)
+                .build();
+
+        dispatchMatchRepository.save(match);
+        dispatch.setStatus(DispatchRequest.DispatchStatus.MATCHED);
+
+        log.info("Supplier accepted dispatch: dispatchId={}, masterId={}, executorId={}, equipmentId={}",
+                dispatchId, userId, executorId, equipmentId);
+
+        // ETA 계산 시도
+        if (executorDriver.getLatitude() != null && executorDriver.getLongitude() != null
+                && dispatch.getLatitude() != null && dispatch.getLongitude() != null) {
+            try {
+                KakaoMobilityService.EtaResult eta = kakaoMobilityService.calculateEta(
+                        executorDriver.getLongitude(), executorDriver.getLatitude(),
+                        dispatch.getLongitude(), dispatch.getLatitude());
+                if (eta != null) {
+                    match.setEtaDurationSeconds(eta.getDurationSeconds());
+                    match.setEtaDistanceMeters(eta.getDistanceMeters());
+                    match.setDriverLatitude(executorDriver.getLatitude());
+                    match.setDriverLongitude(executorDriver.getLongitude());
+                    match.setEtaUpdatedAt(LocalDateTime.now());
+                }
+            } catch (Exception e) {
+                log.warn("ETA calculation failed: {}", e.getMessage());
+            }
+        }
+
+        // 설치 협력사에 알림
+        notificationService.notifyDispatchAccepted(dispatch, match);
+
+        // 배정된 장비 공급사(SUB)에게 알림 (MASTER 자신이 아닌 경우)
+        if (!executor.getId().equals(userId)) {
+            notificationService.notifyDriverAssigned(executor, dispatch);
+        }
+
+        return DispatchResponse.from(dispatch, match);
+    }
+
     @Transactional
     public DispatchResponse departForSite(Long userId, Long dispatchId) {
         DispatchMatch match = getMatchForDriver(userId, dispatchId);
@@ -414,8 +527,16 @@ public class DispatchService {
     public DispatchResponse completeWork(Long userId, Long dispatchId) {
         DispatchMatch match = getMatchForDriver(userId, dispatchId);
 
-        if (match.getStatus() != DispatchMatch.MatchStatus.WORKING) {
-            throw CustomException.badRequest("작업 완료 처리할 수 없는 상태입니다");
+        boolean isAerialPlatform = match.getRequest().getEquipmentType() == Equipment.EquipmentType.AERIAL_PLATFORM;
+        if (isAerialPlatform) {
+            // 고소작업대: ARRIVED(하차) → COMPLETED(하차완료)
+            if (match.getStatus() != DispatchMatch.MatchStatus.ARRIVED) {
+                throw CustomException.badRequest("작업 완료 처리할 수 없는 상태입니다");
+            }
+        } else {
+            if (match.getStatus() != DispatchMatch.MatchStatus.WORKING) {
+                throw CustomException.badRequest("작업 완료 처리할 수 없는 상태입니다");
+            }
         }
 
         match.setStatus(DispatchMatch.MatchStatus.COMPLETED);
@@ -471,9 +592,16 @@ public class DispatchService {
                         .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"))
         ).orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
 
-        match.setClientSignature(request.getSignature());
-        match.setClientName(request.getClientName());
-        match.setClientSignedAt(LocalDateTime.now());
+        LocalDateTime clientSignedNow = LocalDateTime.now();
+        String clientSignature = request.getSignature();
+        String clientName = request.getClientName() != null ? request.getClientName() : "현장담당자";
+        if (clientSignature == null || clientSignature.isBlank()) {
+            clientSignature = clientName + " " +
+                    clientSignedNow.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        }
+        match.setClientSignature(clientSignature);
+        match.setClientName(clientName);
+        match.setClientSignedAt(clientSignedNow);
         match.setStatus(DispatchMatch.MatchStatus.SIGNED);
         match.getRequest().setStatus(DispatchRequest.DispatchStatus.COMPLETED);
 
@@ -548,18 +676,69 @@ public class DispatchService {
             }
         }
         // 설치 협력사 서명 처리
-        match.setCompanySignature(request.getSignature());
-        match.setCompanySignedBy(request.getClientName());
-        match.setCompanySignedAt(LocalDateTime.now());
+        LocalDateTime companySignedNow = LocalDateTime.now();
+        String companySignature = request.getSignature();
+        String companySignedBy = request.getClientName() != null ? request.getClientName() : "담당자";
+        if (companySignature == null || companySignature.isBlank()) {
+            companySignature = companySignedBy + " " +
+                    companySignedNow.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        }
+        match.setCompanySignature(companySignature);
+        match.setCompanySignedBy(companySignedBy);
+        match.setCompanySignedAt(companySignedNow);
         match.setCompanyConfirmed(true);
+
+        // 고소작업대(AERIAL_PLATFORM): 설치 협력사 서명 후 COMPLETED 유지 (장비 공급사 회수 대기)
+        // 기타 장비: 설치 협력사 서명으로 SIGNED 전환
+        boolean isAerialPlatform = dispatch.getEquipmentType() == com.dispatch.entity.Equipment.EquipmentType.AERIAL_PLATFORM;
+        if (isAerialPlatform && match.getStatus() == DispatchMatch.MatchStatus.COMPLETED) {
+            // COMPLETED 유지 → 장비 공급사가 회수 후 서명하면 SIGNED
+            log.info("Company signed aerial platform dispatch (stay COMPLETED): dispatchId={}, signedBy={}", dispatchId, request.getClientName());
+        } else {
+            // 상태 변경: COMPLETED → SIGNED
+            match.setStatus(DispatchMatch.MatchStatus.SIGNED);
+            dispatch.setStatus(DispatchRequest.DispatchStatus.COMPLETED);
+            log.info("Company signed dispatch: dispatchId={}, signedBy={}", dispatchId, request.getClientName());
+
+            // 완료 알림 전송
+            notificationService.notifyDispatchCompleted(dispatch);
+
+            // 작업 확인서 PDF 생성
+            try {
+                String pdfUrl = pdfGenerationService.generateWorkReport(match);
+                match.setWorkReportUrl(pdfUrl);
+                log.info("Work report generated: dispatchId={}, url={}", dispatchId, pdfUrl);
+            } catch (Exception e) {
+                log.error("Failed to generate work report PDF: dispatchId={}, error={}", dispatchId, e.getMessage());
+            }
+        }
+
+        return DispatchResponse.from(dispatch, match);
+    }
+
+    /**
+     * 고소작업대 장비 회수 (설치 협력사 서명 후 장비 공급사가 장비 회수 → SIGNED → PDF)
+     */
+    @Transactional
+    public DispatchResponse retrieveEquipment(Long userId, Long dispatchId) {
+        DispatchMatch match = getMatchForDriver(userId, dispatchId);
+        DispatchRequest dispatch = match.getRequest();
+
+        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED) {
+            throw CustomException.badRequest("회수할 수 없는 상태입니다");
+        }
+
+        if (!Boolean.TRUE.equals(match.getCompanyConfirmed())) {
+            throw CustomException.badRequest("설치 협력사 서명이 완료되지 않았습니다. 서명 대기 중입니다.");
+        }
 
         // 상태 변경: COMPLETED → SIGNED
         match.setStatus(DispatchMatch.MatchStatus.SIGNED);
         dispatch.setStatus(DispatchRequest.DispatchStatus.COMPLETED);
 
-        log.info("Company signed dispatch: dispatchId={}, signedBy={}", dispatchId, request.getClientName());
+        log.info("Equipment retrieved, dispatch signed: dispatchId={}", dispatchId);
 
-        // 완료 알림 전송
+        // 완료 알림
         notificationService.notifyDispatchCompleted(dispatch);
 
         // 작업 확인서 PDF 생성
@@ -838,9 +1017,9 @@ public class DispatchService {
         DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
                 .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
 
-        // COMPLETED 상태에서만 사진 업로드 가능
-        if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED) {
-            throw CustomException.badRequest("사진을 업로드할 수 없는 상태입니다");
+        // 매칭 후 모든 상태에서 사진 업로드 가능 (CANCELLED 제외)
+        if (match.getStatus() == DispatchMatch.MatchStatus.CANCELLED) {
+            throw CustomException.badRequest("취소된 배차에는 사진을 업로드할 수 없습니다");
         }
 
         // 권한 확인: 장비 공급사이거나 설치 협력사 소속이거나 관리자

@@ -104,6 +104,25 @@ public class DispatchController {
         return ResponseEntity.ok(ApiResponse.success("배차를 수락했습니다", response));
     }
 
+    @PostMapping("/{id}/accept-as-supplier")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "장비업체 대리 수락", description = "MASTER가 소속 장비 공급사와 장비를 선택하여 배차를 대리 수락합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> acceptAsSupplier(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, Long> request) {
+
+        Long equipmentId = request.get("equipmentId");
+        Long executorId = request.get("executorId");
+        if (equipmentId == null || executorId == null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("equipmentId와 executorId를 입력해주세요"));
+        }
+
+        DispatchResponse response = dispatchService.acceptAsSupplier(
+                userDetails.getUserId(), id, equipmentId, executorId);
+        return ResponseEntity.ok(ApiResponse.success("배차를 수락했습니다", response));
+    }
+
     @PostMapping("/{id}/depart")
     @PreAuthorize("hasRole('DRIVER')")
     @Operation(summary = "출발", description = "현장으로 출발 처리합니다 (장비 공급사)")
@@ -158,6 +177,17 @@ public class DispatchController {
 
         DispatchResponse response = dispatchService.signByDriver(userDetails.getUserId(), id, request);
         return ResponseEntity.ok(ApiResponse.success("서명이 완료되었습니다", response));
+    }
+
+    @PostMapping("/{id}/retrieve")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "장비 회수", description = "고소작업대 장비를 회수합니다 (설치 협력사 서명 완료 후)")
+    public ResponseEntity<ApiResponse<DispatchResponse>> retrieveEquipment(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id) {
+
+        DispatchResponse response = dispatchService.retrieveEquipment(userDetails.getUserId(), id);
+        return ResponseEntity.ok(ApiResponse.success("장비 회수가 완료되었습니다", response));
     }
 
     @PostMapping("/{id}/sign/client")

@@ -210,6 +210,7 @@ export default function DriverRegistrationPage() {
               </label>
               <input
                 type="tel"
+                inputMode="numeric"
                 name="phone"
                 value={formData.phone}
                 onChange={handleChange}

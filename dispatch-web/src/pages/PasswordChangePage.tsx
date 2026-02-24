@@ -103,14 +103,15 @@ export default function PasswordChangePage() {
           )}
 
           <div className="flex gap-3 pt-2">
-            {!isForced && (
-              <button type="button" onClick={() => navigate(-1)}
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
-                취소
-              </button>
-            )}
+            <button type="button" onClick={() => {
+                clearPasswordChangeRequired();
+                navigate(isForced ? '/dispatches' : -1 as any);
+              }}
+              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
+              {isForced ? '다음에 변경하기' : '취소'}
+            </button>
             <button type="submit" disabled={loading}
-              className={`${isForced ? 'w-full' : 'flex-1'} px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50`}>
+              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
               {loading ? '변경 중...' : '비밀번호 변경'}
             </button>
           </div>

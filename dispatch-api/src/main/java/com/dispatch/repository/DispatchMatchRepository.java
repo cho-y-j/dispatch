@@ -58,4 +58,9 @@ public interface DispatchMatchRepository extends JpaRepository<DispatchMatch, Lo
            "AND m.status IN ('COMPLETED', 'SIGNED') " +
            "GROUP BY m.driverGroup.id")
     List<Object[]> countCompletedByCompanyGroupByDriverGroup(@Param("companyId") Long companyId);
+
+    // 장비 사용 중 여부 체크 (진행 중인 배차가 있는지)
+    @Query("SELECT m FROM DispatchMatch m WHERE m.equipment.id = :equipmentId AND m.status IN :statuses")
+    Optional<DispatchMatch> findActiveByEquipmentId(@Param("equipmentId") Long equipmentId,
+        @Param("statuses") List<DispatchMatch.MatchStatus> statuses);
 }

@@ -81,6 +81,25 @@ public class NotificationService {
     }
 
     /**
+     * SUB 장비 공급사에게 MASTER가 배차를 배정했음을 알림
+     */
+    public void notifyDriverAssigned(com.dispatch.entity.User driver, DispatchRequest dispatch) {
+        String title = "배차 배정 알림";
+        String body = String.format("[%s] %s - %s %s",
+                dispatch.getEquipmentType().getDisplayName(),
+                dispatch.getSiteAddress(),
+                dispatch.getWorkDate() != null ? dispatch.getWorkDate().toString() : "",
+                dispatch.getWorkTime() != null ? dispatch.getWorkTime().toString() : "");
+
+        Map<String, String> data = createDispatchData(dispatch);
+        data.put("type", "DISPATCH_ASSIGNED");
+        fcmService.sendToUser(driver.getId(), title, body, data);
+
+        log.info("Dispatch assigned notification sent to driver: userId={}, dispatchId={}",
+                driver.getId(), dispatch.getId());
+    }
+
+    /**
      * 장비 공급사 현장 도착 알림 - 요청한 직원에게
      */
     public void notifyDriverArrived(DispatchRequest dispatch) {

@@ -34,7 +34,7 @@ function getStatusStyle(status: string) {
 }
 
 // ========== 서명 패드 컴포넌트 ==========
-function SignaturePad({ onSign }: { onSign: (dataUrl: string) => void }) {
+function SignaturePad({ onSign, onSkip }: { onSign: (dataUrl: string) => void; onSkip?: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -42,17 +42,24 @@ function SignaturePad({ onSign }: { onSign: (dataUrl: string) => void }) {
   const getPos = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
+    // CSS 크기와 캔버스 내부 크기 비율 보정 (모바일 대응)
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
     if ('touches' in e) {
       return {
-        x: e.touches[0].clientX - rect.left,
-        y: e.touches[0].clientY - rect.top,
+        x: (e.touches[0].clientX - rect.left) * scaleX,
+        y: (e.touches[0].clientY - rect.top) * scaleY,
       };
     }
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
   };
 
   const startDraw = (e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
     const pos = getPos(e);
@@ -63,6 +70,7 @@ function SignaturePad({ onSign }: { onSign: (dataUrl: string) => void }) {
 
   const draw = (e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     if (!isDrawing) return;
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
@@ -76,7 +84,11 @@ function SignaturePad({ onSign }: { onSign: (dataUrl: string) => void }) {
     setHasDrawn(true);
   };
 
-  const endDraw = () => setIsDrawing(false);
+  const endDraw = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDrawing(false);
+  };
 
   const clear = () => {
     const canvas = canvasRef.current;
@@ -117,6 +129,14 @@ function SignaturePad({ onSign }: { onSign: (dataUrl: string) => void }) {
         >
           지우기
         </button>
+        {onSkip && (
+          <button
+            onClick={onSkip}
+            className="flex-1 py-2 text-sm border border-orange-300 bg-orange-50 text-orange-600 rounded-lg hover:bg-orange-100"
+          >
+            서명 생략
+          </button>
+        )}
         <button
           onClick={submit}
           disabled={!hasDrawn}
@@ -161,6 +181,10 @@ export default function DispatchDetailModal({
   const [showSignPad, setShowSignPad] = useState(false);
   const [signerName, setSignerName] = useState(dispatch.contactName || '');
   const [signLoading, setSignLoading] = useState(false);
+  const [signFinalPrice, setSignFinalPrice] = useState<string>(dispatch.match?.finalPrice?.toString() || dispatch.price?.toString() || '');
+  const [signWorkNotes, setSignWorkNotes] = useState<string>(dispatch.match?.workNotes || '');
+  const [signActualStart, setSignActualStart] = useState<string>(dispatch.match?.workStartedAt ? dayjs(dispatch.match.workStartedAt).format('HH:mm') : dispatch.workTime?.slice(0, 5) || '');
+  const [signActualEnd, setSignActualEnd] = useState<string>(dispatch.match?.completedAt ? dayjs(dispatch.match.completedAt).format('HH:mm') : '');
 
   // 취소 확인
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
@@ -342,6 +366,10 @@ export default function DispatchDetailModal({
         const res = await signByCompany(dispatch.id, {
           signature: base64,
           clientName: signerName || '설치 협력사 담당자',
+          finalPrice: signFinalPrice ? Number(signFinalPrice) : undefined,
+          workNotes: signWorkNotes || undefined,
+          actualWorkStart: signActualStart || undefined,
+          actualWorkEnd: signActualEnd || undefined,
         });
         if (res.success) {
           setSignDone(true);
@@ -349,6 +377,31 @@ export default function DispatchDetailModal({
         } else {
           alert(res.message || '서명 처리에 실패했습니다.');
         }
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '서명 처리에 실패했습니다.';
+      alert(msg);
+    } finally {
+      setSignLoading(false);
+    }
+  };
+
+  const handleSignSkip = async () => {
+    setSignLoading(true);
+    try {
+      const res = await signByCompany(dispatch.id, {
+        signature: '',
+        clientName: signerName || dispatch.contactName || '담당자',
+        finalPrice: signFinalPrice ? Number(signFinalPrice) : undefined,
+        workNotes: signWorkNotes || undefined,
+        actualWorkStart: signActualStart || undefined,
+        actualWorkEnd: signActualEnd || undefined,
+      });
+      if (res.success) {
+        setSignDone(true);
+        setShowSignPad(false);
+      } else {
+        alert(res.message || '서명 처리에 실패했습니다.');
       }
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '서명 처리에 실패했습니다.';
@@ -369,13 +422,15 @@ export default function DispatchDetailModal({
   };
 
   const matchStatusLabel = (status: string) => {
+    if (status === 'COMPLETED' && companyConfirmed && isAerialPlatform) return '회수 대기';
+    if (status === 'COMPLETED' && companyConfirmed) return '서명 완료';
     const labels: Record<string, string> = {
       ACCEPTED: '수락됨',
       EN_ROUTE: '이동 중',
       ARRIVED: '도착',
       WORKING: '작업 중',
-      COMPLETED: '작업 완료',
-      SIGNED: '서명 완료',
+      COMPLETED: '서명 대기',
+      SIGNED: '완료',
       CANCELLED: '취소됨',
     };
     return labels[status] || status;
@@ -387,6 +442,8 @@ export default function DispatchDetailModal({
   const isCompanyUser = userRole === UserRole.COMPANY || userRole === UserRole.STAFF;
   const isDriverUser = userRole === UserRole.DRIVER;
   const apiBase = import.meta.env.VITE_API_URL?.replace('/api', '') || '';
+  const companyConfirmed = dispatch.match?.companyConfirmed === true;
+  const isAerialPlatform = dispatch.equipmentType === 'AERIAL_PLATFORM';
 
   // 회차비 계산 (출발 후 취소 시)
   const isDriverDeparted = matchStatus && [MatchStatus.EN_ROUTE, MatchStatus.ARRIVED, MatchStatus.WORKING].includes(matchStatus as MatchStatus);
@@ -415,12 +472,37 @@ export default function DispatchDetailModal({
         </div>
 
         <div className="p-6 space-y-6">
+          {/* ===== 서명 필요 배너 (COMPLETED 상태, 설치 협력사 사용자) ===== */}
+          {dispatch.match && isCompleted && !companyConfirmed && !signDone && !isAdmin && (
+            <div className="bg-amber-50 border border-amber-300 rounded-lg p-4 flex items-center gap-3">
+              <div className="w-10 h-10 bg-amber-500 rounded-full flex items-center justify-center flex-shrink-0">
+                <Pen size={20} className="text-white" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-amber-900">설치 협력사 서명이 필요합니다</p>
+                <p className="text-sm text-amber-700">작업이 완료되었습니다. 아래에서 서명해주세요.</p>
+              </div>
+              <button
+                onClick={() => {
+                  setShowSignPad(true);
+                  // scroll to signature section
+                  setTimeout(() => {
+                    document.getElementById('company-sign-section')?.scrollIntoView({ behavior: 'smooth' });
+                  }, 100);
+                }}
+                className="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 whitespace-nowrap"
+              >
+                서명하기
+              </button>
+            </div>
+          )}
+
           {/* 배차 정보 */}
           <div>
             <h3 className="text-lg font-semibold mb-3 pb-2 border-b flex items-center gap-2">
               <FileText size={18} /> 배차 정보
             </h3>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {dispatch.codeNumber && (
                 <div>
                   <label className="text-sm text-gray-500">코드 번호</label>
@@ -431,9 +513,9 @@ export default function DispatchDetailModal({
                 <label className="text-sm text-gray-500">장비 종류</label>
                 <p className="font-medium">{EquipmentTypeLabels[dispatch.equipmentType]}</p>
               </div>
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label className="text-sm text-gray-500">현장 주소</label>
-                <p className="font-medium">{dispatch.siteAddress}</p>
+                <p className="font-medium break-words">{dispatch.siteAddress}</p>
                 {dispatch.siteDetail && <p className="text-sm text-gray-600">{dispatch.siteDetail}</p>}
               </div>
               <div>
@@ -457,9 +539,9 @@ export default function DispatchDetailModal({
                 </div>
               )}
               {dispatch.workDescription && (
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="text-sm text-gray-500">작업 내용</label>
-                  <p className="font-medium">{dispatch.workDescription}</p>
+                  <p className="font-medium break-words">{dispatch.workDescription}</p>
                 </div>
               )}
             </div>
@@ -473,13 +555,13 @@ export default function DispatchDetailModal({
                 <h3 className="font-semibold text-blue-900">요청자 정보</h3>
               </div>
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-blue-700">이름</span>
-                  <span className="font-medium text-blue-900">{dispatch.staff?.name || '-'}</span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-blue-700 flex-shrink-0">이름</span>
+                  <span className="font-medium text-blue-900 truncate">{dispatch.staff?.name || '-'}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-blue-700">연락처</span>
-                  <span className="font-medium text-blue-900">{dispatch.staff?.phone || '-'}</span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-blue-700 flex-shrink-0">연락처</span>
+                  <span className="font-medium text-blue-900 truncate">{dispatch.staff?.phone || '-'}</span>
                 </div>
               </div>
             </div>
@@ -492,21 +574,21 @@ export default function DispatchDetailModal({
                 </div>
                 <div className="space-y-2 text-sm">
                   {dispatch.companyName && (
-                    <div className="flex justify-between">
-                      <span className="text-purple-700">설치 협력사</span>
-                      <span className="font-medium text-purple-900">{dispatch.companyName}</span>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-purple-700 flex-shrink-0">설치 협력사</span>
+                      <span className="font-medium text-purple-900 truncate">{dispatch.companyName}</span>
                     </div>
                   )}
                   {dispatch.contactName && (
-                    <div className="flex justify-between">
-                      <span className="text-purple-700">담당자</span>
-                      <span className="font-medium text-purple-900">{dispatch.contactName}</span>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-purple-700 flex-shrink-0">담당자</span>
+                      <span className="font-medium text-purple-900 truncate">{dispatch.contactName}</span>
                     </div>
                   )}
                   {dispatch.contactPhone && (
-                    <div className="flex justify-between">
-                      <span className="text-purple-700">연락처</span>
-                      <a href={`tel:${dispatch.contactPhone}`} className="font-medium text-purple-900 underline">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-purple-700 flex-shrink-0">연락처</span>
+                      <a href={`tel:${dispatch.contactPhone}`} className="font-medium text-purple-900 underline truncate">
                         {dispatch.contactPhone}
                       </a>
                     </div>
@@ -621,8 +703,8 @@ export default function DispatchDetailModal({
             등록일: {dayjs(dispatch.createdAt).format('YYYY-MM-DD HH:mm')}
           </div>
 
-          {/* ===== 현장 사진 섹션 (COMPLETED 상태) ===== */}
-          {dispatch.match && isCompleted && (
+          {/* ===== 현장 사진 섹션 (도착 ~ 서명대기 전) ===== */}
+          {dispatch.match && (matchStatus === MatchStatus.ARRIVED || matchStatus === MatchStatus.WORKING) && (
             <div className="pt-4 border-t">
               <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
                 <Camera size={16} />
@@ -679,7 +761,11 @@ export default function DispatchDetailModal({
             <div className="pt-4 border-t">
               <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-center space-y-3">
                 <p className="text-green-800 font-semibold">서명이 완료되었습니다!</p>
-                <p className="text-sm text-green-600">작업확인서(PDF)가 생성되었습니다.</p>
+                {isAerialPlatform ? (
+                  <p className="text-sm text-green-600">장비 공급사의 장비 회수를 기다립니다.</p>
+                ) : (
+                  <p className="text-sm text-green-600">작업확인서(PDF)가 생성되었습니다.</p>
+                )}
                 <button
                   onClick={() => onStatusChange?.()}
                   className="px-6 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700"
@@ -690,36 +776,103 @@ export default function DispatchDetailModal({
             </div>
           )}
 
-          {/* ===== COMPLETED 상태: 설치 협력사 서명 ===== */}
-          {dispatch.match && isCompleted && !signDone && !isAdmin && (
+          {/* ===== 고소작업대: 설치 협력사 서명 완료 후 회수 대기 안내 ===== */}
+          {dispatch.match && isCompleted && companyConfirmed && isAerialPlatform && (
             <div className="pt-4 border-t">
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center space-y-2">
+                <p className="text-blue-800 font-semibold">설치 협력사 서명 완료</p>
+                <p className="text-sm text-blue-600">장비 공급사의 장비 회수를 기다리고 있습니다.</p>
+              </div>
+            </div>
+          )}
+
+          {/* ===== COMPLETED(서명 안 됨): 설치 협력사 서명 ===== */}
+          {dispatch.match && isCompleted && !companyConfirmed && !signDone && !isAdmin && (
+            <div id="company-sign-section" className="pt-4 border-t">
               {!showSignPad ? (
                 <button
                   onClick={() => setShowSignPad(true)}
-                  className="w-full py-3 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
+                  className="w-full py-3.5 bg-emerald-600 text-white rounded-lg font-semibold hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 text-base"
                 >
-                  <Pen size={18} />
+                  <Pen size={20} />
                   서명하기
                 </button>
               ) : (
-                <div className="space-y-3">
-                  <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                    <Pen size={16} /> 설치 협력사 서명
+                <div className="space-y-4 bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+                  <h4 className="font-semibold text-emerald-900 flex items-center gap-2">
+                    <Pen size={18} /> 설치 협력사 서명
                   </h4>
-                  <input
-                    type="text"
-                    value={signerName}
-                    onChange={e => setSignerName(e.target.value)}
-                    placeholder="서명자 이름"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                  {signLoading ? (
-                    <div className="flex justify-center py-8">
-                      <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+
+                  {/* 서명자 이름 */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">서명자 이름</label>
+                    <input
+                      type="text"
+                      value={signerName}
+                      onChange={e => setSignerName(e.target.value)}
+                      placeholder="서명자 이름"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
+                    />
+                  </div>
+
+                  {/* 금액 수정 */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">최종 금액 (원)</label>
+                    <input
+                      type="number"
+                      value={signFinalPrice}
+                      onChange={e => setSignFinalPrice(e.target.value)}
+                      placeholder="금액"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
+                    />
+                  </div>
+
+                  {/* 작업 시간 */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">작업 시작</label>
+                      <input
+                        type="time"
+                        value={signActualStart}
+                        onChange={e => setSignActualStart(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
+                      />
                     </div>
-                  ) : (
-                    <SignaturePad onSign={handleSign} />
-                  )}
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">작업 종료</label>
+                      <input
+                        type="time"
+                        value={signActualEnd}
+                        onChange={e => setSignActualEnd(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 작업 메모 */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">작업 메모</label>
+                    <textarea
+                      value={signWorkNotes}
+                      onChange={e => setSignWorkNotes(e.target.value)}
+                      placeholder="작업 관련 메모를 입력하세요"
+                      rows={2}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white resize-none"
+                    />
+                  </div>
+
+                  {/* 서명 패드 */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">서명</label>
+                    {signLoading ? (
+                      <div className="flex justify-center py-8">
+                        <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                      </div>
+                    ) : (
+                      <SignaturePad onSign={handleSign} onSkip={handleSignSkip} />
+                    )}
+                  </div>
+
                   <button
                     onClick={() => setShowSignPad(false)}
                     className="w-full py-2 text-sm text-gray-500 hover:text-gray-700"

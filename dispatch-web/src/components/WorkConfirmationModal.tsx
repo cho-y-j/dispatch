@@ -191,17 +191,11 @@ export function WorkConfirmationModal() {
 
                 {/* 서명 정보 */}
                 <Section title="서명 정보">
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 gap-4">
                     <SignatureBox
                       label="장비 공급사 서명"
                       signature={workReport.driverSignature}
                       signedAt={workReport.driverSignedAt}
-                    />
-                    <SignatureBox
-                      label="현장 담당자 서명"
-                      signature={workReport.clientSignature}
-                      name={workReport.clientName}
-                      signedAt={workReport.clientSignedAt}
                     />
                     <SignatureBox
                       label="설치 협력사 확인"

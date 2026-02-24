@@ -10,8 +10,12 @@ import com.dispatch.dto.verify.DriverVerificationSummary;
 import com.dispatch.dto.verify.OcrExtractResponse;
 import com.dispatch.dto.verify.VerificationSubmitRequest;
 import com.dispatch.entity.Driver;
+import com.dispatch.entity.Equipment;
+import com.dispatch.entity.User;
 import com.dispatch.exception.CustomException;
 import com.dispatch.repository.DriverRepository;
+import com.dispatch.repository.EquipmentRepository;
+import com.dispatch.repository.UserRepository;
 import com.dispatch.security.CustomUserDetails;
 import com.dispatch.dto.rating.RatingResponse;
 import com.dispatch.dto.driver.DriverPreferenceRequest;
@@ -47,6 +51,8 @@ public class DriverController {
     private final StatisticsService statisticsService;
     private final VerifyService verifyService;
     private final DriverRepository driverRepository;
+    private final UserRepository userRepository;
+    private final EquipmentRepository equipmentRepository;
 
     @PostMapping("/register")
     @PreAuthorize("hasRole('DRIVER')")
@@ -252,11 +258,13 @@ public class DriverController {
 
     @GetMapping("/my-team")
     @PreAuthorize("hasRole('DRIVER')")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     @Operation(summary = "내 팀원 목록", description = "장비 공급사 본인이 소속된 운송사/팀의 멤버 목록을 조회합니다")
     public ResponseEntity<ApiResponse<?>> getMyTeamMembers(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 
-        com.dispatch.entity.User user = userDetails.getUser();
+        User user = userRepository.findById(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
         com.dispatch.entity.DriverGroup group = user.getDriverGroup();
 
         if (group == null) {
@@ -267,7 +275,7 @@ public class DriverController {
         }
 
         List<java.util.Map<String, Object>> members = group.getMembers().stream()
-                .filter(m -> m.getRole() == com.dispatch.entity.User.UserRole.DRIVER)
+                .filter(m -> m.getRole() == User.UserRole.DRIVER)
                 .map(m -> {
                     java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
                     map.put("id", m.getId());
@@ -283,5 +291,100 @@ public class DriverController {
                 "groupName", group.getName(),
                 "members", members
         )));
+    }
+
+    @PostMapping("/my-team/add")
+    @PreAuthorize("hasRole('DRIVER')")
+    @org.springframework.transaction.annotation.Transactional
+    @Operation(summary = "팀원 추가", description = "MASTER가 전화번호로 장비 공급사를 그룹에 추가합니다")
+    public ResponseEntity<ApiResponse<?>> addTeamMember(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody java.util.Map<String, String> request) {
+
+        User master = userRepository.findById(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+        if (master.getOrgRole() != User.OrgRole.MASTER) {
+            throw CustomException.forbidden("조직 관리자(MASTER)만 팀원을 추가할 수 있습니다");
+        }
+
+        com.dispatch.entity.DriverGroup group = master.getDriverGroup();
+        if (group == null) {
+            throw CustomException.badRequest("소속 운송사/팀이 없습니다");
+        }
+
+        String phone = request.get("phone");
+        if (phone == null || phone.isBlank()) {
+            throw CustomException.badRequest("전화번호를 입력해주세요");
+        }
+        phone = phone.replaceAll("[^0-9]", "");
+
+        User target = userRepository.findByPhone(phone)
+                .orElseThrow(() -> CustomException.notFound("해당 전화번호의 장비 공급사를 찾을 수 없습니다"));
+
+        if (target.getRole() != User.UserRole.DRIVER) {
+            throw CustomException.badRequest("장비 공급사 계정만 추가할 수 있습니다");
+        }
+
+        if (target.getDriverGroup() != null) {
+            if (target.getDriverGroup().getId().equals(group.getId())) {
+                throw CustomException.conflict("이미 소속된 장비 공급사입니다");
+            }
+            throw CustomException.conflict("다른 운송사/팀에 소속된 장비 공급사입니다");
+        }
+
+        target.setDriverGroup(group);
+        target.setOrgRole(User.OrgRole.SUB);
+        userRepository.save(target);
+
+        return ResponseEntity.ok(ApiResponse.success("팀원이 추가되었습니다", java.util.Map.of(
+                "id", target.getId(),
+                "name", target.getName(),
+                "phone", target.getPhone(),
+                "orgRole", "SUB"
+        )));
+    }
+
+    @DeleteMapping("/my-team/{userId}")
+    @PreAuthorize("hasRole('DRIVER')")
+    @org.springframework.transaction.annotation.Transactional
+    @Operation(summary = "팀원 제거", description = "MASTER가 장비 공급사를 그룹에서 제거합니다")
+    public ResponseEntity<ApiResponse<Void>> removeTeamMember(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long userId) {
+
+        User master = userRepository.findById(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+        if (master.getOrgRole() != User.OrgRole.MASTER) {
+            throw CustomException.forbidden("조직 관리자(MASTER)만 팀원을 제거할 수 있습니다");
+        }
+
+        com.dispatch.entity.DriverGroup group = master.getDriverGroup();
+        if (group == null) {
+            throw CustomException.badRequest("소속 운송사/팀이 없습니다");
+        }
+
+        if (master.getId().equals(userId)) {
+            throw CustomException.badRequest("자기 자신은 제거할 수 없습니다");
+        }
+
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        if (target.getDriverGroup() == null || !target.getDriverGroup().getId().equals(group.getId())) {
+            throw CustomException.badRequest("같은 조직의 장비 공급사만 제거할 수 있습니다");
+        }
+
+        // 해당 장비 공급사의 장비 배정 해제
+        List<Equipment> assignedEquipments = equipmentRepository.findByAssignedDriverId(userId);
+        for (Equipment eq : assignedEquipments) {
+            eq.setAssignedDriver(null);
+        }
+        equipmentRepository.saveAll(assignedEquipments);
+
+        target.setDriverGroup(null);
+        target.setOrgRole(null);
+        userRepository.save(target);
+
+        return ResponseEntity.ok(ApiResponse.success("팀원이 제거되었습니다", null));
     }
 }

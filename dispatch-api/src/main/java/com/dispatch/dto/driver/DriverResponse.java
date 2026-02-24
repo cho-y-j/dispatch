@@ -78,6 +78,12 @@ public class DriverResponse {
         private Double maxHeight;
         private String vehicleNumber;
         private Equipment.EquipmentStatus status;
+        // 배정된 장비 공급사 정보
+        private Long assignedDriverId;
+        private String assignedDriverName;
+        private String assignedDriverPhone;
+        // 장비 사용 중 여부
+        private Boolean inUse;
     }
 
     public static DriverResponse from(Driver driver) {

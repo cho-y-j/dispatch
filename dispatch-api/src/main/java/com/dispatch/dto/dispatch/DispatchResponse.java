@@ -57,8 +57,6 @@ public class DispatchResponse {
     // 설치 협력사 정보
     private Long companyId;
     private String companyName;
-
-    // 원청 정보
     private String headOfficeName;
 
     // 상태
@@ -99,6 +97,9 @@ public class DispatchResponse {
         private BigDecimal finalPrice;
         private String workReportUrl;
         private List<String> workPhotos;
+
+        // 설치 협력사 서명 확인
+        private Boolean companyConfirmed;
 
         // ETA 정보
         private Integer etaDurationSeconds;
@@ -143,8 +144,8 @@ public class DispatchResponse {
                 .codeNumber(request.getCodeNumber())
                 .companyId(request.getCompany() != null ? request.getCompany().getId() : null)
                 .companyName(request.getCompany() != null ? request.getCompany().getName() : null)
-                .headOfficeName(request.getHeadOffice() != null ? request.getHeadOffice().getName() :
-                        (request.getCompany() != null && request.getCompany().getHeadOffice() != null ? request.getCompany().getHeadOffice().getName() : null))
+                .headOfficeName(request.getCompany() != null && request.getCompany().getHeadOffice() != null
+                        ? request.getCompany().getHeadOffice().getName() : null)
                 .status(request.getStatus())
                 .createdAt(request.getCreatedAt());
 
@@ -164,6 +165,7 @@ public class DispatchResponse {
                     .workReportUrl(match.getWorkReportUrl())
                     .workNotes(match.getWorkNotes())
                     .workPhotos(parseWorkPhotos(match.getWorkPhotos()))
+                    .companyConfirmed(match.getCompanyConfirmed())
                     .etaDurationSeconds(match.getEtaDurationSeconds())
                     .etaDistanceMeters(match.getEtaDistanceMeters())
                     .etaDurationMinutes(match.getEtaDurationSeconds() != null ? (int) Math.ceil(match.getEtaDurationSeconds() / 60.0) : null)

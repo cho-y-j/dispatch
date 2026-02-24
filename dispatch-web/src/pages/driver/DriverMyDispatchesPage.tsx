@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
-import { MapPin, Clock, Phone, MessageCircle, Camera, X, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { MapPin, Clock, Phone, MessageCircle, Camera, X, ChevronRight, Building2, User } from 'lucide-react';
 import {
   getDriverHistory, departForSite, arriveAtSite, startWork, completeWork,
-  signByDriver, uploadWorkPhoto, deleteWorkPhoto, updateWorkDetails,
+  signByDriver, uploadWorkPhoto, deleteWorkPhoto, updateWorkDetails, retrieveEquipment,
 } from '../../api/driver';
-import { Dispatch, MatchStatus } from '../../types';
+import { Dispatch, MatchStatus, SenderType } from '../../types';
 import SignaturePad from '../../components/driver/SignaturePad';
+import ChatPanel from '../../components/ChatPanel';
 
 const MATCH_STATUS_LABELS: Record<string, { label: string; color: string }> = {
   ACCEPTED: { label: '수락됨', color: 'bg-yellow-100 text-yellow-700' },
@@ -33,8 +35,8 @@ const HIGH_LIFT_TRUCK_STEPS = [
 const AERIAL_PLATFORM_STEPS = [
   { status: 'ACCEPTED', label: '수락' },
   { status: 'EN_ROUTE', label: '출발' },
-  { status: 'ARRIVED', label: '하차' },
-  { status: 'COMPLETED', label: '회수' },
+  { status: 'COMPLETED', label: '하차' },
+  { status: 'SIGNED', label: '회수' },
 ];
 
 const DEFAULT_STEPS = [
@@ -53,7 +55,15 @@ function getStepsForEquipment(equipmentType?: string) {
   }
 }
 
+const formatPhone = (phone: string) => {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 11) return `${digits.slice(0,3)}-${digits.slice(3,7)}-${digits.slice(7)}`;
+  if (digits.length === 10) return `${digits.slice(0,3)}-${digits.slice(3,6)}-${digits.slice(6)}`;
+  return phone;
+};
+
 export default function DriverMyDispatchesPage() {
+  const navigate = useNavigate();
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'active' | 'completed'>('active');
@@ -61,6 +71,7 @@ export default function DriverMyDispatchesPage() {
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [signatureModal, setSignatureModal] = useState<Dispatch | null>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [chatDispatchId, setChatDispatchId] = useState<number | null>(null);
 
   const fetchDispatches = useCallback(async () => {
     setLoading(true);
@@ -97,13 +108,14 @@ export default function DriverMyDispatchesPage() {
       'start-work': '작업을 시작하시겠습니까?',
       complete: '작업을 완료하시겠습니까?',
       arriveAndStartWork: '도착 및 작업을 시작하시겠습니까?',
+      arriveAndComplete: '하차 처리하시겠습니까?',
+      retrieve: '장비를 회수하시겠습니까?',
     };
     if (!confirm(confirmMsg[action] || '진행하시겠습니까?')) return;
 
     setActionLoading(dispatchId);
     try {
       if (action === 'arriveAndStartWork') {
-        // 고소작업차: 도착 + 작업시작 연속 호출
         const arriveRes = await arriveAtSite(dispatchId);
         if (!arriveRes.success) {
           alert(arriveRes.message || '도착 처리에 실패했습니다.');
@@ -118,11 +130,27 @@ export default function DriverMyDispatchesPage() {
         return;
       }
 
+      if (action === 'arriveAndComplete') {
+        const arriveRes = await arriveAtSite(dispatchId);
+        if (!arriveRes.success) {
+          alert(arriveRes.message || '하차 처리에 실패했습니다.');
+          return;
+        }
+        const completeRes = await completeWork(dispatchId);
+        if (completeRes.success) {
+          fetchDispatches();
+        } else {
+          alert(completeRes.message || '하차 완료 처리에 실패했습니다.');
+        }
+        return;
+      }
+
       const actions: Record<string, (id: number) => Promise<any>> = {
         depart: departForSite,
         arrive: arriveAtSite,
         'start-work': startWork,
         complete: completeWork,
+        retrieve: retrieveEquipment,
       };
       const fn = actions[action];
       if (fn) {
@@ -140,7 +168,7 @@ export default function DriverMyDispatchesPage() {
     }
   };
 
-  const getNextAction = (matchStatus?: string, equipmentType?: string): { label: string; action: string } | null => {
+  const getNextAction = (matchStatus?: string, equipmentType?: string, companyConfirmed?: boolean): { label: string; action: string } | null => {
     if (equipmentType === 'HIGH_LIFT_TRUCK') {
       switch (matchStatus) {
         case 'ACCEPTED': return { label: '이동', action: 'depart' };
@@ -152,12 +180,12 @@ export default function DriverMyDispatchesPage() {
     if (equipmentType === 'AERIAL_PLATFORM') {
       switch (matchStatus) {
         case 'ACCEPTED': return { label: '출발', action: 'depart' };
-        case 'EN_ROUTE': return { label: '하차', action: 'arrive' };
-        case 'ARRIVED': return { label: '회수', action: 'complete' };
+        case 'EN_ROUTE': return { label: '하차', action: 'arriveAndComplete' };
+        case 'ARRIVED': return { label: '하차 완료', action: 'complete' }; // fallback
+        case 'COMPLETED': return companyConfirmed ? { label: '회수', action: 'retrieve' } : null;
         default: return null;
       }
     }
-    // Default flow
     switch (matchStatus) {
       case 'ACCEPTED': return { label: '출발', action: 'depart' };
       case 'EN_ROUTE': return { label: '도착 확인', action: 'arrive' };
@@ -208,13 +236,14 @@ export default function DriverMyDispatchesPage() {
 
   const getStepIndex = (status?: string, equipmentType?: string) => {
     const steps = getStepsForEquipment(equipmentType);
-    // For HIGH_LIFT_TRUCK, ARRIVED maps to WORKING step
     if (equipmentType === 'HIGH_LIFT_TRUCK' && status === 'ARRIVED') {
       return steps.findIndex(s => s.status === 'WORKING');
     }
-    // For AERIAL_PLATFORM, WORKING maps to ARRIVED step (skip WORKING)
-    if (equipmentType === 'AERIAL_PLATFORM' && status === 'WORKING') {
-      return steps.findIndex(s => s.status === 'ARRIVED');
+    if (equipmentType === 'AERIAL_PLATFORM') {
+      // ARRIVED는 하차 중간 상태 → COMPLETED(하차) 스텝에 매핑
+      if (status === 'ARRIVED' || status === 'WORKING') {
+        return steps.findIndex(s => s.status === 'COMPLETED');
+      }
     }
     return steps.findIndex(s => s.status === status);
   };
@@ -254,32 +283,114 @@ export default function DriverMyDispatchesPage() {
           {currentList.map(dispatch => {
             const ms = dispatch.match?.status;
             const statusInfo = MATCH_STATUS_LABELS[ms || ''] || { label: ms || '', color: 'bg-gray-100 text-gray-600' };
-            const nextAction = getNextAction(ms, dispatch.equipmentType);
+            const nextAction = getNextAction(ms, dispatch.equipmentType, dispatch.match?.companyConfirmed);
             const isExpanded = expandedId === dispatch.id;
             const steps = getStepsForEquipment(dispatch.equipmentType);
             const stepIdx = getStepIndex(ms, dispatch.equipmentType);
 
             return (
               <div key={dispatch.id} className="bg-white rounded-lg shadow-sm border border-gray-200">
+                {/* Card Header - 항상 보이는 부분 (설치 협력사 대시보드 UI와 동일) */}
                 <div className="p-4 cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : dispatch.id)}>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.label}</span>
-                      <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">
-                        {EQUIPMENT_LABELS[dispatch.equipmentType] || dispatch.equipmentType}
-                      </span>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1 min-w-0">
+                      {/* 상태 + 장비 배지 */}
+                      <div className="flex items-center gap-2 mb-2 flex-wrap">
+                        <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.label}</span>
+                        <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
+                          {EQUIPMENT_LABELS[dispatch.equipmentType] || dispatch.equipmentType}
+                        </span>
+                        {dispatch.codeNumber && (
+                          <span className="text-xs text-gray-400">#{dispatch.codeNumber}</span>
+                        )}
+                      </div>
+
+                      {/* 주소 */}
+                      <div className="flex items-start gap-1.5 text-sm text-gray-700 mb-1.5">
+                        <MapPin size={15} className="mt-0.5 shrink-0 text-gray-400" />
+                        <span>{dispatch.siteAddress}</span>
+                      </div>
+
+                      {/* 설치 협력사 정보 */}
+                      <div className="flex items-center gap-2 mb-1.5 text-sm text-gray-700 flex-wrap min-w-0">
+                        {dispatch.companyName && (
+                          <span className="inline-flex items-center gap-1 min-w-0 max-w-[45%]">
+                            <Building2 size={14} className="text-gray-500 flex-shrink-0" />
+                            <span className="truncate">{dispatch.companyName}</span>
+                          </span>
+                        )}
+                        {dispatch.contactName && (
+                          <span className="inline-flex items-center gap-1 min-w-0 max-w-[40%]">
+                            <User size={14} className="text-gray-500 flex-shrink-0" />
+                            <span className="truncate">{dispatch.contactName}</span>
+                          </span>
+                        )}
+                        {dispatch.contactPhone && (
+                          <a
+                            href={`tel:${dispatch.contactPhone}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-sm text-gray-700 hover:underline whitespace-nowrap"
+                          >
+                            {formatPhone(dispatch.contactPhone)}
+                          </a>
+                        )}
+                      </div>
+
+                      {/* 시간 */}
+                      <div className="flex items-center gap-1.5 text-sm text-gray-500">
+                        <Clock size={15} className="shrink-0 text-gray-400" />
+                        <span>{formatDate(dispatch.workDate)} {dispatch.workTime}</span>
+                        {dispatch.estimatedHours != null && (
+                          <span className="text-gray-400">({dispatch.estimatedHours}시간)</span>
+                        )}
+                      </div>
+
+                      {/* 작업내용 */}
+                      {dispatch.workDescription && (
+                        <div className="text-xs text-gray-500 mt-1 truncate">
+                          {dispatch.workDescription}
+                        </div>
+                      )}
+
+                      {/* 등록일시 */}
+                      {dispatch.createdAt && (
+                        <div className="text-[11px] text-gray-400 mt-1">
+                          등록 {new Date(dispatch.createdAt).getMonth() + 1}/{new Date(dispatch.createdAt).getDate()} {new Date(dispatch.createdAt).getHours().toString().padStart(2,'0')}:{new Date(dispatch.createdAt).getMinutes().toString().padStart(2,'0')}
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <ChevronRight size={16} className={`text-gray-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+
+                    {/* 오른쪽: 전화/채팅/지도 버튼 */}
+                    <div className="flex flex-col gap-2 ml-3 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      {dispatch.latitude && dispatch.longitude && (
+                        <button
+                          onClick={() => navigate(`/dispatch-map?lat=${dispatch.latitude}&lng=${dispatch.longitude}&id=${dispatch.id}`)}
+                          className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-200 flex items-center gap-1 min-h-[36px] justify-center"
+                        >
+                          <MapPin size={14} />
+                          지도
+                        </button>
+                      )}
+                      {dispatch.contactPhone && (
+                        <a
+                          href={`tel:${dispatch.contactPhone}`}
+                          className="px-3 py-2 bg-green-100 text-green-800 rounded-lg text-xs font-medium hover:bg-green-200 flex items-center gap-1 min-h-[36px] justify-center"
+                        >
+                          <Phone size={14} />
+                          전화
+                        </a>
+                      )}
+                      {dispatch.match && (
+                        <button
+                          onClick={() => setChatDispatchId(dispatch.id)}
+                          className="px-3 py-2 bg-blue-100 text-blue-800 rounded-lg text-xs font-medium hover:bg-blue-200 flex items-center gap-1 min-h-[36px] justify-center"
+                        >
+                          <MessageCircle size={14} />
+                          채팅
+                        </button>
+                      )}
+                      <ChevronRight size={16} className={`text-gray-400 transition-transform mx-auto ${isExpanded ? 'rotate-90' : ''}`} />
                     </div>
-                  </div>
-                  <div className="flex items-start gap-1.5 text-sm text-gray-700 mb-1">
-                    <MapPin size={15} className="mt-0.5 shrink-0 text-gray-400" />
-                    <span>{dispatch.siteAddress}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-sm text-gray-500">
-                    <Clock size={15} className="shrink-0 text-gray-400" />
-                    <span>{formatDate(dispatch.workDate)} {dispatch.workTime}</span>
                   </div>
                 </div>
 
@@ -306,20 +417,7 @@ export default function DriverMyDispatchesPage() {
                       </div>
                     )}
 
-                    {/* Details */}
-                    {dispatch.workDescription && (
-                      <div><p className="text-xs text-gray-500">작업 내용</p><p className="text-sm">{dispatch.workDescription}</p></div>
-                    )}
-                    {dispatch.contactName && (
-                      <div className="flex items-center gap-2">
-                        <div><p className="text-xs text-gray-500">담당자</p><p className="text-sm">{dispatch.contactName}</p></div>
-                        {dispatch.contactPhone && (
-                          <a href={`tel:${dispatch.contactPhone}`} className="ml-auto p-2 bg-green-50 text-green-600 rounded-lg"><Phone size={16} /></a>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Work Photos - 모든 활성 상태에서 가능 */}
+                    {/* Work Photos */}
                     {ms && ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'WORKING', 'COMPLETED'].includes(ms) && (
                       <div>
                         <p className="text-xs text-gray-500 mb-2">작업 사진 (선택)</p>
@@ -355,7 +453,7 @@ export default function DriverMyDispatchesPage() {
                           {actionLoading === dispatch.id ? '처리 중...' : nextAction.label}
                         </button>
                       )}
-                      {ms === 'COMPLETED' && (
+                      {ms === 'COMPLETED' && !dispatch.match?.companyConfirmed && (
                         <div className="flex-1 py-2.5 bg-orange-50 border border-orange-200 text-orange-700 rounded-lg text-sm font-medium text-center">
                           설치 협력사 서명 대기 중
                         </div>
@@ -380,6 +478,15 @@ export default function DriverMyDispatchesPage() {
             <SignaturePad onSave={handleDriverSign} />
           </div>
         </div>
+      )}
+
+      {/* Chat Panel */}
+      {chatDispatchId && (
+        <ChatPanel
+          dispatchId={chatDispatchId}
+          onClose={() => setChatDispatchId(null)}
+          currentUserType={SenderType.DRIVER}
+        />
       )}
     </div>
   );

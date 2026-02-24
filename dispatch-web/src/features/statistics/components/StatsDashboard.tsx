@@ -97,7 +97,6 @@ const ADMIN_TABS = [
 const COMPANY_TABS = [
   { key: 'overview', label: '내 통계', icon: <BarChart3 className="w-4 h-4" /> },
   { key: 'settlement', label: '정산 통계', icon: <DollarSign className="w-4 h-4" /> },
-  { key: 'drivers', label: '이용 장비 공급사 통계', icon: <Users className="w-4 h-4" /> },
 ];
 
 export function StatsDashboard({ userType, companyId, driverId }: StatsDashboardProps) {

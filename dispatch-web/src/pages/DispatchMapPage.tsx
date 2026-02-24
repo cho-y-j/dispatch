@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getAllDispatches, getMyDispatches } from '../api/dispatch';
+import { getAvailableDispatches, getDriverHistory } from '../api/driver';
 import { useAuthStore } from '../store/authStore';
 import { Dispatch, EquipmentTypeLabels, UserRole } from '../types';
 import { RefreshCw, Search, X, ChevronDown, ChevronUp, Filter, RotateCcw, Eye, EyeOff } from 'lucide-react';
@@ -31,6 +32,7 @@ function createMarkerSvg(color: string): string {
 export default function DispatchMapPage() {
   const { user } = useAuthStore();
   const isAdminLike = user?.role === UserRole.ADMIN || user?.role === UserRole.HEAD_OFFICE;
+  const isDriver = user?.role === UserRole.DRIVER;
   const [searchParams] = useSearchParams();
   const targetLat = searchParams.get('lat');
   const targetLng = searchParams.get('lng');
@@ -47,7 +49,7 @@ export default function DispatchMapPage() {
   const [loading, setLoading] = useState(true);
   const [sdkReady, setSdkReady] = useState(false);
   const [activeFilters, setActiveFilters] = useState<Set<string>>(
-    new Set(['OPEN', 'MATCHED', 'IN_PROGRESS'])
+    new Set(['OPEN', 'MATCHED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'])
   );
   const [selectedDispatch, setSelectedDispatch] = useState<Dispatch | null>(null);
   const [roadviewVisible, setRoadviewVisible] = useState(false);
@@ -80,16 +82,33 @@ export default function DispatchMapPage() {
   const loadDispatches = useCallback(async () => {
     setLoading(true);
     try {
-      const res = isAdminLike ? await getAllDispatches() : await getMyDispatches();
-      if (res.success) {
-        setDispatches(res.data || []);
+      if (isDriver) {
+        // 장비 공급사: 수락 가능한 배차 + 내 배차 이력 합치기
+        const [availRes, historyRes] = await Promise.all([
+          getAvailableDispatches(),
+          getDriverHistory(),
+        ]);
+        const available = availRes.success ? (availRes.data || []) : [];
+        const history = historyRes.success ? (historyRes.data || []) : [];
+        // 중복 제거 (ID 기준)
+        const merged = [...available];
+        const existingIds = new Set(available.map((d: Dispatch) => d.id));
+        history.forEach((d: Dispatch) => {
+          if (!existingIds.has(d.id)) merged.push(d);
+        });
+        setDispatches(merged);
+      } else {
+        const res = isAdminLike ? await getAllDispatches() : await getMyDispatches();
+        if (res.success) {
+          setDispatches(res.data || []);
+        }
       }
     } catch {
       // ignore
     } finally {
       setLoading(false);
     }
-  }, [isAdminLike]);
+  }, [isAdminLike, isDriver]);
 
   useEffect(() => {
     loadDispatches();

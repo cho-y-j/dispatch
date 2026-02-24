@@ -55,10 +55,10 @@ public class User {
     @JoinColumn(name = "team_id")
     private Team team;
 
-    // 관리자가 계정 생성 시 첫 로그인에서 비밀번호 변경 필요
+    // 관리자가 계정 생성 시 첫 로그인에서 비밀번호 변경 필요 (자체 가입은 false)
     @Column(name = "is_password_change_required")
     @Builder.Default
-    private Boolean isPasswordChangeRequired = true;
+    private Boolean isPasswordChangeRequired = false;
 
     // 장비 공급사인 경우 소속 운송사/팀
     @ManyToOne(fetch = FetchType.LAZY)

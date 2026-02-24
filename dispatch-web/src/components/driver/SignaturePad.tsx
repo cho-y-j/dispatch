@@ -2,11 +2,12 @@ import { useRef, useEffect, useState } from 'react';
 
 interface SignaturePadProps {
   onSave: (base64: string) => void;
+  onSkip?: () => void;
   width?: number;
   height?: number;
 }
 
-export default function SignaturePad({ onSave, width = 400, height = 200 }: SignaturePadProps) {
+export default function SignaturePad({ onSave, onSkip, width = 400, height = 200 }: SignaturePadProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -106,6 +107,15 @@ export default function SignaturePad({ onSave, width = 400, height = 200 }: Sign
         >
           초기화
         </button>
+        {onSkip && (
+          <button
+            type="button"
+            onClick={onSkip}
+            className="flex-1 py-2 border border-orange-300 bg-orange-50 text-orange-600 rounded-lg text-sm hover:bg-orange-100"
+          >
+            서명 생략
+          </button>
+        )}
         <button
           type="button"
           onClick={handleSave}

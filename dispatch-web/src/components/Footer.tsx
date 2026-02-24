@@ -2,7 +2,7 @@ export default function Footer() {
   return (
     <footer className="bg-gray-800 text-gray-400 text-xs">
       <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-gray-500">&copy; {new Date().getFullYear()} 주식회사 다인온</span>
+        <span className="text-gray-500">&copy; {new Date().getFullYear()} 주식회사 다인온 <a href="tel:070-4131-0610" className="text-gray-400 hover:text-white transition-colors ml-2">문의 : 070-4131-0610</a></span>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a href="/terms.html" className="text-gray-400 hover:text-white transition-colors">이용약관</a>
           <span className="text-gray-600">·</span>

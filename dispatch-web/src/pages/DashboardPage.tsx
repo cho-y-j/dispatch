@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { getMyDispatches, getAllDispatches, cancelDispatch } from '../api/dispatch';
 import { getPendingDrivers } from '../api/admin';
-import { Dispatch, Driver, UserRole, DispatchStatus, DispatchStatusLabels, EquipmentType, EquipmentTypeLabels, SenderType } from '../types';
+import { createRating } from '../api/rating';
+import { Dispatch, Driver, UserRole, DispatchStatus, DispatchStatusLabels, EquipmentType, EquipmentTypeLabels, MatchStatus, SenderType } from '../types';
 import DispatchDetailModal from '../components/DispatchDetailModal';
 import ChatPanel from '../components/ChatPanel';
 import {
@@ -28,6 +29,7 @@ import {
   Phone,
   MessageCircle,
   Building2,
+  Star,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 
@@ -45,6 +47,7 @@ export default function DashboardPage() {
   const [selectedDispatch, setSelectedDispatch] = useState<Dispatch | null>(null);
   const [cancelling, setCancelling] = useState<number | null>(null);
   const [chatDispatch, setChatDispatch] = useState<Dispatch | null>(null);
+  const [ratingDispatch, setRatingDispatch] = useState<Dispatch | null>(null);
 
   // Date filter
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
@@ -291,6 +294,20 @@ export default function DashboardPage() {
     }
   };
 
+  const handleSubmitRating = async (rating: number, comment?: string) => {
+    if (!ratingDispatch) return;
+    try {
+      const response = await createRating(ratingDispatch.id, { rating, comment });
+      if (response.success) {
+        setRatingDispatch(null);
+        fetchData();
+        alert('평가가 등록되었습니다.');
+      }
+    } catch {
+      alert('평가 등록에 실패했습니다.');
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -313,12 +330,14 @@ export default function DashboardPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">대시보드</h1>
-        <Link
-          to="/dispatches"
-          className="text-blue-600 hover:text-blue-700 text-sm font-medium flex items-center gap-1 min-h-[44px]"
-        >
-          배차 관리 <ArrowRight size={16} />
-        </Link>
+        {user?.role !== UserRole.HEAD_OFFICE && (
+          <Link
+            to="/dispatches"
+            className="text-blue-600 hover:text-blue-700 text-sm font-medium flex items-center gap-1 min-h-[44px]"
+          >
+            배차 관리 <ArrowRight size={16} />
+          </Link>
+        )}
       </div>
 
       {/* Admin: Pending Drivers Alert */}
@@ -520,8 +539,8 @@ export default function DashboardPage() {
       )}
 
       {/* Dispatch List */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-4 border-b flex items-center justify-between">
+      <div className="space-y-1">
+        <div className="flex items-center justify-between px-1">
           <h2 className="font-semibold text-gray-900">
             배차 목록
             <span className="ml-2 text-sm font-normal text-gray-500">
@@ -529,27 +548,27 @@ export default function DashboardPage() {
             </span>
           </h2>
         </div>
-        <div className="divide-y">
-          {filteredDispatches.length === 0 ? (
-            <div className="p-8 text-center text-gray-500">
-              조건에 해당하는 배차가 없습니다.
-            </div>
-          ) : (
-            filteredDispatches.map((dispatch) => (
-              <DispatchRow
+        {filteredDispatches.length === 0 ? (
+          <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">
+            조건에 해당하는 배차가 없습니다.
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            {filteredDispatches.map((dispatch) => (
+              <DispatchCard
                 key={dispatch.id}
                 dispatch={dispatch}
                 showDate={dateFilter !== 'today' && dateFilter !== 'tomorrow'}
                 onClick={() => setSelectedDispatch(dispatch)}
                 onCancel={handleCancel}
                 onChat={() => setChatDispatch(dispatch)}
+                onRate={() => setRatingDispatch(dispatch)}
                 onMap={() => navigate(`/dispatch-map?lat=${dispatch.latitude}&lng=${dispatch.longitude}&id=${dispatch.id}`)}
                 cancelling={cancelling === dispatch.id}
-                isAdmin={isAdmin}
               />
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Dispatch Detail Modal */}
@@ -557,6 +576,7 @@ export default function DashboardPage() {
         <DispatchDetailModal
           dispatch={selectedDispatch}
           isAdmin={isAdminLike}
+          userRole={user?.role}
           onClose={() => setSelectedDispatch(null)}
           onCancel={
             (selectedDispatch.status === DispatchStatus.OPEN || selectedDispatch.status === DispatchStatus.MATCHED)
@@ -581,6 +601,15 @@ export default function DashboardPage() {
             />
           </div>
         </div>
+      )}
+
+      {/* Rating Modal */}
+      {ratingDispatch && (
+        <RatingModal
+          dispatch={ratingDispatch}
+          onClose={() => setRatingDispatch(null)}
+          onSubmit={handleSubmitRating}
+        />
       )}
     </div>
   );
@@ -750,131 +779,205 @@ function formatPhone(phone: string | undefined | null): string {
   return phone;
 }
 
-function DispatchRow({
+function DispatchCard({
   dispatch,
   showDate,
   onClick,
   onCancel,
   onChat,
+  onRate,
   onMap,
   cancelling,
-  isAdmin,
 }: {
   dispatch: Dispatch;
   showDate: boolean;
   onClick: () => void;
   onCancel: (id: number) => void;
   onChat: () => void;
+  onRate: () => void;
   onMap: () => void;
   cancelling: boolean;
-  isAdmin: boolean;
 }) {
   const driverName = dispatch.match?.driverName || dispatch.match?.driver?.name;
   const driverPhone = dispatch.match?.driverPhone || dispatch.match?.driver?.phone;
+  const driverId = dispatch.match?.driverId || dispatch.match?.driver?.id;
   const canCancel = dispatch.status === DispatchStatus.OPEN || dispatch.status === DispatchStatus.MATCHED;
-  const canChat = dispatch.match !== null && dispatch.match !== undefined && dispatch.status !== DispatchStatus.COMPLETED;
+  const canChat = dispatch.match !== null && dispatch.match !== undefined;
   const isCompleted = dispatch.status === DispatchStatus.COMPLETED;
+  const canRate = isCompleted && dispatch.match && !dispatch.rating;
+  const today = dayjs().format('YYYY-MM-DD');
+  const isExpired = dispatch.workDate < today && dispatch.status !== DispatchStatus.COMPLETED && dispatch.status !== DispatchStatus.CANCELLED;
 
   return (
-    <div
-      className="flex items-stretch hover:bg-gray-50 transition-colors cursor-pointer"
-      onClick={onClick}
-    >
-      {/* 콘텐츠 영역 */}
-      <div className="flex-1 min-w-0 p-4">
-        {/* 1줄: 코드, 장비, 긴급, 주소 */}
-        <div className="flex items-center gap-2 mb-1 flex-wrap">
-          {dispatch.codeNumber && (
-            <span className="text-xs text-gray-500 font-mono">#{dispatch.codeNumber}</span>
-          )}
-          <span className="text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded font-medium">
-            {EquipmentTypeLabels[dispatch.equipmentType]}
-          </span>
-          {dispatch.isUrgent && (
-            <span className="text-xs px-1.5 py-0.5 bg-red-100 text-red-700 rounded font-medium flex items-center gap-0.5">
-              <AlertCircle size={10} />긴급
+    <div className="bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition-shadow" onClick={onClick}>
+      <div className="flex items-start justify-between">
+        <div className="flex-1 min-w-0">
+          {/* 배지 줄 */}
+          <div className="flex items-center gap-2 mb-2 flex-wrap">
+            {dispatch.isUrgent && (
+              <span className="px-2 py-1 bg-red-100 text-red-800 text-xs font-medium rounded flex items-center gap-1">
+                <AlertCircle size={12} />
+                긴급
+              </span>
+            )}
+            {dispatch.codeNumber && (
+              <span className="px-2 py-1 bg-gray-100 text-gray-700 text-xs font-medium rounded">
+                #{dispatch.codeNumber}
+              </span>
+            )}
+            <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded">
+              {EquipmentTypeLabels[dispatch.equipmentType]}
             </span>
-          )}
-          <span className="flex items-center gap-1 min-w-0">
-            <MapPin size={13} className="text-gray-400 flex-shrink-0" />
-            <span className="font-medium text-gray-900 truncate">{dispatch.siteAddress}</span>
-          </span>
-        </div>
-        {/* 2줄: 장비 공급사, 설치 협력사 배지 */}
-        <div className="flex items-center gap-2 mb-1 flex-wrap">
-          {driverName && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-100 text-blue-800 rounded-lg text-sm font-semibold">
-              <Truck size={14} className="text-blue-600" />
-              {driverName}
-              {driverPhone && (
-                <a
-                  href={`tel:${driverPhone}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-blue-600 hover:text-blue-900 underline ml-0.5"
-                >
-                  {formatPhone(driverPhone)}
-                </a>
-              )}
+            {dispatch.equipmentType === EquipmentType.AERIAL_PLATFORM && dispatch.minHeight && (
+              <span className="px-2 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded">
+                {dispatch.minHeight}m
+              </span>
+            )}
+            {dispatch.equipmentType === EquipmentType.HIGH_LIFT_TRUCK && dispatch.tonnage && (
+              <span className="px-2 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded">
+                {dispatch.tonnage}
+              </span>
+            )}
+            <span className={`px-2 py-1 text-xs font-medium rounded ${getStatusStyle(dispatch.status)}`}>
+              {DispatchStatusLabels[dispatch.status]}
             </span>
-          )}
-          {dispatch.companyName && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-purple-100 text-purple-800 rounded-lg text-sm font-semibold">
-              <Building2 size={14} className="text-purple-600" />
-              {dispatch.companyName}
-            </span>
-          )}
-          {dispatch.contactName && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-orange-50 text-orange-700 rounded text-xs font-medium">
-              <User size={12} />
-              {dispatch.contactName}
-              {dispatch.contactPhone && (
-                <a
-                  href={`tel:${dispatch.contactPhone}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-orange-600 hover:text-orange-800 underline ml-0.5"
-                >
-                  {formatPhone(dispatch.contactPhone)}
-                </a>
-              )}
-            </span>
-          )}
-        </div>
-        {/* 3줄: 시간, 가격 */}
-        <div className="flex items-center gap-3 text-xs text-gray-500 flex-wrap">
-          <span className="flex items-center gap-1">
-            <Clock size={12} />
-            {showDate && dayjs(dispatch.workDate).format('MM/DD ')}{dispatch.workTime?.slice(0, 5)}
-          </span>
-          {dispatch.price != null && (
-            <span className="text-green-600 font-medium">{dispatch.price.toLocaleString()}원</span>
-          )}
-        </div>
-      </div>
+            {isExpired && (
+              <span className="px-2 py-1 bg-amber-100 text-amber-800 text-xs font-medium rounded flex items-center gap-1">
+                <CalendarDays size={12} />
+                기간 경과
+              </span>
+            )}
+            {dispatch.match?.status === MatchStatus.COMPLETED && !dispatch.match?.companyConfirmed && (
+              <span className="px-2 py-1 bg-emerald-100 text-emerald-800 text-xs font-semibold rounded flex items-center gap-1 animate-pulse">
+                <FileText size={12} />
+                서명 필요
+              </span>
+            )}
+          </div>
 
-      {/* 오른쪽: 상태 배지 + 액션 버튼 */}
-      <div className="flex flex-col items-end justify-center gap-1.5 pr-4 py-3 flex-shrink-0">
-        <span
-          className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${getStatusStyle(dispatch.status)}`}
-        >
-          {DispatchStatusLabels[dispatch.status]}
-        </span>
-        <div className="flex flex-wrap justify-end gap-1.5">
+          {/* 주소 */}
+          <div className="flex items-start gap-2 text-gray-700 mb-2">
+            <MapPin size={16} className="mt-0.5 flex-shrink-0" />
+            <span>{dispatch.siteAddress}</span>
+          </div>
+
+          {/* 설치 협력사 + 담당자 + 전화 */}
+          <div className="flex items-center gap-2 mb-2 text-sm text-gray-700 flex-wrap min-w-0">
+            {dispatch.companyName && (
+              <span className="inline-flex items-center gap-1 min-w-0 max-w-[45%]">
+                <Building2 size={14} className="text-gray-500 flex-shrink-0" />
+                <span className="truncate">{dispatch.companyName}</span>
+              </span>
+            )}
+            {dispatch.contactName && (
+              <span className="inline-flex items-center gap-1 min-w-0 max-w-[40%]">
+                <User size={14} className="text-gray-500 flex-shrink-0" />
+                <span className="truncate">{dispatch.contactName}</span>
+              </span>
+            )}
+            {dispatch.contactPhone && (
+              <a
+                href={`tel:${dispatch.contactPhone}`}
+                onClick={(e) => e.stopPropagation()}
+                className="text-sm text-gray-700 hover:underline whitespace-nowrap"
+              >
+                {formatPhone(dispatch.contactPhone)}
+              </a>
+            )}
+          </div>
+
+          {/* 시간 + 가격 */}
+          <div className="flex items-center gap-4 text-sm text-gray-500">
+            <div className="flex items-center gap-1">
+              <Clock size={14} />
+              {showDate && dayjs(dispatch.workDate).format('MM/DD ')}{dispatch.workTime?.slice(0, 5)}
+              {dispatch.estimatedHours != null && (
+                <span className="text-gray-400">({dispatch.estimatedHours}시간)</span>
+              )}
+            </div>
+            {dispatch.price != null && (
+              <span className="font-medium text-green-600">
+                {dispatch.price.toLocaleString()}원
+              </span>
+            )}
+          </div>
+
+          {/* 작업내용 */}
+          {dispatch.workDescription && (
+            <div className="text-xs text-gray-500 mt-1 truncate">
+              {dispatch.workDescription}
+            </div>
+          )}
+
+          {/* 등록시간 */}
+          {dispatch.createdAt && (
+            <div className="text-[11px] text-gray-400 mt-1">
+              등록 {dayjs(dispatch.createdAt).format('MM/DD HH:mm')}
+            </div>
+          )}
+
+          {/* 장비 공급사 정보 */}
+          {dispatch.match && (
+            <div className="mt-3 pt-3 border-t text-sm flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <User size={14} className="text-blue-600" />
+                </div>
+                <div>
+                  <span className="text-gray-500">배정 장비 공급사:</span>{' '}
+                  <span className="font-medium">{driverName || '장비 공급사'}</span>
+                  {driverId && (
+                    <span className="text-xs text-gray-400 ml-1">#{driverId}</span>
+                  )}
+                </div>
+              </div>
+              {dispatch.rating && (
+                <div className="flex items-center gap-1 text-yellow-500">
+                  <Star size={16} fill="currentColor" />
+                  <span className="font-medium">{dispatch.rating.rating}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 오른쪽 액션 버튼 */}
+        <div className="flex flex-col gap-2 ml-4" onClick={(e) => e.stopPropagation()}>
           {dispatch.latitude && dispatch.longitude && (
             <button
-              onClick={(e) => { e.stopPropagation(); onMap(); }}
-              className="px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors flex items-center gap-1"
+              onClick={onMap}
+              className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors flex items-center gap-1 min-h-[44px] justify-center"
             >
-              <MapPin size={12} />
+              <MapPin size={16} />
               지도
             </button>
           )}
+          {canChat && driverPhone && (
+            <a
+              href={`tel:${driverPhone}`}
+              onClick={(e) => e.stopPropagation()}
+              className="px-3 py-2 bg-green-100 text-green-800 rounded-lg text-sm font-medium hover:bg-green-200 transition-colors flex items-center gap-1 min-h-[44px] justify-center"
+            >
+              <Phone size={16} />
+              전화
+            </a>
+          )}
           {canChat && (
             <button
-              onClick={(e) => { e.stopPropagation(); onChat(); }}
-              className="px-2.5 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center gap-1"
+              onClick={onChat}
+              className="px-3 py-2 bg-blue-100 text-blue-800 rounded-lg text-sm font-medium hover:bg-blue-200 transition-colors flex items-center gap-1 min-h-[44px] justify-center"
             >
-              <MessageCircle size={12} />
+              <MessageCircle size={16} />
               채팅
+            </button>
+          )}
+          {canRate && (
+            <button
+              onClick={onRate}
+              className="px-3 py-2 bg-yellow-100 text-yellow-800 rounded-lg text-sm font-medium hover:bg-yellow-200 transition-colors flex items-center gap-1 min-h-[44px] justify-center"
+            >
+              <Star size={16} />
+              평가
             </button>
           )}
           {isCompleted && (
@@ -883,9 +986,9 @@ function DispatchRow({
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="px-2.5 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors flex items-center gap-1"
+              className="px-3 py-2 bg-purple-100 text-purple-800 rounded-lg text-sm font-medium hover:bg-purple-200 transition-colors flex items-center gap-1 min-h-[44px] justify-center"
             >
-              <FileText size={12} />
+              <FileText size={16} />
               확인서
             </a>
           )}
@@ -893,12 +996,93 @@ function DispatchRow({
             <button
               onClick={(e) => { e.stopPropagation(); onCancel(dispatch.id); }}
               disabled={cancelling}
-              className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition-colors disabled:opacity-50"
+              className="px-3 py-2 bg-red-100 text-red-800 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors flex items-center gap-1 min-h-[44px] justify-center disabled:opacity-50"
             >
               {cancelling ? '...' : '취소'}
             </button>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function RatingModal({
+  dispatch,
+  onClose,
+  onSubmit,
+}: {
+  dispatch: Dispatch;
+  onClose: () => void;
+  onSubmit: (rating: number, comment?: string) => Promise<void>;
+}) {
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [hoveredStar, setHoveredStar] = useState<number | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await onSubmit(rating, comment || undefined);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-xl font-semibold mb-4">장비 공급사 평가</h2>
+        <p className="text-sm text-gray-600 mb-4">
+          {dispatch.match?.driverName || '장비 공급사'}님의 서비스를 평가해주세요.
+        </p>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex justify-center gap-2">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                onClick={() => setRating(star)}
+                onMouseEnter={() => setHoveredStar(star)}
+                onMouseLeave={() => setHoveredStar(null)}
+                className="p-1"
+              >
+                <Star
+                  size={32}
+                  className={
+                    (hoveredStar !== null ? star <= hoveredStar : star <= rating)
+                      ? 'text-yellow-400 fill-yellow-400'
+                      : 'text-gray-300'
+                  }
+                />
+              </button>
+            ))}
+          </div>
+          <p className="text-center text-sm text-gray-500">
+            {rating === 1 && '매우 불만족'}
+            {rating === 2 && '불만족'}
+            {rating === 3 && '보통'}
+            {rating === 4 && '만족'}
+            {rating === 5 && '매우 만족'}
+          </p>
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="추가 의견을 남겨주세요 (선택)"
+            className="w-full border rounded-lg px-3 py-2 text-sm resize-none"
+            rows={3}
+          />
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="flex-1 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50">
+              취소
+            </button>
+            <button type="submit" disabled={loading} className="flex-1 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+              {loading ? '제출 중...' : '평가 제출'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

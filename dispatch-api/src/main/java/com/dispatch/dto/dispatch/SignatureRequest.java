@@ -1,6 +1,5 @@
 package com.dispatch.dto.dispatch;
 
-import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,8 +13,7 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class SignatureRequest {
 
-    @NotBlank(message = "서명 데이터는 필수입니다")
-    private String signature;  // Base64 encoded signature image
+    private String signature;  // Base64 encoded signature image (선택 - 미입력 시 이름+날짜 자동)
 
     private String clientName;
 

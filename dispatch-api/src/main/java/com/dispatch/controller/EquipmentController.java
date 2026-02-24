@@ -115,4 +115,44 @@ public class EquipmentController {
         String imageUrl = equipmentService.addEquipmentImage(userDetails.getUserId(), id, file);
         return ResponseEntity.ok(ApiResponse.success("이미지가 등록되었습니다", imageUrl));
     }
+
+    @GetMapping("/group")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "조직 장비 목록", description = "소속 조직의 전체 장비 목록 (배정 장비 공급사 + 사용 중 여부 포함)")
+    public ResponseEntity<ApiResponse<List<DriverResponse.EquipmentInfo>>> getGroupEquipments(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        List<DriverResponse.EquipmentInfo> equipments = equipmentService.getGroupEquipments(userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(equipments));
+    }
+
+    @PutMapping("/{id}/assign-driver")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "장비에 장비 공급사 배정", description = "MASTER가 장비에 장비 공급사를 배정합니다")
+    public ResponseEntity<ApiResponse<DriverResponse.EquipmentInfo>> assignDriver(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id,
+            @RequestBody Map<String, Long> request) {
+
+        Long driverId = request.get("driverId");
+        if (driverId == null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("driverId를 입력해주세요"));
+        }
+
+        DriverResponse.EquipmentInfo equipment = equipmentService.assignDriver(
+                userDetails.getUserId(), id, driverId);
+        return ResponseEntity.ok(ApiResponse.success("장비 공급사가 배정되었습니다", equipment));
+    }
+
+    @DeleteMapping("/{id}/assign-driver")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "장비 장비 공급사 배정 해제", description = "MASTER가 장비의 장비 공급사 배정을 해제합니다")
+    public ResponseEntity<ApiResponse<DriverResponse.EquipmentInfo>> unassignDriver(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id) {
+
+        DriverResponse.EquipmentInfo equipment = equipmentService.unassignDriver(
+                userDetails.getUserId(), id);
+        return ResponseEntity.ok(ApiResponse.success("장비 공급사 배정이 해제되었습니다", equipment));
+    }
 }

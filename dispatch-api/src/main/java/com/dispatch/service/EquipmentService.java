@@ -1,10 +1,12 @@
 package com.dispatch.service;
 
 import com.dispatch.dto.driver.DriverResponse;
+import com.dispatch.entity.DispatchMatch;
 import com.dispatch.entity.DriverGroup;
 import com.dispatch.entity.Equipment;
 import com.dispatch.entity.User;
 import com.dispatch.exception.CustomException;
+import com.dispatch.repository.DispatchMatchRepository;
 import com.dispatch.repository.DriverGroupRepository;
 import com.dispatch.repository.EquipmentRepository;
 import com.dispatch.repository.UserRepository;
@@ -27,8 +29,16 @@ public class EquipmentService {
     private final EquipmentRepository equipmentRepository;
     private final DriverGroupRepository driverGroupRepository;
     private final UserRepository userRepository;
+    private final DispatchMatchRepository dispatchMatchRepository;
     private final LocalStorageService localStorageService;
     private final ObjectMapper objectMapper;
+
+    private static final List<DispatchMatch.MatchStatus> ACTIVE_STATUSES = List.of(
+            DispatchMatch.MatchStatus.ACCEPTED,
+            DispatchMatch.MatchStatus.EN_ROUTE,
+            DispatchMatch.MatchStatus.ARRIVED,
+            DispatchMatch.MatchStatus.WORKING
+    );
 
     private DriverGroup getDriverGroupForUser(Long userId) {
         User user = userRepository.findById(userId)
@@ -71,6 +81,88 @@ public class EquipmentService {
         return equipmentRepository.findByDriverGroup(driverGroup).stream()
                 .map(this::toEquipmentInfo)
                 .toList();
+    }
+
+    /**
+     * 조직 전체 장비 목록 (배정 장비 공급사 + 사용 중 여부 포함)
+     */
+    @Transactional(readOnly = true)
+    public List<DriverResponse.EquipmentInfo> getGroupEquipments(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+        DriverGroup driverGroup = user.getDriverGroup();
+        if (driverGroup == null) {
+            return List.of();
+        }
+
+        return equipmentRepository.findByDriverGroupWithAssignedDriver(driverGroup).stream()
+                .map(this::toEquipmentInfoWithInUse)
+                .toList();
+    }
+
+    /**
+     * MASTER가 장비에 장비 공급사 배정
+     */
+    @Transactional
+    public DriverResponse.EquipmentInfo assignDriver(Long userId, Long equipmentId, Long driverId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        if (user.getOrgRole() != User.OrgRole.MASTER) {
+            throw CustomException.forbidden("조직 관리자(MASTER)만 장비 공급사를 배정할 수 있습니다");
+        }
+
+        DriverGroup driverGroup = user.getDriverGroup();
+        if (driverGroup == null) {
+            throw CustomException.notFound("소속 운송사/팀 정보를 찾을 수 없습니다");
+        }
+
+        Equipment equipment = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> CustomException.notFound("장비를 찾을 수 없습니다"));
+
+        if (!equipment.getDriverGroup().getId().equals(driverGroup.getId())) {
+            throw CustomException.forbidden("소속 조직의 장비만 관리할 수 있습니다");
+        }
+
+        User driver = userRepository.findById(driverId)
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
+
+        if (driver.getDriverGroup() == null ||
+            !driver.getDriverGroup().getId().equals(driverGroup.getId())) {
+            throw CustomException.forbidden("같은 조직의 장비 공급사만 배정할 수 있습니다");
+        }
+
+        equipment.setAssignedDriver(driver);
+        log.info("Driver assigned to equipment: equipmentId={}, driverId={}, by={}",
+                equipmentId, driverId, userId);
+
+        return toEquipmentInfoWithInUse(equipment);
+    }
+
+    /**
+     * MASTER가 장비의 장비 공급사 배정 해제
+     */
+    @Transactional
+    public DriverResponse.EquipmentInfo unassignDriver(Long userId, Long equipmentId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        if (user.getOrgRole() != User.OrgRole.MASTER) {
+            throw CustomException.forbidden("조직 관리자(MASTER)만 배정을 해제할 수 있습니다");
+        }
+
+        DriverGroup driverGroup = user.getDriverGroup();
+        Equipment equipment = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> CustomException.notFound("장비를 찾을 수 없습니다"));
+
+        if (!equipment.getDriverGroup().getId().equals(driverGroup.getId())) {
+            throw CustomException.forbidden("소속 조직의 장비만 관리할 수 있습니다");
+        }
+
+        equipment.setAssignedDriver(null);
+        log.info("Driver unassigned from equipment: equipmentId={}, by={}", equipmentId, userId);
+
+        return toEquipmentInfoWithInUse(equipment);
     }
 
     @Transactional
@@ -169,14 +261,6 @@ public class EquipmentService {
     }
 
     private DriverResponse.EquipmentInfo toEquipmentInfo(Equipment e) {
-        List<String> images = new ArrayList<>();
-        if (e.getImages() != null && !e.getImages().isEmpty()) {
-            try {
-                images = objectMapper.readValue(e.getImages(), new TypeReference<List<String>>() {});
-            } catch (Exception ex) {
-                log.warn("Failed to parse equipment images: {}", e.getImages());
-            }
-        }
         return DriverResponse.EquipmentInfo.builder()
                 .id(e.getId())
                 .type(e.getType())
@@ -186,6 +270,27 @@ public class EquipmentService {
                 .maxHeight(e.getMaxHeight())
                 .vehicleNumber(e.getVehicleNumber())
                 .status(e.getStatus())
+                .assignedDriverId(e.getAssignedDriver() != null ? e.getAssignedDriver().getId() : null)
+                .assignedDriverName(e.getAssignedDriver() != null ? e.getAssignedDriver().getName() : null)
+                .assignedDriverPhone(e.getAssignedDriver() != null ? e.getAssignedDriver().getPhone() : null)
+                .build();
+    }
+
+    private DriverResponse.EquipmentInfo toEquipmentInfoWithInUse(Equipment e) {
+        boolean inUse = dispatchMatchRepository.findActiveByEquipmentId(e.getId(), ACTIVE_STATUSES).isPresent();
+        return DriverResponse.EquipmentInfo.builder()
+                .id(e.getId())
+                .type(e.getType())
+                .typeName(e.getType().getDisplayName())
+                .model(e.getModel())
+                .tonnage(e.getTonnage())
+                .maxHeight(e.getMaxHeight())
+                .vehicleNumber(e.getVehicleNumber())
+                .status(e.getStatus())
+                .assignedDriverId(e.getAssignedDriver() != null ? e.getAssignedDriver().getId() : null)
+                .assignedDriverName(e.getAssignedDriver() != null ? e.getAssignedDriver().getName() : null)
+                .assignedDriverPhone(e.getAssignedDriver() != null ? e.getAssignedDriver().getPhone() : null)
+                .inUse(inUse)
                 .build();
     }
 }

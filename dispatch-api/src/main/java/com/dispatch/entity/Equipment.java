@@ -25,11 +25,15 @@ public class Equipment {
     @JoinColumn(name = "driver_group_id", nullable = false)
     private DriverGroup driverGroup;
 
+    // 배정된 장비 공급사 (nullable - 미배정 가능)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_driver_id")
+    private User assignedDriver;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private EquipmentType type;
 
-    @Column(nullable = false)
     private String model;
 
     // 톤수/사양

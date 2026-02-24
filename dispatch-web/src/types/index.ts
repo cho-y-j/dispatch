@@ -213,7 +213,6 @@ export interface Dispatch {
   codeNumber?: string;
   companyId?: number;
   companyName?: string;
-  headOfficeName?: string;
   status: DispatchStatus;
   match?: DispatchMatch;
   rating?: DriverRating;

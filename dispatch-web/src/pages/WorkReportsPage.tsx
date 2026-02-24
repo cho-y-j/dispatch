@@ -63,11 +63,12 @@ export default function WorkReportsPage() {
   const [priceFilters, setPriceFilters] = useState<PriceRange[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
+  const isAdminLike = isAdmin || user?.role === UserRole.HEAD_OFFICE;
 
   const fetchReports = async () => {
     setLoading(true);
     try {
-      const response = isAdmin
+      const response = isAdminLike
         ? await getAllWorkReports()
         : await getCompanyWorkReports();
       if (response.success && response.data) {
@@ -82,7 +83,7 @@ export default function WorkReportsPage() {
 
   useEffect(() => {
     fetchReports();
-  }, [isAdmin]);
+  }, [isAdminLike]);
 
   const REGIONS = [
     '서울', '경기', '인천', '강원', '충북', '충남', '세종', '대전',
@@ -211,59 +212,63 @@ export default function WorkReportsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">작업 확인서</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">작업 확인서</h1>
       </div>
 
       {/* Search + Filter Toggle */}
-      <div className="flex gap-2">
-        <div className="flex-1 relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="주소, 장비 공급사명, 설치 협력사 검색..."
-            className="w-full pl-9 pr-8 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-          />
-          {searchTerm && (
-            <button onClick={() => setSearchTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-              <X size={16} />
-            </button>
-          )}
+      <div className="space-y-2">
+        <div className="flex gap-2">
+          <div className="flex-1 relative">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="주소, 장비 공급사명, 설치 협력사 검색..."
+              className="w-full pl-9 pr-8 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+            />
+            {searchTerm && (
+              <button onClick={() => setSearchTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                <X size={16} />
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className={`flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-medium border transition-colors min-h-[44px] whitespace-nowrap ${
+              showFilters || activeFilterCount > 0 ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            <Filter size={16} />
+            <span className="hidden sm:inline">필터</span>
+            {activeFilterCount > 0 && (
+              <span className="bg-blue-600 text-white text-xs px-1.5 py-0.5 rounded-full">{activeFilterCount}</span>
+            )}
+            {showFilters ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </button>
         </div>
-        <div className="relative">
-          <Calendar size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-          <input
-            type="date"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            className="pl-9 pr-2 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-          />
+        <div className="grid grid-cols-2 gap-2">
+          <div className="relative">
+            <Calendar size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="w-full pl-9 pr-2 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] bg-white"
+            />
+          </div>
+          <select
+            value={confirmFilter}
+            onChange={(e) => setConfirmFilter(e.target.value as 'ALL' | 'CONFIRMED' | 'PENDING')}
+            className="w-full px-3 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] bg-white"
+          >
+            <option value="ALL">전체</option>
+            <option value="CONFIRMED">확인완료</option>
+            <option value="PENDING">확인 대기</option>
+          </select>
         </div>
-        <select
-          value={confirmFilter}
-          onChange={(e) => setConfirmFilter(e.target.value as 'ALL' | 'CONFIRMED' | 'PENDING')}
-          className="px-3 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-        >
-          <option value="ALL">전체</option>
-          <option value="CONFIRMED">확인완료</option>
-          <option value="PENDING">확인 대기</option>
-        </select>
-        <button
-          onClick={() => setShowFilters(!showFilters)}
-          className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-medium border transition-colors min-h-[44px] ${
-            showFilters || activeFilterCount > 0 ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white text-gray-600 hover:bg-gray-50'
-          }`}
-        >
-          <Filter size={16} />
-          필터
-          {activeFilterCount > 0 && (
-            <span className="bg-blue-600 text-white text-xs px-1.5 py-0.5 rounded-full">{activeFilterCount}</span>
-          )}
-          {showFilters ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-        </button>
       </div>
 
       {/* Filter Panel */}
@@ -372,89 +377,169 @@ export default function WorkReportsPage() {
           작업 확인서가 없습니다.
         </div>
       ) : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  작업일
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  현장
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  장비 공급사
-                </th>
-                {isAdmin && (
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    설치 협력사
-                  </th>
-                )}
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  금액
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  상태
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  작업
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredReports.map((report) => (
-                <tr key={report.dispatchId} className="hover:bg-gray-50 cursor-pointer" onClick={() => handleViewDetail(report)}>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {dayjs(report.workDate).format('YYYY-MM-DD')}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-900">
-                    <div className="max-w-xs truncate" title={report.siteAddress}>
-                      {report.siteAddress}
+        <>
+          {/* Mobile Card Layout */}
+          <div className="lg:hidden space-y-3">
+            {filteredReports.map((report) => (
+              <div
+                key={report.dispatchId}
+                className="bg-white rounded-lg shadow p-4 cursor-pointer active:bg-gray-50"
+                onClick={() => handleViewDetail(report)}
+              >
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-gray-900 truncate">{report.siteAddress}</div>
+                    <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
+                      <span>{dayjs(report.workDate).format('YYYY-MM-DD')}</span>
+                      {report.equipmentTypeName && (
+                        <>
+                          <span>·</span>
+                          <span>{report.equipmentTypeName}</span>
+                        </>
+                      )}
                     </div>
-                    {report.equipmentTypeName && (
-                      <div className="text-xs text-gray-500">{report.equipmentTypeName}</div>
+                  </div>
+                  <SignatureStatus report={report} />
+                </div>
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100">
+                  <div className="flex items-center gap-3 text-xs text-gray-600">
+                    <span className="flex items-center gap-1">
+                      <Truck size={12} />
+                      {report.driverName}
+                    </span>
+                    {isAdminLike && report.companyName && (
+                      <span className="flex items-center gap-1">
+                        <Building2 size={12} />
+                        {report.companyName}
+                      </span>
                     )}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {report.driverName}
-                  </td>
-                  {isAdmin && (
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {report.companyName || '-'}
-                    </td>
-                  )}
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {report.finalPrice?.toLocaleString() || report.originalPrice?.toLocaleString() || '-'}원
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <SignatureStatus report={report} />
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                      <a
-                        href={`/api/reports/dispatches/${report.dispatchId}/view`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-900"
-                      >
-                        <Eye size={14} />
-                        확인서
-                      </a>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="font-semibold text-gray-900">
+                      {report.finalPrice?.toLocaleString() || report.originalPrice?.toLocaleString() || '-'}원
+                    </span>
+                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      {report.status === MatchStatus.SIGNED ? (
+                        <a
+                          href={`/api/reports/dispatches/${report.dispatchId}/view`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-0.5 text-blue-600 px-2 py-1 rounded bg-blue-50"
+                        >
+                          <Eye size={12} />
+                          PDF
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-0.5 text-gray-400 px-2 py-1 rounded bg-gray-50 text-xs">
+                          PDF 대기
+                        </span>
+                      )}
                       {!isAdmin && !report.companyConfirmed && report.status === 'COMPLETED' && (
                         <button
                           onClick={() => handleOpenSign(report)}
-                          className="text-green-600 hover:text-green-900"
+                          className="text-green-600 px-2 py-1 rounded bg-green-50 font-medium"
                         >
                           서명
                         </button>
                       )}
                     </div>
-                  </td>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table Layout */}
+          <div className="hidden lg:block bg-white rounded-lg shadow overflow-hidden">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    작업일
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    현장
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    장비 공급사
+                  </th>
+                  {isAdminLike && (
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      설치 협력사
+                    </th>
+                  )}
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    금액
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    상태
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    작업
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredReports.map((report) => (
+                  <tr key={report.dispatchId} className="hover:bg-gray-50 cursor-pointer" onClick={() => handleViewDetail(report)}>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {dayjs(report.workDate).format('YYYY-MM-DD')}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-900">
+                      <div className="max-w-xs truncate" title={report.siteAddress}>
+                        {report.siteAddress}
+                      </div>
+                      {report.equipmentTypeName && (
+                        <div className="text-xs text-gray-500">{report.equipmentTypeName}</div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {report.driverName}
+                    </td>
+                    {isAdminLike && (
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {report.companyName || '-'}
+                      </td>
+                    )}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {report.finalPrice?.toLocaleString() || report.originalPrice?.toLocaleString() || '-'}원
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <SignatureStatus report={report} />
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                        {report.status === MatchStatus.SIGNED ? (
+                          <a
+                            href={`/api/reports/dispatches/${report.dispatchId}/view`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-900"
+                          >
+                            <Eye size={14} />
+                            PDF
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-gray-400 text-xs">
+                            PDF 대기
+                          </span>
+                        )}
+                        {!isAdmin && !report.companyConfirmed && report.status === 'COMPLETED' && (
+                          <button
+                            onClick={() => handleOpenSign(report)}
+                            className="text-green-600 hover:text-green-900"
+                          >
+                            서명
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {/* Detail Modal */}
@@ -485,16 +570,29 @@ export default function WorkReportsPage() {
 
 function SignatureStatus({ report }: { report: WorkReport }) {
   const hasCompany = !!report.companySignature || report.companyConfirmed;
+  const matchLabel = report.status ? (MatchStatusLabels[report.status as MatchStatus] || report.status) : null;
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1 flex-wrap">
+      {matchLabel && (
+        <span
+          className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
+            report.status === MatchStatus.SIGNED ? 'bg-blue-100 text-blue-700' :
+            report.status === MatchStatus.COMPLETED ? 'bg-yellow-100 text-yellow-700' :
+            report.status === MatchStatus.WORKING ? 'bg-purple-100 text-purple-700' :
+            'bg-gray-100 text-gray-600'
+          }`}
+        >
+          {matchLabel}
+        </span>
+      )}
       <span
         className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
           hasCompany ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
         }`}
         title="설치 협력사 서명"
       >
-        {hasCompany ? '서명 완료' : '서명 대기'}
+        {hasCompany ? '확인 완료' : '확인 대기'}
       </span>
     </div>
   );
@@ -684,15 +782,22 @@ function WorkReportDetailModal({
 
           {/* Work Report PDF */}
           <div className="flex justify-center">
-            <a
-              href={`/api/reports/dispatches/${report.dispatchId}/view`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-            >
-              <Eye size={20} />
-              작업 확인서 보기
-            </a>
+            {report.status === MatchStatus.SIGNED ? (
+              <a
+                href={`/api/reports/dispatches/${report.dispatchId}/view`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                <Eye size={20} />
+                작업 확인서 보기
+              </a>
+            ) : (
+              <span className="inline-flex items-center gap-2 px-6 py-3 bg-gray-300 text-gray-500 rounded-lg cursor-not-allowed">
+                <Eye size={20} />
+                서명 완료 후 PDF 열람 가능
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -1084,13 +1189,13 @@ function CompanySignModal({
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (skipSignature = false) => {
     if (!signerName.trim()) {
       alert('서명자 이름을 입력해주세요.');
       return;
     }
 
-    if (!hasSignature) {
+    if (!skipSignature && !hasSignature) {
       alert('서명을 해주세요.');
       return;
     }
@@ -1098,7 +1203,7 @@ function CompanySignModal({
     setLoading(true);
     try {
       const canvas = canvasRef.current;
-      const signature = canvas ? canvas.toDataURL('image/png') : '';
+      const signature = skipSignature ? '' : (canvas ? canvas.toDataURL('image/png') : '');
 
       await signByCompany(report.dispatchId, {
         signature,
@@ -1318,7 +1423,14 @@ function CompanySignModal({
               취소
             </button>
             <button
-              onClick={handleSubmit}
+              onClick={() => handleSubmit(true)}
+              disabled={loading || !signerName.trim()}
+              className="flex-1 px-4 py-2 border border-orange-300 bg-orange-50 text-orange-600 rounded-lg hover:bg-orange-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              서명 생략
+            </button>
+            <button
+              onClick={() => handleSubmit(false)}
               disabled={loading || !signerName.trim() || !hasSignature}
               className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >

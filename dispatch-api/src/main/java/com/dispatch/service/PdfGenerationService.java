@@ -158,14 +158,21 @@ public class PdfGenerationService {
             Cell signCell = new Cell().setBorder(new SolidBorder(BORDER_COLOR, 0.5f)).setPadding(5);
             signCell.add(new Paragraph("설치 협력사 확인").setFont(font).setFontSize(FONT_M).setBold().setTextAlignment(TextAlignment.CENTER).setMarginBottom(3));
             if (match.getCompanySignature() != null && !match.getCompanySignature().isEmpty()) {
-                try {
-                    String sigData = match.getCompanySignature().replace("data:image/png;base64,", "");
-                    byte[] imgBytes = Base64.getDecoder().decode(sigData);
-                    Image sigImg = new Image(ImageDataFactory.create(imgBytes))
-                            .setMaxWidth(120).setMaxHeight(60).setHorizontalAlignment(HorizontalAlignment.CENTER);
-                    signCell.add(sigImg);
-                } catch (Exception e) {
-                    signCell.add(new Paragraph("[서명]").setFont(font).setTextAlignment(TextAlignment.CENTER));
+                // base64 이미지 서명 vs 텍스트 서명 (이름+날짜) 분기
+                if (match.getCompanySignature().contains("base64,") || match.getCompanySignature().length() > 200) {
+                    try {
+                        String sigData = match.getCompanySignature().replace("data:image/png;base64,", "");
+                        byte[] imgBytes = Base64.getDecoder().decode(sigData);
+                        Image sigImg = new Image(ImageDataFactory.create(imgBytes))
+                                .setMaxWidth(120).setMaxHeight(60).setHorizontalAlignment(HorizontalAlignment.CENTER);
+                        signCell.add(sigImg);
+                    } catch (Exception e) {
+                        signCell.add(new Paragraph("[서명]").setFont(font).setTextAlignment(TextAlignment.CENTER));
+                    }
+                } else {
+                    // 텍스트 서명 (서명 생략 시 이름+날짜)
+                    signCell.add(new Paragraph(match.getCompanySignature())
+                            .setFont(font).setFontSize(FONT_M).setTextAlignment(TextAlignment.CENTER).setMarginTop(5));
                 }
             }
             String signedBy = match.getCompanySignedBy() != null ? match.getCompanySignedBy() : "-";

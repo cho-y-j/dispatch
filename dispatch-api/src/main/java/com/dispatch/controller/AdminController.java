@@ -16,7 +16,9 @@ import com.dispatch.dto.settings.SystemSettingResponse;
 import com.dispatch.dto.statistics.CompanyStatistics;
 import com.dispatch.dto.statistics.DashboardStatistics;
 import com.dispatch.dto.statistics.DispatchHistoryItem;
+import com.dispatch.dto.statistics.DriverSettlementStats;
 import com.dispatch.dto.statistics.DriverStatistics;
+import com.dispatch.dto.statistics.SettlementSummary;
 import com.dispatch.entity.Driver;
 import com.dispatch.entity.Warning;
 import com.dispatch.security.CustomUserDetails;
@@ -32,6 +34,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -338,6 +341,39 @@ public class AdminController {
     public ResponseEntity<ApiResponse<CompanyStatistics>> getCompanyStatistics(@PathVariable Long companyId) {
         CompanyStatistics statistics = statisticsService.getCompanyStatistics(companyId);
         return ResponseEntity.ok(ApiResponse.success(statistics));
+    }
+
+    // ==================== 정산 통계 ====================
+
+    @GetMapping("/settlement/summary")
+    @Operation(summary = "정산 요약", description = "기간별 정산 요약을 조회합니다")
+    public ResponseEntity<ApiResponse<SettlementSummary>> getSettlementSummary(
+            @RequestParam String startDate,
+            @RequestParam String endDate) {
+        SettlementSummary summary = statisticsService.getSettlementSummary(
+                LocalDate.parse(startDate), LocalDate.parse(endDate));
+        return ResponseEntity.ok(ApiResponse.success(summary));
+    }
+
+    @GetMapping("/settlement/drivers")
+    @Operation(summary = "장비 공급사별 정산 통계", description = "기간별 장비 공급사별 정산 통계를 조회합니다")
+    public ResponseEntity<ApiResponse<List<DriverSettlementStats>>> getDriverSettlementStats(
+            @RequestParam String startDate,
+            @RequestParam String endDate) {
+        List<DriverSettlementStats> stats = statisticsService.getDriverSettlementStats(
+                LocalDate.parse(startDate), LocalDate.parse(endDate));
+        return ResponseEntity.ok(ApiResponse.success(stats));
+    }
+
+    @GetMapping("/settlement/drivers/{driverId}")
+    @Operation(summary = "장비 공급사 정산 상세", description = "특정 장비 공급사의 기간별 정산 상세를 조회합니다")
+    public ResponseEntity<ApiResponse<DriverSettlementStats>> getDriverSettlementDetail(
+            @PathVariable Long driverId,
+            @RequestParam String startDate,
+            @RequestParam String endDate) {
+        DriverSettlementStats stats = statisticsService.getDriverSettlementDetail(
+                driverId, LocalDate.parse(startDate), LocalDate.parse(endDate));
+        return ResponseEntity.ok(ApiResponse.success(stats));
     }
 
     // ==================== 배차 내역 ====================

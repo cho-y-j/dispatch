@@ -36,7 +36,7 @@ export const useAuthStore = create<AuthState>()(
               user: response.data.user,
               isAuthenticated: true,
               isLoading: false,
-              passwordChangeRequired: response.data.passwordChangeRequired || false,
+              passwordChangeRequired: false,
             });
 
             // FCM 토큰 등록
