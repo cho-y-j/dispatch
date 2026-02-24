@@ -30,7 +30,7 @@ public class WorkCode {
     @JoinColumn(name = "head_office_id", nullable = false)
     private HeadOffice headOffice;
 
-    // 특정 발주처 지정 (nullable - 미지정 시 아무 계약 발주처 사용 가능)
+    // 특정 설치 협력사 지정 (nullable - 미지정 시 아무 계약 설치 협력사 사용 가능)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "target_company_id")
     private Company targetCompany;

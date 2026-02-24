@@ -15,11 +15,11 @@ class _MyDocumentsScreenState extends State<MyDocumentsScreen> {
   List<dynamic> _history = [];
 
   static const _docTypes = {
-    'LICENSE': {'label': '운전면허', 'icon': Icons.drive_eta, 'category': '기사 서류'},
-    'BUSINESS': {'label': '사업자등록', 'icon': Icons.business, 'category': '기사 서류'},
-    'CARGO': {'label': '화물운송자격', 'icon': Icons.local_shipping, 'category': '기사 서류'},
-    'KOSHA': {'label': 'KOSHA 이수증', 'icon': Icons.health_and_safety, 'category': '기사 서류'},
-    'HEALTH_CHECK': {'label': '건강검진', 'icon': Icons.medical_services, 'category': '기사 서류'},
+    'LICENSE': {'label': '운전면허', 'icon': Icons.drive_eta, 'category': '장비 공급사 서류'},
+    'BUSINESS': {'label': '사업자등록', 'icon': Icons.business, 'category': '장비 공급사 서류'},
+    'CARGO': {'label': '화물운송자격', 'icon': Icons.local_shipping, 'category': '장비 공급사 서류'},
+    'KOSHA': {'label': 'KOSHA 이수증', 'icon': Icons.health_and_safety, 'category': '장비 공급사 서류'},
+    'HEALTH_CHECK': {'label': '건강검진', 'icon': Icons.medical_services, 'category': '장비 공급사 서류'},
     'EQUIPMENT_REGISTRATION': {'label': '자동차 등록증', 'icon': Icons.directions_car, 'category': '장비 서류'},
     'EQUIPMENT_INSURANCE': {'label': '보험', 'icon': Icons.security, 'category': '장비 서류'},
     'EQUIPMENT_NDT': {'label': '비파괴 검사', 'icon': Icons.science, 'category': '장비 서류'},

@@ -32,7 +32,7 @@ public class DispatchMatch {
     @JoinColumn(name = "driver_group_id", nullable = false)
     private DriverGroup driverGroup;
 
-    // 실제 수행자 (Master 또는 Sub 기사)
+    // 실제 수행자 (Master 또는 Sub 장비 공급사)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "executor_id", nullable = false)
     private User executor;
@@ -61,7 +61,7 @@ public class DispatchMatch {
     @Column(name = "final_price", precision = 10, scale = 2)
     private BigDecimal finalPrice;
 
-    // 전자서명 - 기사
+    // 전자서명 - 장비 공급사
     @Column(name = "driver_signature", columnDefinition = "TEXT")
     private String driverSignature;
 
@@ -78,7 +78,7 @@ public class DispatchMatch {
     @Column(name = "client_signed_at")
     private LocalDateTime clientSignedAt;
 
-    // 전자서명 - 발주처 확인
+    // 전자서명 - 설치 협력사 확인
     @Column(name = "company_signature", columnDefinition = "TEXT")
     private String companySignature;
 

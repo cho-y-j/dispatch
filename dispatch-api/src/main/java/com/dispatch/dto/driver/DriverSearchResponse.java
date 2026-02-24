@@ -18,7 +18,7 @@ public class DriverSearchResponse {
     private String maskedPhone;
     private Double averageRating;
     private Integer totalRatings;
-    private Integer workCountWithCompany; // 해당 발주처와 함께 작업한 횟수
+    private Integer workCountWithCompany; // 해당 설치 협력사와 함께 작업한 횟수
 
     public static String maskPhone(String phone) {
         if (phone == null || phone.length() < 8) {

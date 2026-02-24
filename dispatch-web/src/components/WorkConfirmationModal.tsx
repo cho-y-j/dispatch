@@ -130,11 +130,11 @@ export function WorkConfirmationModal() {
                   )}
                 </Section>
 
-                {/* 발주처 정보 */}
-                <Section title="발주처 정보">
+                {/* 설치 협력사 정보 */}
+                <Section title="설치 협력사 정보">
                   <InfoRow
                     icon={<Building2 className="w-4 h-4" />}
-                    label="발주처"
+                    label="설치 협력사"
                     value={workReport.companyName || '-'}
                   />
                   <InfoRow
@@ -149,11 +149,11 @@ export function WorkConfirmationModal() {
                   />
                 </Section>
 
-                {/* 기사 정보 */}
-                <Section title="기사 정보">
+                {/* 장비 공급사 정보 */}
+                <Section title="장비 공급사 정보">
                   <InfoRow
                     icon={<User className="w-4 h-4" />}
-                    label="기사명"
+                    label="장비 공급사명"
                     value={workReport.driverName}
                   />
                   <InfoRow
@@ -193,7 +193,7 @@ export function WorkConfirmationModal() {
                 <Section title="서명 정보">
                   <div className="grid grid-cols-3 gap-4">
                     <SignatureBox
-                      label="기사 서명"
+                      label="장비 공급사 서명"
                       signature={workReport.driverSignature}
                       signedAt={workReport.driverSignedAt}
                     />
@@ -204,7 +204,7 @@ export function WorkConfirmationModal() {
                       signedAt={workReport.clientSignedAt}
                     />
                     <SignatureBox
-                      label="발주처 확인"
+                      label="설치 협력사 확인"
                       signature={workReport.companySignature}
                       name={workReport.companySignedBy}
                       signedAt={workReport.companySignedAt}

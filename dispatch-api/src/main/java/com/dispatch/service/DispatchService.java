@@ -55,11 +55,11 @@ public class DispatchService {
         User staff = userRepository.findById(staffId)
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
-        // 발주처 설정: 어드민 대리등록(companyId 직접 지정) or 본인 소속 회사
+        // 설치 협력사 설정: 어드민 대리등록(companyId 직접 지정) or 본인 소속 회사
         Company company = null;
         if (request.getCompanyId() != null) {
             company = companyRepository.findById(request.getCompanyId())
-                    .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                    .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
         } else if (staff.getRole() == User.UserRole.STAFF || staff.getRole() == User.UserRole.COMPANY) {
             company = companyRepository.findByEmployeesUserId(staffId).orElse(null);
         }
@@ -78,10 +78,10 @@ public class DispatchService {
                     throw CustomException.badRequest("이미 사용되었거나 만료된 작업 코드입니다");
                 }
 
-                // 발주처 권한 검증
+                // 설치 협력사 권한 검증
                 if (workCodeEntity.getTargetCompany() != null) {
                     if (company == null || !company.getId().equals(workCodeEntity.getTargetCompany().getId())) {
-                        throw CustomException.forbidden("이 작업 코드는 지정된 발주처만 사용할 수 있습니다");
+                        throw CustomException.forbidden("이 작업 코드는 지정된 설치 협력사만 사용할 수 있습니다");
                     }
                 } else if (company != null) {
                     boolean hasPartnership = partnershipRepository.existsByHeadOfficeIdAndCompanyIdAndStatus(
@@ -160,13 +160,13 @@ public class DispatchService {
 
         log.info("Dispatch created: id={}, staffId={}", dispatch.getId(), staffId);
 
-        // 지정배차: 기사가 지정된 경우 자동 매칭 (DriverGroup/Equipment 없어도 강제 매칭)
+        // 지정배차: 장비 공급사가 지정된 경우 자동 매칭 (DriverGroup/Equipment 없어도 강제 매칭)
         if (request.getDesignatedDriverId() != null) {
             Driver designatedDriver = driverRepository.findById(request.getDesignatedDriverId())
-                    .orElseThrow(() -> CustomException.notFound("기사(ID: " + request.getDesignatedDriverId() + ")를 찾을 수 없습니다"));
+                    .orElseThrow(() -> CustomException.notFound("장비 공급사(ID: " + request.getDesignatedDriverId() + ")를 찾을 수 없습니다"));
 
             if (designatedDriver.getUser() == null) {
-                throw CustomException.badRequest("기사 '" + designatedDriver.getId() + "'의 사용자 계정을 찾을 수 없습니다");
+                throw CustomException.badRequest("장비 공급사 '" + designatedDriver.getId() + "'의 사용자 계정을 찾을 수 없습니다");
             }
 
             {
@@ -202,7 +202,7 @@ public class DispatchService {
             }  // end inner block
         }
 
-        // 주변 기사들에게 실시간 알림 전송 (등급별 순차 + 선호도 필터링)
+        // 주변 장비 공급사들에게 실시간 알림 전송 (등급별 순차 + 선호도 필터링)
         dispatchNotificationService.sendNewDispatchNotification(dispatch);
 
         return DispatchResponse.from(dispatch);
@@ -255,12 +255,12 @@ public class DispatchService {
                 .toList();
     }
 
-    // ========== 기사용 API ==========
+    // ========== 장비 공급사용 API ==========
 
     @Transactional(readOnly = true)
     public List<DispatchResponse> getAvailableDispatches(Long userId, Double latitude, Double longitude, Double radiusKm) {
         Driver driver = driverRepository.findByUserId(userId)
-                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
 
         if (driver.getVerificationStatus() != Driver.VerificationStatus.VERIFIED) {
             throw CustomException.forbidden("검증이 완료되지 않아 배차 목록을 조회할 수 없습니다");
@@ -288,7 +288,7 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
         Driver driver = driverRepository.findByUserId(userId)
-                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
 
         if (driver.getVerificationStatus() != Driver.VerificationStatus.VERIFIED) {
             throw CustomException.forbidden("검증이 완료되지 않아 배차를 수락할 수 없습니다");
@@ -299,7 +299,7 @@ public class DispatchService {
             throw CustomException.badRequest("소속 운송사/팀이 없습니다");
         }
 
-        // 비관적 잠금 (FOR UPDATE) - 동시에 여러 기사가 수락해도 1명만 성공
+        // 비관적 잠금 (FOR UPDATE) - 동시에 여러 장비 공급사가 수락해도 1명만 성공
         DispatchRequest dispatch = dispatchRequestRepository.findByIdForUpdate(dispatchId)
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
@@ -331,7 +331,7 @@ public class DispatchService {
 
         log.info("Dispatch accepted: dispatchId={}, driverId={}", dispatchId, driver.getId());
 
-        // 초기 ETA 계산 (기사 위치가 있는 경우)
+        // 초기 ETA 계산 (장비 공급사 위치가 있는 경우)
         if (driver.getLatitude() != null && driver.getLongitude() != null
                 && dispatch.getLatitude() != null && dispatch.getLongitude() != null) {
             try {
@@ -443,7 +443,7 @@ public class DispatchService {
             match.setWorkNotes(request.getWorkNotes());
         }
 
-        // 기사 서명만으로 SIGNED 전환 (현장 담당자 서명 제거)
+        // 장비 공급사 서명만으로 SIGNED 전환 (현장 담당자 서명 제거)
         match.setStatus(DispatchMatch.MatchStatus.SIGNED);
         match.getRequest().setStatus(DispatchRequest.DispatchStatus.COMPLETED);
 
@@ -496,14 +496,14 @@ public class DispatchService {
     }
 
     /**
-     * 발주처 최종 서명 (작업 완료 후 발주처가 서명 → SIGNED → PDF 생성)
+     * 설치 협력사 최종 서명 (작업 완료 후 설치 협력사가 서명 → SIGNED → PDF 생성)
      */
     @Transactional
     public DispatchResponse signByCompany(Long userId, Long dispatchId, SignatureRequest request) {
         DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
-        // 권한 확인 - 해당 발주처 소속 직원인지
+        // 권한 확인 - 해당 설치 협력사 소속 직원인지
         if (!dispatch.getRequester().getId().equals(userId) &&
             (dispatch.getCompany() == null || !dispatch.getCompany().getEmployees().stream()
                 .anyMatch(e -> e.getId().equals(userId)))) {
@@ -547,7 +547,7 @@ public class DispatchService {
                 log.warn("작업 종료 시간 파싱 실패: {}", request.getActualWorkEnd());
             }
         }
-        // 발주처 서명 처리
+        // 설치 협력사 서명 처리
         match.setCompanySignature(request.getSignature());
         match.setCompanySignedBy(request.getClientName());
         match.setCompanySignedAt(LocalDateTime.now());
@@ -575,7 +575,7 @@ public class DispatchService {
     }
 
     /**
-     * 서명 전 작업 내용 수정 (기사/발주처 모두 가능)
+     * 서명 전 작업 내용 수정 (장비 공급사/설치 협력사 모두 가능)
      */
     @Transactional
     public DispatchResponse updateWorkDetails(Long userId, Long dispatchId, WorkDetailsUpdateRequest request) {
@@ -590,7 +590,7 @@ public class DispatchService {
             throw CustomException.badRequest("서명 대기 상태에서만 수정할 수 있습니다");
         }
 
-        // 권한 확인: 배차 기사이거나 발주처 소속이어야 함
+        // 권한 확인: 배차 장비 공급사이거나 설치 협력사 소속이어야 함
         boolean isDriver = match.getExecutor() != null && match.getExecutor().getId().equals(userId);
         boolean isRequester = dispatch.getRequester().getId().equals(userId);
         boolean isCompanyStaff = dispatch.getCompany() != null &&
@@ -640,7 +640,7 @@ public class DispatchService {
     }
 
     /**
-     * 발주처 완료 배차 목록
+     * 설치 협력사 완료 배차 목록
      */
     @Transactional(readOnly = true)
     public List<WorkReportResponse> getCompanyCompletedDispatches(Long userId) {
@@ -664,7 +664,7 @@ public class DispatchService {
     @Transactional(readOnly = true)
     public List<DispatchResponse> getDriverDispatches(Long userId) {
         Driver driver = driverRepository.findByUserId(userId)
-                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
 
         return dispatchMatchRepository.findByExecutorId(driver.getUser().getId()).stream()
                 .map(match -> DispatchResponse.from(match.getRequest(), match))
@@ -715,7 +715,7 @@ public class DispatchService {
     // ========== ETA (도착 예정 시간) ==========
 
     /**
-     * 기사 위치 업데이트 + ETA 재계산
+     * 장비 공급사 위치 업데이트 + ETA 재계산
      */
     @Transactional
     public EtaResponse updateDriverLocationAndEta(Long userId, Long dispatchId, EtaUpdateRequest request) {
@@ -729,7 +729,7 @@ public class DispatchService {
 
         DispatchRequest dispatch = match.getRequest();
 
-        // 기사 위치 저장 (목적지 좌표 없어도 저장)
+        // 장비 공급사 위치 저장 (목적지 좌표 없어도 저장)
         match.setDriverLatitude(request.getLatitude());
         match.setDriverLongitude(request.getLongitude());
         match.setEtaUpdatedAt(LocalDateTime.now());
@@ -765,7 +765,7 @@ public class DispatchService {
     }
 
     /**
-     * ETA 조회 (발주처/관리자용) - 기사 마지막 위치 기반 재계산
+     * ETA 조회 (설치 협력사/관리자용) - 장비 공급사 마지막 위치 기반 재계산
      */
     @Transactional
     public EtaResponse getEta(Long dispatchId) {
@@ -775,7 +775,7 @@ public class DispatchService {
         DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch)
                 .orElseThrow(() -> CustomException.notFound("매칭 정보를 찾을 수 없습니다"));
 
-        // 기사 마지막 위치와 목적지 좌표가 있으면 카카오 API로 재계산
+        // 장비 공급사 마지막 위치와 목적지 좌표가 있으면 카카오 API로 재계산
         if (match.getDriverLatitude() != null && match.getDriverLongitude() != null
                 && dispatch.getLatitude() != null && dispatch.getLongitude() != null) {
             try {
@@ -809,7 +809,7 @@ public class DispatchService {
     }
 
     /**
-     * 기사에게 위치 요청 FCM 전송
+     * 장비 공급사에게 위치 요청 FCM 전송
      */
     public void requestDriverLocation(Long dispatchId) {
         DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
@@ -843,7 +843,7 @@ public class DispatchService {
             throw CustomException.badRequest("사진을 업로드할 수 없는 상태입니다");
         }
 
-        // 권한 확인: 기사이거나 발주처 소속이거나 관리자
+        // 권한 확인: 장비 공급사이거나 설치 협력사 소속이거나 관리자
         boolean isDriver = match.getExecutor() != null && match.getExecutor().getId().equals(userId);
         boolean isCompanyStaff = dispatch.getCompany() != null &&
                 dispatch.getCompany().getEmployees().stream().anyMatch(e -> e.getId().equals(userId));
@@ -943,7 +943,7 @@ public class DispatchService {
         return sb.toString();
     }
 
-    // ==================== 어드민 배차 기사 배정 ====================
+    // ==================== 어드민 배차 장비 공급사 배정 ====================
 
     @Transactional
     public DispatchResponse adminAssignDriver(Long dispatchId, Long driverId) {
@@ -951,7 +951,7 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
         if (dispatch.getStatus() != DispatchRequest.DispatchStatus.OPEN) {
-            throw CustomException.badRequest("대기 중인 배차만 기사를 배정할 수 있습니다");
+            throw CustomException.badRequest("대기 중인 배차만 장비 공급사를 배정할 수 있습니다");
         }
 
         // 이미 매칭이 있는지 확인
@@ -960,11 +960,11 @@ public class DispatchService {
         }
 
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
         User driverUser = driver.getUser();
         if (driverUser == null) {
-            throw CustomException.badRequest("기사 사용자 정보를 찾을 수 없습니다");
+            throw CustomException.badRequest("장비 공급사 사용자 정보를 찾을 수 없습니다");
         }
 
         DriverGroup driverGroup = driverUser.getDriverGroup();
@@ -1070,7 +1070,7 @@ public class DispatchService {
     }
 
     /**
-     * 어드민 전체 서명 완료 처리 (기사서명 + 현장서명 + SIGNED + PDF)
+     * 어드민 전체 서명 완료 처리 (장비 공급사서명 + 현장서명 + SIGNED + PDF)
      */
     @Transactional
     public DispatchResponse adminForceSign(Long dispatchId) {
@@ -1082,7 +1082,7 @@ public class DispatchService {
 
         LocalDateTime now = LocalDateTime.now();
 
-        // 기사 서명이 없으면 자동 처리
+        // 장비 공급사 서명이 없으면 자동 처리
         if (match.getDriverSignature() == null) {
             match.setDriverSignature("ADMIN_SIGNED");
             match.setDriverSignedAt(now);
@@ -1095,7 +1095,7 @@ public class DispatchService {
             match.setClientSignedAt(now);
         }
 
-        // 발주처 확인 서명 처리
+        // 설치 협력사 확인 서명 처리
         match.setCompanySignature("ADMIN_SIGNED");
         match.setCompanySignedBy("관리자 처리");
         match.setCompanySignedAt(now);

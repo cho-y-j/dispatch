@@ -148,7 +148,7 @@ export default function DispatchMapPage() {
       if (regionFilters.length > 0) {
         if (!regionFilters.some((r) => d.siteAddress?.startsWith(r))) return false;
       }
-      // 발주처
+      // 설치 협력사
       if (companyFilters.length > 0) {
         if (!d.companyName || !companyFilters.includes(d.companyName)) return false;
       }
@@ -259,8 +259,8 @@ export default function DispatchMapPage() {
             ${d.siteDetail ? `<div style="color:#666;">${d.siteDetail}</div>` : ''}
             <div style="color:#666;margin-top:4px;">${d.workDate || ''} ${d.workTime || ''}</div>
             ${eqLabel ? `<div style="color:#666;">장비: ${eqLabel}</div>` : ''}
-            ${d.companyName ? `<div style="color:#666;">발주처: ${d.companyName}</div>` : ''}
-            ${d.match?.driverName ? `<div style="color:#666;">기사: ${d.match.driverName}</div>` : ''}
+            ${d.companyName ? `<div style="color:#666;">설치 협력사: ${d.companyName}</div>` : ''}
+            ${d.match?.driverName ? `<div style="color:#666;">장비 공급사: ${d.match.driverName}</div>` : ''}
             ${d.contactName ? `<div style="color:#666;">담당: ${d.contactName}${d.contactPhone ? ` ${d.contactPhone}` : ''}</div>` : ''}
             ${d.price ? `<div style="color:#16a34a;font-weight:600;margin-top:2px;">${Number(d.price).toLocaleString()}원</div>` : ''}
             <button onclick="window.__openRoadview(${d.latitude},${d.longitude})" style="margin-top:6px;padding:4px 10px;background:#2563EB;color:#fff;border:none;border-radius:4px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px;">
@@ -352,7 +352,7 @@ export default function DispatchMapPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="주소, 발주처, 기사명, 담당자, 전화번호 검색..."
+            placeholder="주소, 설치 협력사, 장비 공급사명, 담당자, 전화번호 검색..."
             className="w-full pl-9 pr-8 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
           />
           {searchQuery && (
@@ -408,10 +408,10 @@ export default function DispatchMapPage() {
             </div>
           </div>
 
-          {/* 발주처 */}
+          {/* 설치 협력사 */}
           {filterOptions.companies.length > 0 && (
             <div>
-              <label className="text-xs text-gray-500 mb-1 block font-medium">발주처</label>
+              <label className="text-xs text-gray-500 mb-1 block font-medium">설치 협력사</label>
               <div className="flex flex-wrap gap-1">
                 {filterOptions.companies.map((c) => (
                   <button

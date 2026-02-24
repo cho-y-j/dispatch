@@ -45,7 +45,7 @@ public class User {
     @Column(name = "org_role")
     private OrgRole orgRole;
 
-    // 발주처 직원인 경우 소속 회사
+    // 설치 협력사 직원인 경우 소속 회사
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id")
     private Company company;
@@ -60,7 +60,7 @@ public class User {
     @Builder.Default
     private Boolean isPasswordChangeRequired = true;
 
-    // 기사인 경우 소속 운송사/팀
+    // 장비 공급사인 경우 소속 운송사/팀
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "driver_group_id")
     private DriverGroup driverGroup;
@@ -108,10 +108,10 @@ public class User {
     private LocalDateTime updatedAt;
 
     public enum UserRole {
-        DRIVER,      // 기사 (장비 소유자)
-        STAFF,       // 직원 (배차 요청자) - 발주처 소속
+        DRIVER,      // 장비 공급사 (장비 소유자)
+        STAFF,       // 직원 (배차 요청자) - 설치 협력사 소속
         ADMIN,       // 관리자
-        COMPANY,     // 발주처 직원/담당자
+        COMPANY,     // 설치 협력사 직원/담당자
         HEAD_OFFICE  // 원청 직원/담당자
     }
 

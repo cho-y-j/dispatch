@@ -17,13 +17,13 @@ import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "평가", description = "기사 평가 API")
+@Tag(name = "평가", description = "장비 공급사 평가 API")
 public class RatingController {
 
     private final RatingService ratingService;
 
     @PostMapping("/api/dispatches/{dispatchId}/rating")
-    @Operation(summary = "기사 평가", description = "완료된 배차에 대해 기사를 평가합니다")
+    @Operation(summary = "장비 공급사 평가", description = "완료된 배차에 대해 장비 공급사를 평가합니다")
     public ResponseEntity<ApiResponse<RatingResponse>> createRating(
             @PathVariable Long dispatchId,
             @Valid @RequestBody RatingRequest request,
@@ -43,7 +43,7 @@ public class RatingController {
     }
 
     @GetMapping("/api/drivers/{driverId}/ratings")
-    @Operation(summary = "기사 평가 목록", description = "기사의 모든 평가를 조회합니다")
+    @Operation(summary = "장비 공급사 평가 목록", description = "장비 공급사의 모든 평가를 조회합니다")
     public ResponseEntity<ApiResponse<List<RatingResponse>>> getRatingsByDriver(
             @PathVariable Long driverId) {
 

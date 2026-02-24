@@ -200,7 +200,7 @@ export default function DispatchDetailModal({
     return `${Math.floor(diff / 3600)}시간 전 갱신`;
   };
 
-  // 기사 목록 로드
+  // 장비 공급사 목록 로드
   useEffect(() => {
     if (showDriverSearch && drivers.length === 0) {
       setDriversLoading(true);
@@ -222,17 +222,17 @@ export default function DispatchDetailModal({
   });
 
   const handleAssignDriver = async (driverId: number) => {
-    if (!confirm('이 기사를 배정하시겠습니까?')) return;
+    if (!confirm('이 장비 공급사를 배정하시겠습니까?')) return;
     setAssignLoading(true);
     try {
       const res = await adminAssignDriver(dispatch.id, driverId);
       if (res.success) {
         onStatusChange?.();
       } else {
-        alert(res.message || '기사 배정에 실패했습니다.');
+        alert(res.message || '장비 공급사 배정에 실패했습니다.');
       }
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '기사 배정에 실패했습니다.';
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '장비 공급사 배정에 실패했습니다.';
       alert(msg);
     } finally {
       setAssignLoading(false);
@@ -337,11 +337,11 @@ export default function DispatchDetailModal({
           alert(res.message || '서명 처리에 실패했습니다.');
         }
       } else {
-        // 발주처 서명
+        // 설치 협력사 서명
         const base64 = signatureDataUrl.replace(/^data:image\/\w+;base64,/, '');
         const res = await signByCompany(dispatch.id, {
           signature: base64,
-          clientName: signerName || '발주처 담당자',
+          clientName: signerName || '설치 협력사 담당자',
         });
         if (res.success) {
           setSignDone(true);
@@ -465,7 +465,7 @@ export default function DispatchDetailModal({
             </div>
           </div>
 
-          {/* 요청자 & 발주처 */}
+          {/* 요청자 & 설치 협력사 */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-blue-50 rounded-lg p-4">
               <div className="flex items-center gap-2 mb-3">
@@ -488,12 +488,12 @@ export default function DispatchDetailModal({
               <div className="bg-purple-50 rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-3">
                   <Building2 className="text-purple-600" size={18} />
-                  <h3 className="font-semibold text-purple-900">현장/발주처</h3>
+                  <h3 className="font-semibold text-purple-900">현장/설치 협력사</h3>
                 </div>
                 <div className="space-y-2 text-sm">
                   {dispatch.companyName && (
                     <div className="flex justify-between">
-                      <span className="text-purple-700">발주처</span>
+                      <span className="text-purple-700">설치 협력사</span>
                       <span className="font-medium text-purple-900">{dispatch.companyName}</span>
                     </div>
                   )}
@@ -526,7 +526,7 @@ export default function DispatchDetailModal({
                   </div>
                   <div>
                     {etaLoading ? (
-                      <p className="text-sm text-gray-500">{etaRequesting ? '기사에게 위치 요청 중...' : '도착 예정 시간 계산 중...'}</p>
+                      <p className="text-sm text-gray-500">{etaRequesting ? '장비 공급사에게 위치 요청 중...' : '도착 예정 시간 계산 중...'}</p>
                     ) : eta?.durationMinutes != null ? (
                       <>
                         <p className="text-lg font-bold text-blue-700">
@@ -541,7 +541,7 @@ export default function DispatchDetailModal({
                       </>
                     ) : eta?.driverLatitude != null ? (
                       <>
-                        <p className="text-sm font-medium text-blue-700">기사 위치 확인됨</p>
+                        <p className="text-sm font-medium text-blue-700">장비 공급사 위치 확인됨</p>
                         {eta.updatedAt && (
                           <p className="text-xs text-gray-500 mt-0.5">{getTimeSinceUpdate(eta.updatedAt)}</p>
                         )}
@@ -567,12 +567,12 @@ export default function DispatchDetailModal({
           {dispatch.match && (
             <div>
               <h3 className="text-lg font-semibold mb-3 pb-2 border-b flex items-center gap-2">
-                <Truck size={18} /> 배정 기사 정보
+                <Truck size={18} /> 배정 장비 공급사 정보
               </h3>
               <div className="bg-green-50 rounded-lg p-4">
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
-                    <span className="text-green-700">기사명</span>
+                    <span className="text-green-700">장비 공급사명</span>
                     <p className="font-medium text-green-900">{dispatch.match?.driverName || dispatch.match.driver?.name || '-'}</p>
                   </div>
                   <div>
@@ -690,7 +690,7 @@ export default function DispatchDetailModal({
             </div>
           )}
 
-          {/* ===== COMPLETED 상태: 발주처 서명 ===== */}
+          {/* ===== COMPLETED 상태: 설치 협력사 서명 ===== */}
           {dispatch.match && isCompleted && !signDone && !isAdmin && (
             <div className="pt-4 border-t">
               {!showSignPad ? (
@@ -704,7 +704,7 @@ export default function DispatchDetailModal({
               ) : (
                 <div className="space-y-3">
                   <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                    <Pen size={16} /> 발주처 서명
+                    <Pen size={16} /> 설치 협력사 서명
                   </h4>
                   <input
                     type="text"
@@ -747,7 +747,7 @@ export default function DispatchDetailModal({
             </div>
           )}
 
-          {/* 어드민: OPEN 상태일 때 기사 배정 */}
+          {/* 어드민: OPEN 상태일 때 장비 공급사 배정 */}
           {isAdmin && dispatch.status === DispatchStatus.OPEN && !dispatch.match && (
             <div className="pt-4 border-t">
               {!showDriverSearch ? (
@@ -756,13 +756,13 @@ export default function DispatchDetailModal({
                   className="w-full py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
                 >
                   <UserPlus size={18} />
-                  기사 배정
+                  장비 공급사 배정
                 </button>
               ) : (
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <UserPlus size={16} className="text-blue-600" />
-                    <span className="text-sm font-semibold text-gray-700">기사 배정</span>
+                    <span className="text-sm font-semibold text-gray-700">장비 공급사 배정</span>
                   </div>
                   <div className="relative">
                     <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -873,7 +873,7 @@ export default function DispatchDetailModal({
                     배차 취소 확인
                   </div>
 
-                  {/* 기사 전화 안내 */}
+                  {/* 장비 공급사 전화 안내 */}
                   {driverPhone && (
                     <div className="bg-white rounded-lg p-3 border border-red-100">
                       <p className="text-sm text-gray-700 font-medium mb-2">장비 공급사에게 전화 후 취소하세요</p>
@@ -893,7 +893,7 @@ export default function DispatchDetailModal({
                       <p className="text-sm text-yellow-800 font-semibold">
                         회차비 {getReturnFee().toLocaleString()}원 발생합니다
                       </p>
-                      <p className="text-xs text-yellow-600 mt-1">기사가 이미 출발한 상태이므로 회차비가 청구됩니다.</p>
+                      <p className="text-xs text-yellow-600 mt-1">장비 공급사가 이미 출발한 상태이므로 회차비가 청구됩니다.</p>
                     </div>
                   )}
 

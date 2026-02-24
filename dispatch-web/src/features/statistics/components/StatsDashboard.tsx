@@ -90,14 +90,14 @@ type TabType = 'overview' | 'drivers' | 'companies' | 'settlement';
 const ADMIN_TABS = [
   { key: 'overview', label: '전체 현황', icon: <BarChart3 className="w-4 h-4" /> },
   { key: 'settlement', label: '정산 통계', icon: <DollarSign className="w-4 h-4" /> },
-  { key: 'drivers', label: '기사별 통계', icon: <Users className="w-4 h-4" /> },
-  { key: 'companies', label: '발주처별 통계', icon: <Building2 className="w-4 h-4" /> },
+  { key: 'drivers', label: '장비 공급사별 통계', icon: <Users className="w-4 h-4" /> },
+  { key: 'companies', label: '설치 협력사별 통계', icon: <Building2 className="w-4 h-4" /> },
 ];
 
 const COMPANY_TABS = [
   { key: 'overview', label: '내 통계', icon: <BarChart3 className="w-4 h-4" /> },
   { key: 'settlement', label: '정산 통계', icon: <DollarSign className="w-4 h-4" /> },
-  { key: 'drivers', label: '이용 기사 통계', icon: <Users className="w-4 h-4" /> },
+  { key: 'drivers', label: '이용 장비 공급사 통계', icon: <Users className="w-4 h-4" /> },
 ];
 
 export function StatsDashboard({ userType, companyId, driverId }: StatsDashboardProps) {
@@ -187,7 +187,7 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
           const data = await getMyCompanyStatistics();
           setCompanyOwnStats(data);
         } else if (activeTab === 'drivers') {
-          // Company용 스코핑된 기사 통계
+          // Company용 스코핑된 장비 공급사 통계
           const data = await getMyScopedDriverStatistics();
           setScopedDriverStats(data);
         }
@@ -200,7 +200,7 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
     }
   };
 
-  // 기사 필터링/정렬
+  // 장비 공급사 필터링/정렬
   const filteredDrivers = useFilteredData({
     data: driverStats,
     filters,
@@ -208,7 +208,7 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
     getCompletionRate: (d) => d.completionRate,
   });
 
-  // 발주처 필터링/정렬
+  // 설치 협력사 필터링/정렬
   const filteredCompanies = useFilteredData({
     data: companyStats,
     filters,
@@ -216,12 +216,12 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
     getCompletionRate: (c) => c.completionRate,
   });
 
-  // 기사 테이블 컬럼 정의
+  // 장비 공급사 테이블 컬럼 정의
   const driverColumns: TableColumn<ExtendedDriverStatistics>[] = useMemo(
     () => [
       {
         key: 'driverName',
-        label: '기사',
+        label: '장비 공급사',
         render: (_, row) => (
           <div>
             <div className="text-sm font-medium text-gray-900">{row.driverName}</div>
@@ -292,12 +292,12 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
     []
   );
 
-  // 발주처 테이블 컬럼 정의
+  // 설치 협력사 테이블 컬럼 정의
   const companyColumns: TableColumn<ExtendedCompanyStatistics>[] = useMemo(
     () => [
       {
         key: 'companyName',
-        label: '발주처',
+        label: '설치 협력사',
         render: (_, row) => (
           <div>
             <div className="text-sm font-medium text-gray-900">{row.companyName}</div>
@@ -370,7 +370,7 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
   // 행 클릭 핸들러
   const handleDriverRowClick = (driver: ExtendedDriverStatistics) => {
     if (isAdmin) {
-      // 기사 검증 상세 페이지로 이동 (새 창)
+      // 장비 공급사 검증 상세 페이지로 이동 (새 창)
       window.open(`/drivers/${driver.driverId}/verification`, '_blank', 'width=800,height=900');
     }
   };
@@ -451,13 +451,13 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
           <SettlementTab userType={userType} />
         )}
 
-        {/* Drivers Tab - 기사별 금융 통계 (리팩토링됨) */}
+        {/* Drivers Tab - 장비 공급사별 금융 통계 (리팩토링됨) */}
         {activeTab === 'drivers' && (
           isAdmin ? (
-            // Admin: 기사별 매출/정산 분석
+            // Admin: 장비 공급사별 매출/정산 분석
             <DriverFinancialStatsTab userType="ADMIN" />
           ) : (
-            // Company: 스코핑된 기사 통계 (기존 유지)
+            // Company: 스코핑된 장비 공급사 통계 (기존 유지)
             <ScopedDriversSection
               stats={scopedDriverStats}
               onDispatchClick={(dispatchId) => openWorkConfirmation(dispatchId)}
@@ -474,7 +474,7 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
               onFilterChange={setFilters}
               sortOptions={COMPANY_SORT_OPTIONS}
               showSearch
-              searchPlaceholder="발주처명, 사업자번호 검색..."
+              searchPlaceholder="설치 협력사명, 사업자번호 검색..."
             />
 
             {/* 요약 카드 */}
@@ -490,7 +490,7 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
             {/* 테이블 */}
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold">발주처 상세 목록</h3>
+                <h3 className="text-lg font-semibold">설치 협력사 상세 목록</h3>
                 <PageSizeSelector value={filters.pageSize} onChange={setPageSize} />
               </div>
               <StatsTable
@@ -502,7 +502,7 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
                 onRowClick={handleCompanyRowClick}
                 pagination={filteredCompanies.pagination}
                 onPageChange={setPage}
-                emptyMessage="등록된 발주처가 없습니다."
+                emptyMessage="등록된 설치 협력사가 없습니다."
               />
             </div>
           </div>
@@ -531,13 +531,13 @@ function OverviewSection({ stats }: { stats: DashboardStatistics }) {
         />
         <StatsCard
           icon={<Users className="w-6 h-6 text-green-600" />}
-          title="총 기사"
+          title="총 장비 공급사"
           value={stats.totalDrivers}
           bgColor="bg-gradient-to-br from-green-50 to-green-100"
         />
         <StatsCard
           icon={<Building2 className="w-6 h-6 text-purple-600" />}
-          title="총 발주처"
+          title="총 설치 협력사"
           value={stats.totalCompanies}
           bgColor="bg-gradient-to-br from-purple-50 to-purple-100"
         />
@@ -683,7 +683,7 @@ function DriversSummarySection({ stats }: { stats: ExtendedDriverStatistics[] })
   return (
     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
       <div className="bg-white rounded-xl shadow-sm border p-4">
-        <p className="text-sm text-gray-500">총 기사 수</p>
+        <p className="text-sm text-gray-500">총 장비 공급사 수</p>
         <p className="text-2xl font-bold">{summary.totalCount}명</p>
       </div>
       <div className="bg-white rounded-xl shadow-sm border p-4">
@@ -723,7 +723,7 @@ function DriversChartSection({ stats }: { stats: ExtendedDriverStatistics[] }) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <ChartCard title="상위 기사 실적">
+      <ChartCard title="상위 장비 공급사 실적">
         {topDrivers.length > 0 ? (
           <HorizontalBarChart
             data={topDrivers}
@@ -755,7 +755,7 @@ function CompaniesSummarySection({ stats }: { stats: ExtendedCompanyStatistics[]
   return (
     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
       <div className="bg-white rounded-xl shadow-sm border p-4">
-        <p className="text-sm text-gray-500">총 발주처</p>
+        <p className="text-sm text-gray-500">총 설치 협력사</p>
         <p className="text-2xl font-bold">{summary.totalCount}개</p>
       </div>
       <div className="bg-white rounded-xl shadow-sm border p-4">
@@ -791,7 +791,7 @@ function CompaniesChartSection({ stats }: { stats: ExtendedCompanyStatistics[] }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <ChartCard title="배차 건수 상위 발주처">
+      <ChartCard title="배차 건수 상위 설치 협력사">
         {topByDispatch.length > 0 ? (
           <VerticalBarChart
             data={topByDispatch}
@@ -803,7 +803,7 @@ function CompaniesChartSection({ stats }: { stats: ExtendedCompanyStatistics[] }
         )}
       </ChartCard>
 
-      <ChartCard title="이용 금액 상위 발주처 (만원)">
+      <ChartCard title="이용 금액 상위 설치 협력사 (만원)">
         {topByAmount.length > 0 ? (
           <HorizontalBarChart
             data={topByAmount}
@@ -907,8 +907,8 @@ function ScopedDriversSection({ stats, onDispatchClick }: ScopedDriversSectionPr
     return (
       <div className="text-center py-12 bg-white rounded-xl border">
         <Users className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-        <p className="text-gray-500">아직 이용한 기사가 없습니다.</p>
-        <p className="text-sm text-gray-400 mt-1">배차를 생성하면 기사 통계가 여기에 표시됩니다.</p>
+        <p className="text-gray-500">아직 이용한 장비 공급사가 없습니다.</p>
+        <p className="text-sm text-gray-400 mt-1">배차를 생성하면 장비 공급사 통계가 여기에 표시됩니다.</p>
       </div>
     );
   }
@@ -918,7 +918,7 @@ function ScopedDriversSection({ stats, onDispatchClick }: ScopedDriversSectionPr
       {/* 요약 카드 */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl shadow-sm border p-4">
-          <p className="text-sm text-gray-500">이용 기사 수</p>
+          <p className="text-sm text-gray-500">이용 장비 공급사 수</p>
           <p className="text-2xl font-bold">{summary.totalDrivers}명</p>
         </div>
         <div className="bg-white rounded-xl shadow-sm border p-4">
@@ -941,20 +941,20 @@ function ScopedDriversSection({ stats, onDispatchClick }: ScopedDriversSectionPr
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="기사명, 연락처 검색..."
+          placeholder="장비 공급사명, 연락처 검색..."
           className="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
         />
         <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
       </div>
 
-      {/* 기사 카드 목록 */}
+      {/* 장비 공급사 카드 목록 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredStats.map((driver) => (
           <div
             key={driver.driverId}
             className="bg-white rounded-xl shadow-sm border overflow-hidden"
           >
-            {/* 기사 헤더 */}
+            {/* 장비 공급사 헤더 */}
             <div
               className="p-4 cursor-pointer hover:bg-gray-50 transition-colors"
               onClick={() =>

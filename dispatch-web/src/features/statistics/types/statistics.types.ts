@@ -102,8 +102,8 @@ export const DATE_PRESET_OPTIONS: DatePresetOption[] = [
 // ========================================
 export interface StatsDashboardProps {
   userType: StatsUserType;
-  companyId?: number;  // Admin이 특정 발주처 상세 볼 때
-  driverId?: number;   // Admin이 특정 기사 상세 볼 때
+  companyId?: number;  // Admin이 특정 설치 협력사 상세 볼 때
+  driverId?: number;   // Admin이 특정 장비 공급사 상세 볼 때
 }
 
 // ========================================
@@ -142,9 +142,9 @@ export interface ExtendedCompanyStatistics {
 // ========================================
 // Scoped Driver Statistics (Company View용)
 // ========================================
-// Company가 기사 통계를 볼 때 "내 발주 건만" 집계
+// Company가 장비 공급사 통계를 볼 때 "내 발주 건만" 집계
 export interface ScopedDriverStatistics extends ExtendedDriverStatistics {
-  // 해당 발주처의 배차 건수만 (스코핑된 데이터)
+  // 해당 설치 협력사의 배차 건수만 (스코핑된 데이터)
   scopedTotalDispatches: number;
   scopedCompletedDispatches: number;
   scopedCancelledDispatches: number;

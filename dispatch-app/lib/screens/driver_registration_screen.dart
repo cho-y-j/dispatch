@@ -872,7 +872,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
     });
 
     try {
-      // 1. 기사 정보 등록 (사업자번호, 면허번호가 있을 때만)
+      // 1. 장비 공급사 정보 등록 (사업자번호, 면허번호가 있을 때만)
       if (_businessRegController.text.isNotEmpty || _driverLicenseController.text.isNotEmpty) {
         try {
           final driverResponse = await _apiService.registerDriver(
@@ -883,7 +883,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
             // 이미 등록된 경우 등은 무시
           }
         } catch (e) {
-          // 기사 등록 실패해도 계속 진행
+          // 장비 공급사 등록 실패해도 계속 진행
         }
       }
 
@@ -1042,7 +1042,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('기사 등록 / 서류 관리'),
+        title: const Text('장비 공급사 등록 / 서류 관리'),
       ),
       body: Form(
         key: _formKey,
@@ -1106,9 +1106,9 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
               state: _currentStep > 0 ? StepState.complete : StepState.indexed,
             ),
 
-            // Step 2: 기사 서류
+            // Step 2: 장비 공급사 서류
             Step(
-              title: const Text('기사 정보 (면허/자격증)'),
+              title: const Text('장비 공급사 정보 (면허/자격증)'),
               subtitle: _buildStep2Subtitle(),
               content: _buildDriverDocsStep(),
               isActive: _currentStep >= 1,
@@ -1348,7 +1348,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
     );
   }
 
-  // ========== Step 2: 기사 서류 UI ==========
+  // ========== Step 2: 장비 공급사 서류 UI ==========
 
   Widget _buildDriverDocsStep() {
     return Column(

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 
-/// 특정 기사의 평가 내역을 보여주는 화면
-/// 다른 사람이 기사의 평가를 조회할 때 사용
+/// 특정 장비 공급사의 평가 내역을 보여주는 화면
+/// 다른 사람이 장비 공급사의 평가를 조회할 때 사용
 class DriverRatingsScreen extends StatefulWidget {
   final int driverId;
   final String driverName;
-  final int? companyId; // 발주처 ID (내 발주처 평가만 보기 위해)
+  final int? companyId; // 설치 협력사 ID (내 설치 협력사 평가만 보기 위해)
 
   const DriverRatingsScreen({
     super.key,
@@ -76,7 +76,7 @@ class _DriverRatingsScreenState extends State<DriverRatingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.driverName} 기사 평가'),
+        title: Text('${widget.driverName} 장비 공급사 평가'),
       ),
       body: _buildBody(),
     );
@@ -177,7 +177,7 @@ class _DriverRatingsScreenState extends State<DriverRatingsScreen> {
       child: Column(
         children: [
           Text(
-            '${widget.driverName} 기사',
+            '${widget.driverName} 장비 공급사',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 16,
@@ -222,7 +222,7 @@ class _DriverRatingsScreenState extends State<DriverRatingsScreen> {
               fontSize: 14,
             ),
           ),
-          // 발주처별 평가 표시 (해당하는 경우)
+          // 설치 협력사별 평가 표시 (해당하는 경우)
           if (companyAvg != null && companyCount != null && companyCount > 0) ...[
             const Divider(color: Colors.white54, height: 24),
             Row(
@@ -231,7 +231,7 @@ class _DriverRatingsScreenState extends State<DriverRatingsScreen> {
                 const Icon(Icons.business, color: Colors.white70, size: 16),
                 const SizedBox(width: 4),
                 Text(
-                  '우리 발주처: ${companyAvg.toStringAsFixed(1)}점 ($companyCount개)',
+                  '우리 설치 협력사: ${companyAvg.toStringAsFixed(1)}점 ($companyCount개)',
                   style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 13,

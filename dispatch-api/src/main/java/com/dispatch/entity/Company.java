@@ -72,7 +72,7 @@ public class Company {
     @JoinColumn(name = "head_office_id")
     private HeadOffice headOffice;
 
-    // 전담 기사 (장비공급사)
+    // 전담 장비 공급사 (장비공급사)
     @Column(name = "preferred_driver_id")
     private Long preferredDriverId;
 

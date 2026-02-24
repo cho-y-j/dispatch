@@ -1,13 +1,13 @@
 /**
- * DriverFinancialStatsTab - 기사별 금융 통계 탭
+ * DriverFinancialStatsTab - 장비 공급사별 금융 통계 탭
  *
- * 목적: 기사별 매출/정산 분석 (기존 "기사 관리" 스타일에서 "금융 분석" 스타일로 변경)
+ * 목적: 장비 공급사별 매출/정산 분석 (기존 "장비 공급사 관리" 스타일에서 "금융 분석" 스타일로 변경)
  *
  * 주요 기능:
  * - 기간별 필터링 (DateRangePicker)
  * - 금융 요약 카드 (총 지급액, 건당 평균, 일평균 등)
  * - 일자별 지급금액 추이 차트
- * - 기사별 정산 테이블 (매출 중심)
+ * - 장비 공급사별 정산 테이블 (매출 중심)
  */
 
 import { useState, useEffect, useMemo } from 'react';
@@ -230,7 +230,7 @@ export function DriverFinancialStatsTab({ userType }: DriverFinancialStatsTabPro
 
   const totalPages = Math.ceil(filteredAndSortedDrivers.length / (filters.pageSize || 20));
 
-  // 기사 상세 페이지로 이동
+  // 장비 공급사 상세 페이지로 이동
   const handleDriverClick = (driverId: number) => {
     const params = new URLSearchParams({
       startDate: filters.startDate,
@@ -257,7 +257,7 @@ export function DriverFinancialStatsTab({ userType }: DriverFinancialStatsTabPro
       return;
     }
 
-    const headers = ['기사명', '연락처', '수행건수', '총 운임(매출)', '건당 평균', '일 평균 수행'];
+    const headers = ['장비 공급사명', '연락처', '수행건수', '총 운임(매출)', '건당 평균', '일 평균 수행'];
     const rows = filteredAndSortedDrivers.map((d) => {
       const avgPerDispatch = d.completedCount > 0
         ? Math.round(d.totalPayout / d.completedCount)
@@ -279,7 +279,7 @@ export function DriverFinancialStatsTab({ userType }: DriverFinancialStatsTabPro
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `기사별_매출통계_${filters.startDate}_${filters.endDate}.csv`;
+    a.download = `장비 공급사별_매출통계_${filters.startDate}_${filters.endDate}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -355,16 +355,16 @@ export function DriverFinancialStatsTab({ userType }: DriverFinancialStatsTabPro
           </div>
         </div>
 
-        {/* 기사당 평균 수입 */}
+        {/* 장비 공급사당 평균 수입 */}
         <div className="bg-white rounded-xl border shadow-sm p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-gray-500 text-sm font-medium">기사당 평균 수입</p>
+              <p className="text-gray-500 text-sm font-medium">장비 공급사당 평균 수입</p>
               <p className="text-2xl font-bold text-gray-900 mt-1">
                 {formatCompactCurrency(financialMetrics.avgPayoutPerDriver)}원
               </p>
               <p className="text-gray-400 text-sm mt-2">
-                활동 기사 {driverStats.filter(d => d.completedCount > 0).length}명 기준
+                활동 장비 공급사 {driverStats.filter(d => d.completedCount > 0).length}명 기준
               </p>
             </div>
             <div className="p-3 bg-green-100 rounded-xl">
@@ -492,12 +492,12 @@ export function DriverFinancialStatsTab({ userType }: DriverFinancialStatsTabPro
       </div>
 
       {/* ========================================
-          기사별 정산 현황 테이블
+          장비 공급사별 정산 현황 테이블
           ======================================== */}
       <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
         {/* 테이블 헤더 */}
         <div className="px-5 py-4 border-b bg-gray-50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <h3 className="font-semibold text-gray-900">기사별 정산 현황</h3>
+          <h3 className="font-semibold text-gray-900">장비 공급사별 정산 현황</h3>
 
           <div className="flex items-center gap-3">
             {/* 검색 */}
@@ -507,7 +507,7 @@ export function DriverFinancialStatsTab({ userType }: DriverFinancialStatsTabPro
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="기사명 검색..."
+                placeholder="장비 공급사명 검색..."
                 className="pl-9 pr-4 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 w-48"
               />
             </div>
@@ -531,7 +531,7 @@ export function DriverFinancialStatsTab({ userType }: DriverFinancialStatsTabPro
             <thead className="bg-gray-50 border-b">
               <tr>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                  기사
+                  장비 공급사
                 </th>
                 <SortableHeader
                   label="수행 건수"

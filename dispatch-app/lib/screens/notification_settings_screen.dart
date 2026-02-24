@@ -43,7 +43,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       debugPrint('알림 설정 로드 실패: $e');
     }
 
-    // 기사 프로필에서 isActive 로드
+    // 장비 공급사 프로필에서 isActive 로드
     try {
       final profileResponse = await _apiService.getProfile();
       if (!mounted) return;

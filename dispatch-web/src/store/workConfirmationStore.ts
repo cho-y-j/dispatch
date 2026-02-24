@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 // 작업확인서 모달 상태 관리 (전역)
-// 기사/배차 상세에서 특정 배차 건 클릭 시 작업확인서 모달 열기
+// 장비 공급사/배차 상세에서 특정 배차 건 클릭 시 작업확인서 모달 열기
 
 interface WorkConfirmationState {
   // 모달 상태

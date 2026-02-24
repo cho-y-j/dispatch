@@ -18,7 +18,7 @@ public class WorkCodeCreateRequest {
 
     private String code;  // 수기 입력 코드
 
-    private Long targetCompanyId;  // nullable - 특정 발주처 지정 시
+    private Long targetCompanyId;  // nullable - 특정 설치 협력사 지정 시
 
     private LocalDate workDate;
     private LocalTime workTime;

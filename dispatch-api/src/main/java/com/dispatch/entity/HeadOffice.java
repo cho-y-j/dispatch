@@ -83,7 +83,7 @@ public class HeadOffice {
     @Builder.Default
     private List<User> employees = new ArrayList<>();
 
-    // 파트너십 (원청 ↔ 발주처 N:M)
+    // 파트너십 (원청 ↔ 설치 협력사 N:M)
     @OneToMany(mappedBy = "headOffice", cascade = CascadeType.ALL)
     @Builder.Default
     private List<Partnership> partnerships = new ArrayList<>();

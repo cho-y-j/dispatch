@@ -60,7 +60,7 @@ public class SuspensionService {
 
         suspensionRepository.save(suspension);
 
-        // 사용자/발주처 상태 변경
+        // 사용자/설치 협력사 상태 변경
         updateUserStatus(request.getUserId(), request.getUserType(), User.UserStatus.SUSPENDED);
 
         log.info("Suspension created: userId={}, userType={}, type={}, adminId={}",
@@ -95,7 +95,7 @@ public class SuspensionService {
 
         suspensionRepository.save(suspension);
 
-        // 사용자/발주처 상태 변경
+        // 사용자/설치 협력사 상태 변경
         updateUserStatus(userId, userType, User.UserStatus.SUSPENDED);
 
         log.info("Auto suspension created: userId={}, userType={}, days={}", userId, userType, days);
@@ -117,7 +117,7 @@ public class SuspensionService {
         suspension.setLiftedBy(adminId);
         suspension.setLiftedAt(LocalDateTime.now());
 
-        // 사용자/발주처 상태 복원
+        // 사용자/설치 협력사 상태 복원
         updateUserStatus(suspension.getUserId(), suspension.getUserType(), User.UserStatus.APPROVED);
 
         log.info("Suspension lifted: suspensionId={}, adminId={}", suspensionId, adminId);
@@ -179,7 +179,7 @@ public class SuspensionService {
             suspension.setIsActive(false);
             suspension.setLiftedAt(LocalDateTime.now());
 
-            // 사용자/발주처 상태 복원
+            // 사용자/설치 협력사 상태 복원
             updateUserStatus(suspension.getUserId(), suspension.getUserType(), User.UserStatus.APPROVED);
 
             log.info("Auto lifted expired suspension: suspensionId={}", suspension.getId());

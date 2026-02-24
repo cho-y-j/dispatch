@@ -201,7 +201,7 @@ function WarningsTable({ warnings }: { warnings: Warning[] }) {
                   <div>
                     <div className="text-sm font-medium text-gray-900">{warning.userName || `ID: ${warning.userId}`}</div>
                     <div className="text-xs text-gray-500">
-                      {warning.userType === WarningUserType.DRIVER ? '기사' : '발주처'}
+                      {warning.userType === WarningUserType.DRIVER ? '장비 공급사' : '설치 협력사'}
                     </div>
                   </div>
                 </div>
@@ -270,7 +270,7 @@ function SuspensionsTable({
                   <div>
                     <div className="text-sm font-medium text-gray-900">{suspension.userName || `ID: ${suspension.userId}`}</div>
                     <div className="text-xs text-gray-500">
-                      {suspension.userType === WarningUserType.DRIVER ? '기사' : '발주처'}
+                      {suspension.userType === WarningUserType.DRIVER ? '장비 공급사' : '설치 협력사'}
                     </div>
                   </div>
                 </div>
@@ -356,8 +356,8 @@ function CreateWarningModal({ onClose, onSuccess }: { onClose: () => void; onSuc
               onChange={(e) => setFormData({ ...formData, userType: e.target.value as WarningUserType })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg"
             >
-              <option value={WarningUserType.DRIVER}>기사</option>
-              <option value={WarningUserType.COMPANY}>발주처</option>
+              <option value={WarningUserType.DRIVER}>장비 공급사</option>
+              <option value={WarningUserType.COMPANY}>설치 협력사</option>
             </select>
           </div>
           <div>
@@ -368,7 +368,7 @@ function CreateWarningModal({ onClose, onSuccess }: { onClose: () => void; onSuc
               value={formData.userId || ''}
               onChange={(e) => setFormData({ ...formData, userId: parseInt(e.target.value) })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              placeholder="기사/발주처 ID 입력"
+              placeholder="장비 공급사/설치 협력사 ID 입력"
             />
           </div>
           <div>
@@ -454,8 +454,8 @@ function CreateSuspensionModal({ onClose, onSuccess }: { onClose: () => void; on
               onChange={(e) => setFormData({ ...formData, userType: e.target.value as WarningUserType })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg"
             >
-              <option value={WarningUserType.DRIVER}>기사</option>
-              <option value={WarningUserType.COMPANY}>발주처</option>
+              <option value={WarningUserType.DRIVER}>장비 공급사</option>
+              <option value={WarningUserType.COMPANY}>설치 협력사</option>
             </select>
           </div>
           <div>
@@ -466,7 +466,7 @@ function CreateSuspensionModal({ onClose, onSuccess }: { onClose: () => void; on
               value={formData.userId || ''}
               onChange={(e) => setFormData({ ...formData, userId: parseInt(e.target.value) })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              placeholder="기사/발주처 ID 입력"
+              placeholder="장비 공급사/설치 협력사 ID 입력"
             />
           </div>
           <div>

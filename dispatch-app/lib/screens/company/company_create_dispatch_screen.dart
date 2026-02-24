@@ -129,7 +129,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
     }
   }
 
-  // 승인된 기사 전체 로드 (웹과 동일: /dispatches/approved-drivers)
+  // 승인된 장비 공급사 전체 로드 (웹과 동일: /dispatches/approved-drivers)
   Future<void> _loadDrivers() async {
     if (_allDrivers.isNotEmpty) return;
     setState(() => _isLoadingDrivers = true);
@@ -150,7 +150,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
               'workCountWithCompany': d['workCountWithCompany'] ?? 0,
             };
           }).toList();
-          // 자주 작업한 기사 우선 정렬
+          // 자주 작업한 장비 공급사 우선 정렬
           _allDrivers.sort((a, b) {
             final countA = (a['workCountWithCompany'] ?? 0) as int;
             final countB = (b['workCountWithCompany'] ?? 0) as int;
@@ -161,7 +161,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
         });
       }
     } catch (e) {
-      debugPrint('기사 목록 로드 실패: $e');
+      debugPrint('장비 공급사 목록 로드 실패: $e');
     } finally {
       if (mounted) {
         setState(() => _isLoadingDrivers = false);
@@ -365,7 +365,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
             //         const Text('긴급 배차'),
             //       ],
             //     ),
-            //     subtitle: const Text('모든 기사에게 즉시 노출됩니다'),
+            //     subtitle: const Text('모든 장비 공급사에게 즉시 노출됩니다'),
             //     value: _isUrgent,
             //     onChanged: _isPreferredDispatch ? null : (value) {
             //       setState(() => _isUrgent = value);
@@ -649,11 +649,11 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
             ),
             const SizedBox(height: 16),
 
-            // 최소 기사 별점
+            // 최소 장비 공급사 별점
             DropdownButtonFormField<double>(
               value: _minDriverRating,
               decoration: const InputDecoration(
-                labelText: '최소 기사 별점',
+                labelText: '최소 장비 공급사 별점',
                 prefixIcon: Icon(Icons.star),
                 border: OutlineInputBorder(),
               ),
@@ -704,7 +704,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
                     const Text('지정 배차'),
                   ],
                 ),
-                subtitle: const Text('특정 기사를 지정하여 배차합니다'),
+                subtitle: const Text('특정 장비 공급사를 지정하여 배차합니다'),
                 value: _isPreferredDispatch,
                 onChanged: (value) {
                   setState(() {
@@ -722,7 +722,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
               ),
             ),
 
-            // 지정 기사 검색
+            // 지정 장비 공급사 검색
             if (_isPreferredDispatch) ...[
               const SizedBox(height: 12),
               if (_selectedDriver != null) ...[
@@ -814,7 +814,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
                   TextFormField(
                     controller: _driverSearchController,
                     decoration: const InputDecoration(
-                      labelText: '기사 검색',
+                      labelText: '장비 공급사 검색',
                       hintText: '이름, 사업자명, 이메일, 전화번호',
                       prefixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
@@ -822,7 +822,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
                     onChanged: _filterDrivers,
                     validator: (value) {
                       if (_isPreferredDispatch && _selectedDriver == null) {
-                        return '기사를 검색하여 선택해주세요';
+                        return '장비 공급사를 검색하여 선택해주세요';
                       }
                       return null;
                     },
@@ -927,7 +927,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
               ],
               const SizedBox(height: 8),
               Text(
-                '지정 기사를 선택하면 해당 기사에게 먼저 배차 요청이 전달됩니다.',
+                '지정 장비 공급사를 선택하면 해당 장비 공급사에게 먼저 배차 요청이 전달됩니다.',
                 style: TextStyle(color: Colors.grey[600], fontSize: 12),
               ),
             ],

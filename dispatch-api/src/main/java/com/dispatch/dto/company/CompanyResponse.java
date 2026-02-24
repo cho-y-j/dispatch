@@ -33,7 +33,7 @@ public class CompanyResponse {
     private Integer warningCount;
     private Integer employeeCount;
 
-    // 전담 기사 정보
+    // 전담 장비 공급사 정보
     private Long preferredDriverId;
     private String preferredDriverName;
     private String preferredDriverPhone;

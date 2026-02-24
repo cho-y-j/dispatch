@@ -28,7 +28,7 @@ public class DispatchRequest {
     @JoinColumn(name = "requester_id", nullable = false)
     private User requester;
 
-    // 발주처 (업체)
+    // 설치 협력사 (업체)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id")
     private Company company;
@@ -116,11 +116,11 @@ public class DispatchRequest {
     @Builder.Default
     private Boolean isUrgent = false;
 
-    // 최소 기사 별점 필터
+    // 최소 장비 공급사 별점 필터
     @Column(name = "min_driver_rating")
     private Integer minDriverRating;
 
-    // 지정배차 기사 ID
+    // 지정배차 장비 공급사 ID
     @Column(name = "designated_driver_id")
     private Long designatedDriverId;
 

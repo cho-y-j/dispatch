@@ -66,9 +66,9 @@ class _SignatureScreenState extends State<SignatureScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // 기사 서명
+                // 장비 공급사 서명
                 const Text(
-                  '기사 서명',
+                  '장비 공급사 서명',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),

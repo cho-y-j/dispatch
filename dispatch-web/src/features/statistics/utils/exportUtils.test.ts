@@ -55,7 +55,7 @@ describe('exportUtils', () => {
       exportDriversToCSV(drivers);
 
       expect(mockLink.click).toHaveBeenCalled();
-      expect(mockLink.download).toMatch(/기사통계_\d{8}\.csv/);
+      expect(mockLink.download).toMatch(/장비 공급사통계_\d{8}\.csv/);
       expect(mockCreateObjectURL).toHaveBeenCalled();
       expect(mockRevokeObjectURL).toHaveBeenCalled();
     });
@@ -85,7 +85,7 @@ describe('exportUtils', () => {
       exportCompaniesToCSV(companies);
 
       expect(mockLink.click).toHaveBeenCalled();
-      expect(mockLink.download).toMatch(/발주처통계_\d{8}\.csv/);
+      expect(mockLink.download).toMatch(/설치 협력사통계_\d{8}\.csv/);
     });
   });
 

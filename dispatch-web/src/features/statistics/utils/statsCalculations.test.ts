@@ -103,7 +103,7 @@ describe('extendCompanyStatistics', () => {
 // ===== calculateDriversSummary =====
 
 describe('calculateDriversSummary', () => {
-  it('기사 통계 합산', () => {
+  it('장비 공급사 통계 합산', () => {
     const drivers = [
       makeDriver({ totalDispatches: 10, completedDispatches: 8, cancelledDispatches: 1, isActive: true, averageRating: 4.0, totalRatings: 5 }),
       makeDriver({ driverId: 2, totalDispatches: 20, completedDispatches: 15, cancelledDispatches: 3, isActive: false, averageRating: 3.5, totalRatings: 10 }),
@@ -126,20 +126,20 @@ describe('calculateDriversSummary', () => {
     expect(summary.averageRating).toBe(0);
   });
 
-  it('평점 없는 기사 제외 후 평균 계산', () => {
+  it('평점 없는 장비 공급사 제외 후 평균 계산', () => {
     const drivers = [
       makeDriver({ averageRating: 4.0, totalRatings: 5 }),
       makeDriver({ driverId: 2, averageRating: 0, totalRatings: 0 }), // 평점 없음
     ];
     const summary = calculateDriversSummary(drivers);
-    expect(summary.averageRating).toBe(4.0); // totalRatings=0인 기사 제외
+    expect(summary.averageRating).toBe(4.0); // totalRatings=0인 장비 공급사 제외
   });
 });
 
 // ===== calculateCompaniesSummary =====
 
 describe('calculateCompaniesSummary', () => {
-  it('발주처 통계 합산 + totalAmount 포함', () => {
+  it('설치 협력사 통계 합산 + totalAmount 포함', () => {
     const companies = [
       makeCompany({ totalDispatches: 10, completedDispatches: 8, totalAmount: 1000000, status: 'APPROVED' as any }),
       makeCompany({ companyId: 2, totalDispatches: 20, completedDispatches: 18, totalAmount: 2000000, status: 'PENDING' as any }),
@@ -225,7 +225,7 @@ describe('getTopCompaniesByField', () => {
 // ===== calculateGradeDistribution =====
 
 describe('calculateGradeDistribution', () => {
-  it('등급별 기사 수 집계', () => {
+  it('등급별 장비 공급사 수 집계', () => {
     const drivers = [
       makeDriver({ grade: 'GRADE_1' as any }),
       makeDriver({ grade: 'GRADE_1' as any }),

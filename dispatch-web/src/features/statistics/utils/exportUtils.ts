@@ -41,8 +41,8 @@ function getDateString(): string {
 
 export function exportDriversToCSV(drivers: ExtendedDriverStatistics[]): void {
   const headers = [
-    '기사ID',
-    '기사명',
+    '장비 공급사ID',
+    '장비 공급사명',
     '연락처',
     '등급',
     '평균평점',
@@ -73,13 +73,13 @@ export function exportDriversToCSV(drivers: ExtendedDriverStatistics[]): void {
   ]);
 
   const csv = arrayToCSV(headers, rows);
-  downloadFile(csv, `기사통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
+  downloadFile(csv, `장비 공급사통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
 }
 
 export function exportCompaniesToCSV(companies: ExtendedCompanyStatistics[]): void {
   const headers = [
-    '발주처ID',
-    '발주처명',
+    '설치 협력사ID',
+    '설치 협력사명',
     '사업자번호',
     '상태',
     '총배차',
@@ -106,13 +106,13 @@ export function exportCompaniesToCSV(companies: ExtendedCompanyStatistics[]): vo
   ]);
 
   const csv = arrayToCSV(headers, rows);
-  downloadFile(csv, `발주처통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
+  downloadFile(csv, `설치 협력사통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
 }
 
 export function exportScopedDriversToCSV(drivers: ScopedDriverStatistics[]): void {
   const headers = [
-    '기사ID',
-    '기사명',
+    '장비 공급사ID',
+    '장비 공급사명',
     '연락처',
     '등급',
     '이용배차',
@@ -145,21 +145,21 @@ export function exportScopedDriversToCSV(drivers: ScopedDriverStatistics[]): voi
   ]);
 
   const csv = arrayToCSV(headers, rows);
-  downloadFile(csv, `이용기사통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
+  downloadFile(csv, `이용_장비공급사_통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
 }
 
 export function exportDashboardToCSV(stats: DashboardStatistics): void {
   const summaryHeaders = ['항목', '값'];
   const summaryRows = [
     ['총 배차', String(stats.totalDispatches)],
-    ['총 기사', String(stats.totalDrivers)],
-    ['총 발주처', String(stats.totalCompanies)],
+    ['총 장비 공급사', String(stats.totalDrivers)],
+    ['총 설치 협력사', String(stats.totalCompanies)],
     ['완료율(%)', String(stats.completionRate)],
     ['오늘 배차', String(stats.todayDispatches)],
     ['오늘 완료', String(stats.todayCompleted)],
     ['오늘 취소', String(stats.todayCancelled)],
-    ['승인대기 기사', String(stats.pendingDrivers)],
-    ['승인대기 발주처', String(stats.pendingCompanies)],
+    ['승인대기 장비 공급사', String(stats.pendingDrivers)],
+    ['승인대기 설치 협력사', String(stats.pendingCompanies)],
   ];
 
   let csv = '=== 대시보드 요약 ===\n';

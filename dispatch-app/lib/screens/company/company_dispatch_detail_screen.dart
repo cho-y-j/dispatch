@@ -75,7 +75,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
     });
     try {
       if (requestFresh) {
-        // 기사에게 위치 요청 FCM 전송 후 5초 대기
+        // 장비 공급사에게 위치 요청 FCM 전송 후 5초 대기
         await _apiService.requestEta(widget.dispatchId);
         if (mounted) setState(() => _etaRequesting = false);
         await Future.delayed(const Duration(seconds: 5));
@@ -123,7 +123,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                     Expanded(
                       child: _etaLoading
                           ? Text(
-                              _etaRequesting ? '기사에게 위치 요청 중...' : '도착 예정 시간 계산 중...',
+                              _etaRequesting ? '장비 공급사에게 위치 요청 중...' : '도착 예정 시간 계산 중...',
                               style: const TextStyle(fontSize: 15, color: Colors.grey),
                             )
                           : _etaMinutes != null
@@ -164,7 +164,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '기사 위치 확인됨',
+                                        '장비 공급사 위치 확인됨',
                                         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.blue.shade700),
                                       ),
                                       if (_etaUpdatedAt != null)
@@ -468,7 +468,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
               ),
             ),
 
-          // 기사 정보 (매칭된 경우)
+          // 장비 공급사 정보 (매칭된 경우)
           if (_dispatch!['driverName'] != null) ...[
             const SizedBox(height: 16),
             Card(
@@ -481,7 +481,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          '배정된 기사',
+                          '배정된 장비 공급사',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -522,7 +522,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                       ],
                     ),
                     const Divider(),
-                    _InfoRow(icon: Icons.person, label: '기사명', value: _dispatch!['driverName']),
+                    _InfoRow(icon: Icons.person, label: '장비 공급사명', value: _dispatch!['driverName']),
                     if (_dispatch!['driverPhone'] != null)
                       _InfoRow(icon: Icons.phone, label: '연락처', value: _dispatch!['driverPhone']),
                     if (_dispatch!['driverRating'] != null)
@@ -586,7 +586,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
               child: const Text('배차 취소'),
             ),
 
-          // 현장 사진 + 서명 버튼 (작업 완료 후, 발주처 서명 전)
+          // 현장 사진 + 서명 버튼 (작업 완료 후, 설치 협력사 서명 전)
           if (matchStatus == 'COMPLETED') ...[
             _CompanyPhotoSection(
               dispatch: _dispatch!,
@@ -596,7 +596,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
             ElevatedButton.icon(
               onPressed: _showSignDialog,
               icon: const Icon(Icons.edit),
-              label: const Text('발주처 확인/서명'),
+              label: const Text('설치 협력사 확인/서명'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.orange[600],
                 foregroundColor: Colors.white,
@@ -622,7 +622,7 @@ class _CompanyDispatchDetailScreenState extends State<CompanyDispatchDetailScree
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                child: const Text('기사 평가하기'),
+                child: const Text('장비 공급사 평가하기'),
               ),
             ],
           ],
@@ -650,7 +650,7 @@ class _StatusCard extends StatelessWidget {
         color = Colors.blue;
         icon = Icons.hourglass_empty;
         text = '대기 중';
-        description = '기사 배정을 기다리고 있습니다';
+        description = '장비 공급사 배정을 기다리고 있습니다';
         break;
       case 'MATCHED':
         color = Colors.orange;
@@ -724,11 +724,11 @@ class _StatusCard extends StatelessWidget {
   String _getMatchStatusDescription(String? matchStatus) {
     switch (matchStatus) {
       case 'ACCEPTED':
-        return '기사가 배차를 수락했습니다';
+        return '장비 공급사가 배차를 수락했습니다';
       case 'EN_ROUTE':
-        return '기사가 현장으로 이동 중입니다';
+        return '장비 공급사가 현장으로 이동 중입니다';
       case 'ARRIVED':
-        return '기사가 현장에 도착했습니다';
+        return '장비 공급사가 현장에 도착했습니다';
       case 'WORKING':
         return '작업이 진행 중입니다';
       case 'COMPLETED':
@@ -846,12 +846,12 @@ class _RatingDialogState extends State<_RatingDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(_isEdit ? '평가 수정' : '기사 평가'),
+      title: Text(_isEdit ? '평가 수정' : '장비 공급사 평가'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('기사의 서비스를 평가해주세요'),
+            const Text('장비 공급사의 서비스를 평가해주세요'),
             const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1246,7 +1246,7 @@ class _DriverDocumentsSheetState extends State<_DriverDocumentsSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${widget.driverName} 기사 서류',
+                          '${widget.driverName} 장비 공급사 서류',
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -1468,7 +1468,7 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('발주처 최종 서명'),
+      title: const Text('설치 협력사 최종 서명'),
       content: SizedBox(
         width: MediaQuery.of(context).size.width * 0.9,
         child: SingleChildScrollView(
@@ -1498,7 +1498,7 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
                     if (widget.dispatch['driverName'] != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        '기사: ${widget.dispatch['driverName']}',
+                        '장비 공급사: ${widget.dispatch['driverName']}',
                         style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                       ),
                     ],
@@ -1853,7 +1853,7 @@ class _SignaturePainter extends CustomPainter {
   bool shouldRepaint(_SignaturePainter oldDelegate) => true;
 }
 
-// 현장 사진 섹션 (발주처 COMPLETED 상태)
+// 현장 사진 섹션 (설치 협력사 COMPLETED 상태)
 class _CompanyPhotoSection extends StatefulWidget {
   final Map<String, dynamic> dispatch;
   final VoidCallback onRefresh;

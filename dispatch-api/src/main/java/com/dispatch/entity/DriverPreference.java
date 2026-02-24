@@ -35,7 +35,7 @@ public class DriverPreference {
     @Builder.Default
     private Integer maxDistanceKm = 50;
 
-    // 기준 위치 (기사가 설정한 출발 위치)
+    // 기준 위치 (장비 공급사가 설정한 출발 위치)
     @Column(name = "base_latitude")
     private Double baseLatitude;
 

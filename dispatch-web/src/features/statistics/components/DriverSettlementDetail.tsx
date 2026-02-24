@@ -75,7 +75,7 @@ export function DriverSettlementDetail({ userType = 'ADMIN', onClose }: DriverSe
       setStats(data);
     } catch (err) {
       console.error('Failed to load driver settlement detail:', err);
-      setError('기사 정산 상세를 불러오는데 실패했습니다.');
+      setError('장비 공급사 정산 상세를 불러오는데 실패했습니다.');
     } finally {
       setLoading(false);
     }
@@ -104,7 +104,7 @@ export function DriverSettlementDetail({ userType = 'ADMIN', onClose }: DriverSe
       return;
     }
 
-    const headers = ['작업일', '발주처', '현장주소', '장비유형', '상태', '금액', '완료시간'];
+    const headers = ['작업일', '설치 협력사', '현장주소', '장비유형', '상태', '금액', '완료시간'];
     const rows = stats.dispatches.map((d) => [
       d.workDate,
       d.companyName,
@@ -177,7 +177,7 @@ export function DriverSettlementDetail({ userType = 'ADMIN', onClose }: DriverSe
                 </button>
               )}
               <div>
-                <h1 className="text-xl font-bold text-gray-900">기사 정산 상세</h1>
+                <h1 className="text-xl font-bold text-gray-900">장비 공급사 정산 상세</h1>
                 <p className="text-sm text-gray-500">
                   {startDate && endDate
                     ? `${startDate} ~ ${endDate}`
@@ -197,7 +197,7 @@ export function DriverSettlementDetail({ userType = 'ADMIN', onClose }: DriverSe
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-        {/* 기사 정보 카드 */}
+        {/* 장비 공급사 정보 카드 */}
         <div className="bg-white rounded-xl shadow-sm border p-6">
           <div className="flex items-start gap-4">
             <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
@@ -264,7 +264,7 @@ export function DriverSettlementDetail({ userType = 'ADMIN', onClose }: DriverSe
           </div>
         </div>
 
-        {/* 탭 (Admin: 발주처별 / 배차 목록) */}
+        {/* 탭 (Admin: 설치 협력사별 / 배차 목록) */}
         {isAdmin && stats.companyBreakdown && stats.companyBreakdown.length > 0 && (
           <div className="flex border-b">
             <button
@@ -285,19 +285,19 @@ export function DriverSettlementDetail({ userType = 'ADMIN', onClose }: DriverSe
                   : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
-              발주처별 ({stats.companyBreakdown.length})
+              설치 협력사별 ({stats.companyBreakdown.length})
             </button>
           </div>
         )}
 
-        {/* 발주처별 Breakdown (Admin Only) */}
+        {/* 설치 협력사별 Breakdown (Admin Only) */}
         {isAdmin && activeTab === 'breakdown' && stats.companyBreakdown && (
           <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
             <table className="w-full">
               <thead className="bg-gray-50 border-b">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    발주처
+                    설치 협력사
                   </th>
                   <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">
                     배차

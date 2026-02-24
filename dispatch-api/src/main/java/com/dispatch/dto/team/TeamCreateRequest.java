@@ -17,6 +17,6 @@ public class TeamCreateRequest {
 
     private String description;
 
-    // HEAD_OFFICE/ADMIN이 특정 발주처에 팀 생성 시 사용
+    // HEAD_OFFICE/ADMIN이 특정 설치 협력사에 팀 생성 시 사용
     private Long companyId;
 }

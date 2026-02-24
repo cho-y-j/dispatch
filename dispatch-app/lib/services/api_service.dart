@@ -102,7 +102,7 @@ class ApiService {
     });
   }
 
-  // 발주처 등록
+  // 설치 협력사 등록
   Future<Response> registerCompany({
     required String name,
     required String businessNumber,
@@ -147,7 +147,7 @@ class ApiService {
     });
   }
 
-  // 기사
+  // 장비 공급사
   Future<Response> registerDriver({
     required String businessRegNumber,
     required String driverLicenseNumber,
@@ -329,7 +329,7 @@ class ApiService {
     return _dio.get('/work-codes/lookup/$code');
   }
 
-  // 발주처용 배차 등록
+  // 설치 협력사용 배차 등록
   Future<Response> createDispatch({
     required String siteAddress,
     String? siteDetail,
@@ -366,17 +366,17 @@ class ApiService {
     });
   }
 
-  // 지정 배차용 기사 목록 조회
+  // 지정 배차용 장비 공급사 목록 조회
   Future<Response> getAvailableDrivers() {
     return _dio.get('/drivers/available');
   }
 
-  // 지정배차용 승인된 기사 목록 (웹과 동일)
+  // 지정배차용 승인된 장비 공급사 목록 (웹과 동일)
   Future<Response> getApprovedDriversForDispatch() {
     return _dio.get('/dispatches/approved-drivers');
   }
 
-  // 발주처용 배차 목록
+  // 설치 협력사용 배차 목록
   Future<Response> getCompanyDispatches() {
     return _dio.get('/dispatches/company/history');
   }
@@ -386,7 +386,7 @@ class ApiService {
     return _dio.post('/dispatches/$id/cancel');
   }
 
-  // 기사 평가
+  // 장비 공급사 평가
   Future<Response> rateDriver(int dispatchId, int rating, String? comment) {
     return _dio.post('/dispatches/$dispatchId/rating', data: {
       'rating': rating,
@@ -412,12 +412,12 @@ class ApiService {
     return _dio.get('/dispatches/$dispatchId/rating');
   }
 
-  // 기사 평가 목록
+  // 장비 공급사 평가 목록
   Future<Response> getDriverRatings(int driverId) {
     return _dio.get('/drivers/$driverId/ratings');
   }
 
-  // 기사 평가 요약
+  // 장비 공급사 평가 요약
   Future<Response> getDriverRatingSummary(int driverId, {int? companyId}) {
     return _dio.get('/drivers/$driverId/rating-summary', queryParameters: {
       if (companyId != null) 'companyId': companyId,
@@ -429,12 +429,12 @@ class ApiService {
     return _dio.get('/ratings/my-given');
   }
 
-  // 내 평가 목록 (기사 본인)
+  // 내 평가 목록 (장비 공급사 본인)
   Future<Response> getMyRatings() {
     return _dio.get('/drivers/me/ratings');
   }
 
-  // 내 평가 요약 (기사 본인)
+  // 내 평가 요약 (장비 공급사 본인)
   Future<Response> getMyRatingSummary() {
     return _dio.get('/drivers/me/rating-summary');
   }
@@ -464,7 +464,7 @@ class ApiService {
     return _dio.get('/drivers/statistics');
   }
 
-  // 발주처 통계
+  // 설치 협력사 통계
   Future<Response> getCompanyStatistics() {
     return _dio.get('/companies/statistics');
   }
@@ -673,7 +673,7 @@ class ApiService {
     );
   }
 
-  // 기사 정보 업데이트 (사업자 정보 포함)
+  // 장비 공급사 정보 업데이트 (사업자 정보 포함)
   Future<Response> updateDriverInfo({
     String? businessRegistrationNumber,
     String? businessName,
@@ -718,12 +718,12 @@ class ApiService {
     return _dio.get('/drivers/verifications');
   }
 
-  // 발주처용: 특정 기사의 검증 요약 조회
+  // 설치 협력사용: 특정 장비 공급사의 검증 요약 조회
   Future<Response> getDriverVerificationSummary(int driverId) {
     return _dio.get('/admin/verifications/drivers/$driverId');
   }
 
-  // 발주처용: 특정 기사의 검증 이력 조회
+  // 설치 협력사용: 특정 장비 공급사의 검증 이력 조회
   Future<Response> getDriverVerificationHistory(int driverId) {
     return _dio.get('/admin/verifications/drivers/$driverId/history');
   }
@@ -952,7 +952,7 @@ class ApiService {
     });
   }
 
-  // ========== 기사 내 팀원 ==========
+  // ========== 장비 공급사 내 팀원 ==========
   Future<Response> getMyTeam() {
     return _dio.get('/drivers/my-team');
   }

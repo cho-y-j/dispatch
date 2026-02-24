@@ -86,7 +86,7 @@ public class PdfGenerationService {
             header.addCell(infoCell);
             doc.add(header);
 
-            // 배차 정보 + 장비/기사 정보 (2열 나란히)
+            // 배차 정보 + 장비/장비 공급사 정보 (2열 나란히)
             Table twoCol = new Table(UnitValue.createPercentArray(new float[]{1, 1})).useAllAvailableWidth().setMarginBottom(6);
 
             // 좌: 배차 정보
@@ -102,11 +102,11 @@ public class PdfGenerationService {
             leftCol.add(dispatchTable);
             twoCol.addCell(leftCol);
 
-            // 우: 장비/기사 정보
+            // 우: 장비/장비 공급사 정보
             Cell rightCol = new Cell().setBorder(Border.NO_BORDER).setPaddingLeft(5);
-            rightCol.add(sectionTitle("장비 / 기사", font));
+            rightCol.add(sectionTitle("장비 / 장비 공급사", font));
             Table equipTable = new Table(UnitValue.createPercentArray(new float[]{1, 2})).useAllAvailableWidth();
-            addRow(equipTable, font, "기사명", executor.getName());
+            addRow(equipTable, font, "장비 공급사명", executor.getName());
             addRow(equipTable, font, "연락처", executor.getPhone());
             addRow(equipTable, font, "장비", equipment.getType().getDisplayName());
             addRow(equipTable, font, "차량번호", equipment.getVehicleNumber());
@@ -154,9 +154,9 @@ public class PdfGenerationService {
             addWorkPhotos(photoCell, font, match);
             bottomTable.addCell(photoCell);
 
-            // 우: 발주처 서명
+            // 우: 설치 협력사 서명
             Cell signCell = new Cell().setBorder(new SolidBorder(BORDER_COLOR, 0.5f)).setPadding(5);
-            signCell.add(new Paragraph("발주처 확인").setFont(font).setFontSize(FONT_M).setBold().setTextAlignment(TextAlignment.CENTER).setMarginBottom(3));
+            signCell.add(new Paragraph("설치 협력사 확인").setFont(font).setFontSize(FONT_M).setBold().setTextAlignment(TextAlignment.CENTER).setMarginBottom(3));
             if (match.getCompanySignature() != null && !match.getCompanySignature().isEmpty()) {
                 try {
                     String sigData = match.getCompanySignature().replace("data:image/png;base64,", "");

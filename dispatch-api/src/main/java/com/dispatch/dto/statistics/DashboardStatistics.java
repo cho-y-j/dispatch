@@ -30,7 +30,7 @@ public class DashboardStatistics {
     // 기간별 배차 (최근 7일/30일)
     private List<DailyStats> dailyStats;
 
-    // 기사 승인 대기
+    // 장비 공급사 승인 대기
     private Long pendingDrivers;
 
     // 업체 승인 대기

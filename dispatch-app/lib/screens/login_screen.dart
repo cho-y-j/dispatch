@@ -121,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Expanded(
                       child: _RoleCard(
                         icon: Icons.person,
-                        title: '기사',
+                        title: '장비 공급사',
                         subtitle: '배차를 수락하고\n작업을 수행합니다',
                         color: Colors.blue,
                         onTap: () {
@@ -136,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Expanded(
                       child: _RoleCard(
                         icon: Icons.business,
-                        title: '발주처',
+                        title: '설치 협력사',
                         subtitle: '배차를 등록하고\n관리합니다',
                         color: Colors.orange,
                         onTap: () {

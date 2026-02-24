@@ -296,7 +296,7 @@ export default function DriverAvailableDispatchesPage() {
                   )}
                   {dispatch.companyName && (
                     <div>
-                      <p className="text-xs text-gray-500 mb-0.5">발주처</p>
+                      <p className="text-xs text-gray-500 mb-0.5">설치 협력사</p>
                       <p className="text-sm text-gray-700">{dispatch.companyName}</p>
                     </div>
                   )}

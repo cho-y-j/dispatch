@@ -119,7 +119,7 @@ public class StatisticsService {
     }
 
     /**
-     * 기사별 통계
+     * 장비 공급사별 통계
      */
     @Transactional(readOnly = true)
     public List<DriverStatistics> getDriverStatistics() {
@@ -129,27 +129,27 @@ public class StatisticsService {
     }
 
     /**
-     * 특정 기사 통계
+     * 특정 장비 공급사 통계
      */
     @Transactional(readOnly = true)
     public DriverStatistics getDriverStatistics(Long driverId) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new RuntimeException("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> new RuntimeException("장비 공급사를 찾을 수 없습니다"));
         return buildDriverStatistics(driver);
     }
 
     /**
-     * 기사 본인 통계 (userId로 조회)
+     * 장비 공급사 본인 통계 (userId로 조회)
      */
     @Transactional(readOnly = true)
     public DriverStatistics getMyDriverStatistics(Long userId) {
         Driver driver = driverRepository.findByUserId(userId)
-                .orElseThrow(() -> new RuntimeException("기사 정보를 찾을 수 없습니다"));
+                .orElseThrow(() -> new RuntimeException("장비 공급사 정보를 찾을 수 없습니다"));
         return buildDriverStatistics(driver);
     }
 
     /**
-     * 발주처별 통계
+     * 설치 협력사별 통계
      */
     @Transactional(readOnly = true)
     public List<CompanyStatistics> getCompanyStatistics() {
@@ -159,17 +159,17 @@ public class StatisticsService {
     }
 
     /**
-     * 특정 발주처 통계
+     * 특정 설치 협력사 통계
      */
     @Transactional(readOnly = true)
     public CompanyStatistics getCompanyStatistics(Long companyId) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> new RuntimeException("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> new RuntimeException("설치 협력사를 찾을 수 없습니다"));
         return buildCompanyStatistics(company);
     }
 
     /**
-     * 내 발주처 통계 (userId로 조회)
+     * 내 설치 협력사 통계 (userId로 조회)
      */
     @Transactional(readOnly = true)
     public CompanyStatistics getMyCompanyStatistics(Long userId) {
@@ -207,12 +207,12 @@ public class StatisticsService {
     }
 
     /**
-     * 기사 배차 내역
+     * 장비 공급사 배차 내역
      */
     @Transactional(readOnly = true)
     public List<DispatchHistoryItem> getDriverDispatchHistory(Long driverId) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new RuntimeException("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> new RuntimeException("장비 공급사를 찾을 수 없습니다"));
 
         List<DispatchMatch> matches = dispatchMatchRepository.findByExecutorId(driver.getUser().getId());
 
@@ -240,12 +240,12 @@ public class StatisticsService {
     }
 
     /**
-     * 발주처 배차 내역
+     * 설치 협력사 배차 내역
      */
     @Transactional(readOnly = true)
     public List<DispatchHistoryItem> getCompanyDispatchHistory(Long companyId) {
         companyRepository.findById(companyId)
-                .orElseThrow(() -> new RuntimeException("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> new RuntimeException("설치 협력사를 찾을 수 없습니다"));
 
         List<DispatchRequest> dispatches = dispatchRequestRepository.findByCompanyId(companyId);
 

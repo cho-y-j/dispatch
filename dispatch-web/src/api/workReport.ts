@@ -7,13 +7,13 @@ export const getWorkReport = async (dispatchId: number): Promise<ApiResponse<Wor
   return response.data;
 };
 
-// 발주처 - 자사 작업 확인서 목록
+// 설치 협력사 - 자사 작업 확인서 목록
 export const getCompanyWorkReports = async (): Promise<ApiResponse<WorkReport[]>> => {
   const response = await client.get('/dispatches/company/work-reports');
   return response.data;
 };
 
-// 발주처 최종 서명
+// 설치 협력사 최종 서명
 export interface CompanySignatureRequest {
   signature: string;    // 필수
   clientName: string;   // 필수

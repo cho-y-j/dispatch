@@ -25,7 +25,7 @@ class _DispatchListScreenState extends State<DispatchListScreen> {
   // 게이트 상태
   bool _gateLoading = true;
   int _equipmentCount = 0;
-  bool _hasDriver = false; // 기사 등록(서류 제출) 여부
+  bool _hasDriver = false; // 장비 공급사 등록(서류 제출) 여부
   bool _hasLicense = false; // 운전면허 제출 여부
 
   @override

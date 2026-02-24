@@ -17,7 +17,7 @@ public class LocationCleanupService {
     private final DriverRepository driverRepository;
 
     /**
-     * 매일 새벽 3시: 30일 이상 위치 미갱신 기사의 위치정보 파기
+     * 매일 새벽 3시: 30일 이상 위치 미갱신 장비 공급사의 위치정보 파기
      * (위치정보법 제24조 - 위치정보 파기 의무)
      */
     @Scheduled(cron = "0 0 3 * * *")

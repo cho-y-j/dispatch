@@ -43,11 +43,11 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
           MaterialPageRoute(builder: (_) => const CompanyHomeScreen()),
         );
       } else {
-        // 발주처 계정이 아닌 경우
+        // 설치 협력사 계정이 아닌 경우
         await authProvider.logout();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('발주처 계정이 아닙니다. 기사 로그인을 이용해주세요.')),
+            const SnackBar(content: Text('설치 협력사 계정이 아닙니다. 장비 공급사 로그인을 이용해주세요.')),
           );
         }
       }
@@ -72,7 +72,7 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
                   );
                 },
               ),
-        title: Text(AppConfig.isSk ? 'SK쉴더스 로그인' : '발주처 로그인'),
+        title: Text(AppConfig.isSk ? 'SK쉴더스 로그인' : '설치 협력사 로그인'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -91,7 +91,7 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  AppConfig.isSk ? 'SK쉴더스 로그인' : '발주처 로그인',
+                  AppConfig.isSk ? 'SK쉴더스 로그인' : '설치 협력사 로그인',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 24,
@@ -195,7 +195,7 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
                       MaterialPageRoute(builder: (_) => const CompanyRegisterScreen()),
                     );
                   },
-                  child: Text(AppConfig.isSk ? '계정이 없으신가요? 회사 등록' : '계정이 없으신가요? 발주처 등록'),
+                  child: Text(AppConfig.isSk ? '계정이 없으신가요? 회사 등록' : '계정이 없으신가요? 설치 협력사 등록'),
                 ),
               ],
             ),

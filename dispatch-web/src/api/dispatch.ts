@@ -31,19 +31,19 @@ export const getDispatchByWorkCodeId = async (workCodeId: number): Promise<ApiRe
   return response.data;
 };
 
-// 지정 배차용 기사 목록 조회 (레거시)
+// 지정 배차용 장비 공급사 목록 조회 (레거시)
 export const getAvailableDrivers = async (): Promise<ApiResponse<Driver[]>> => {
   const response = await client.get('/drivers/available');
   return response.data;
 };
 
-// 지정배차용 승인된 기사 목록
+// 지정배차용 승인된 장비 공급사 목록
 export const getApprovedDriversForDispatch = async (): Promise<ApiResponse<Driver[]>> => {
   const response = await client.get('/dispatches/approved-drivers');
   return response.data;
 };
 
-// 지정 배차용 기사 검색
+// 지정 배차용 장비 공급사 검색
 export const searchDrivers = async (keyword: string): Promise<ApiResponse<DriverSearchResult[]>> => {
   const response = await client.get('/drivers/search', { params: { keyword } });
   return response.data;

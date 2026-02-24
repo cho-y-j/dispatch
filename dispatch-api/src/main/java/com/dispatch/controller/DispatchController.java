@@ -39,7 +39,7 @@ public class DispatchController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY', 'HEAD_OFFICE', 'DRIVER')")
-    @Operation(summary = "배차 등록", description = "새로운 배차를 등록합니다 (직원/관리자/발주처/기사)")
+    @Operation(summary = "배차 등록", description = "새로운 배차를 등록합니다 (직원/관리자/설치 협력사/장비 공급사)")
     public ResponseEntity<ApiResponse<DispatchResponse>> createDispatch(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody DispatchCreateRequest request) {
@@ -70,18 +70,18 @@ public class DispatchController {
 
     @GetMapping("/company/history")
     @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'HEAD_OFFICE')")
-    @Operation(summary = "발주처 배차 목록", description = "소속 발주처의 배차 목록을 조회합니다")
+    @Operation(summary = "설치 협력사 배차 목록", description = "소속 설치 협력사의 배차 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<DispatchResponse>>> getCompanyDispatches(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         List<DispatchResponse> dispatches = dispatchService.getMyDispatches(userDetails.getUserId());
         return ResponseEntity.ok(ApiResponse.success(dispatches));
     }
 
-    // ========== 기사용 API ==========
+    // ========== 장비 공급사용 API ==========
 
     @GetMapping("/available")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "가용 배차 목록", description = "수락 가능한 배차 목록을 조회합니다 (기사)")
+    @Operation(summary = "가용 배차 목록", description = "수락 가능한 배차 목록을 조회합니다 (장비 공급사)")
     public ResponseEntity<ApiResponse<List<DispatchResponse>>> getAvailableDispatches(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @RequestParam(required = false) Double latitude,
@@ -95,7 +95,7 @@ public class DispatchController {
 
     @PostMapping("/{id}/accept")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "배차 수락", description = "배차를 수락합니다 (기사)")
+    @Operation(summary = "배차 수락", description = "배차를 수락합니다 (장비 공급사)")
     public ResponseEntity<ApiResponse<DispatchResponse>> acceptDispatch(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
@@ -106,7 +106,7 @@ public class DispatchController {
 
     @PostMapping("/{id}/depart")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "출발", description = "현장으로 출발 처리합니다 (기사)")
+    @Operation(summary = "출발", description = "현장으로 출발 처리합니다 (장비 공급사)")
     public ResponseEntity<ApiResponse<DispatchResponse>> departForSite(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
@@ -117,7 +117,7 @@ public class DispatchController {
 
     @PostMapping("/{id}/arrive")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "현장 도착", description = "현장 도착 처리합니다 (기사)")
+    @Operation(summary = "현장 도착", description = "현장 도착 처리합니다 (장비 공급사)")
     public ResponseEntity<ApiResponse<DispatchResponse>> arriveAtSite(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
@@ -128,7 +128,7 @@ public class DispatchController {
 
     @PostMapping("/{id}/start-work")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "작업 시작", description = "작업 시작 처리합니다 (기사)")
+    @Operation(summary = "작업 시작", description = "작업 시작 처리합니다 (장비 공급사)")
     public ResponseEntity<ApiResponse<DispatchResponse>> startWork(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
@@ -139,7 +139,7 @@ public class DispatchController {
 
     @PostMapping("/{id}/complete")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "작업 완료", description = "작업 완료 처리합니다 (기사)")
+    @Operation(summary = "작업 완료", description = "작업 완료 처리합니다 (장비 공급사)")
     public ResponseEntity<ApiResponse<DispatchResponse>> completeWork(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
@@ -150,7 +150,7 @@ public class DispatchController {
 
     @PostMapping("/{id}/sign/driver")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "기사 서명", description = "작업 확인서에 기사 서명을 합니다")
+    @Operation(summary = "장비 공급사 서명", description = "작업 확인서에 장비 공급사 서명을 합니다")
     public ResponseEntity<ApiResponse<DispatchResponse>> signByDriver(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id,
@@ -189,7 +189,7 @@ public class DispatchController {
 
     @GetMapping("/driver/history")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "기사 배차 이력", description = "기사의 배차 이력을 조회합니다")
+    @Operation(summary = "장비 공급사 배차 이력", description = "장비 공급사의 배차 이력을 조회합니다")
     public ResponseEntity<ApiResponse<List<DispatchResponse>>> getDriverDispatches(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 
@@ -212,7 +212,7 @@ public class DispatchController {
 
     @PostMapping("/{id}/eta")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "ETA 업데이트", description = "기사 현재 위치를 전송하고 도착 예정 시간을 갱신합니다")
+    @Operation(summary = "ETA 업데이트", description = "장비 공급사 현재 위치를 전송하고 도착 예정 시간을 갱신합니다")
     public ResponseEntity<ApiResponse<EtaResponse>> updateEta(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id,
@@ -231,17 +231,17 @@ public class DispatchController {
 
     @PostMapping("/{id}/eta/request")
     @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'ADMIN', 'HEAD_OFFICE')")
-    @Operation(summary = "기사 위치 요청", description = "기사에게 현재 위치 전송을 요청합니다 (FCM)")
+    @Operation(summary = "장비 공급사 위치 요청", description = "장비 공급사에게 현재 위치 전송을 요청합니다 (FCM)")
     public ResponseEntity<ApiResponse<Void>> requestEta(@PathVariable Long id) {
         dispatchService.requestDriverLocation(id);
         return ResponseEntity.ok(ApiResponse.success("위치 요청을 전송했습니다", null));
     }
 
-    // ========== 발주처 서명/확인 API ==========
+    // ========== 설치 협력사 서명/확인 API ==========
 
     @PostMapping("/{id}/sign/company")
     @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'ADMIN', 'HEAD_OFFICE')")
-    @Operation(summary = "발주처 최종 서명", description = "작업 완료 후 발주처가 최종 서명합니다. 서명 시 PDF가 자동 생성됩니다.")
+    @Operation(summary = "설치 협력사 최종 서명", description = "작업 완료 후 설치 협력사가 최종 서명합니다. 서명 시 PDF가 자동 생성됩니다.")
     public ResponseEntity<ApiResponse<DispatchResponse>> signByCompany(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id,
@@ -263,11 +263,11 @@ public class DispatchController {
         return ResponseEntity.ok(ApiResponse.success("작업 내용이 수정되었습니다", response));
     }
 
-    // ========== 기사 목록 (지정배차용) ==========
+    // ========== 장비 공급사 목록 (지정배차용) ==========
 
     @GetMapping("/approved-drivers")
     @PreAuthorize("hasAnyRole('STAFF', 'ADMIN', 'COMPANY', 'HEAD_OFFICE')")
-    @Operation(summary = "승인된 기사 목록", description = "지정배차를 위한 승인된 기사 목록을 조회합니다 (자주 작업한 기사 우선)")
+    @Operation(summary = "승인된 장비 공급사 목록", description = "지정배차를 위한 승인된 장비 공급사 목록을 조회합니다 (자주 작업한 장비 공급사 우선)")
     public ResponseEntity<ApiResponse<List<DriverResponse>>> getApprovedDrivers(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         Long companyId = userDetails.getUser().getCompany() != null
@@ -313,7 +313,7 @@ public class DispatchController {
 
     @GetMapping("/company/work-reports")
     @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'HEAD_OFFICE')")
-    @Operation(summary = "발주처 작업 확인서 목록", description = "발주처의 완료된 작업 확인서 목록을 조회합니다")
+    @Operation(summary = "설치 협력사 작업 확인서 목록", description = "설치 협력사의 완료된 작업 확인서 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<WorkReportResponse>>> getCompanyWorkReports(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 

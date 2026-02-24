@@ -49,10 +49,10 @@ public class DriverService {
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
         if (user.getRole() != User.UserRole.DRIVER) {
-            throw CustomException.badRequest("기사 역할의 사용자만 등록할 수 있습니다");
+            throw CustomException.badRequest("장비 공급사 역할의 사용자만 등록할 수 있습니다");
         }
 
-        // 기존 기사 정보가 있으면 업데이트, 없으면 새로 생성
+        // 기존 장비 공급사 정보가 있으면 업데이트, 없으면 새로 생성
         Driver driver = driverRepository.findByUserId(userId).orElse(null);
         boolean isUpdate = driver != null;
 
@@ -101,12 +101,12 @@ public class DriverService {
         }
 
         if (isUpdate) {
-            // 기존 기사 정보 업데이트
+            // 기존 장비 공급사 정보 업데이트
             driver.setDriverLicenseNumber(request.getDriverLicenseNumber());
             driver.setVerificationMessage(verificationMessage);
             log.info("Driver updated: userId={}, driverId={}", userId, driver.getId());
         } else {
-            // 기사 정보 생성
+            // 장비 공급사 정보 생성
             driver = Driver.builder()
                     .user(user)
                     .driverLicenseNumber(request.getDriverLicenseNumber())
@@ -276,7 +276,7 @@ public class DriverService {
     public List<DriverResponse> getApprovedDriversForCompany(Long companyId) {
         List<Driver> drivers = driverRepository.findByVerificationStatus(Driver.VerificationStatus.VERIFIED);
 
-        // 회사별 기사 작업 횟수 조회
+        // 회사별 장비 공급사 작업 횟수 조회
         Map<Long, Long> workCountMap = new HashMap<>();
         if (companyId != null) {
             List<Object[]> counts = dispatchMatchRepository.countCompletedByCompanyGroupByDriverGroup(companyId);
@@ -307,11 +307,11 @@ public class DriverService {
     @Transactional
     public DriverResponse approveDriver(Long driverId, Long adminId) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
-        // 이미 승인된 기사 중복 승인 방지
+        // 이미 승인된 장비 공급사 중복 승인 방지
         if (driver.getVerificationStatus() == Driver.VerificationStatus.VERIFIED) {
-            throw CustomException.badRequest("이미 승인된 기사입니다");
+            throw CustomException.badRequest("이미 승인된 장비 공급사입니다");
         }
 
         driver.setVerificationStatus(Driver.VerificationStatus.VERIFIED);
@@ -345,11 +345,11 @@ public class DriverService {
     @Transactional
     public DriverResponse rejectDriver(Long driverId, String reason) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
-        // 이미 거절된 기사 중복 방지
+        // 이미 거절된 장비 공급사 중복 방지
         if (driver.getVerificationStatus() == Driver.VerificationStatus.REJECTED) {
-            throw CustomException.badRequest("이미 거절된 기사입니다");
+            throw CustomException.badRequest("이미 거절된 장비 공급사입니다");
         }
 
         driver.setVerificationStatus(Driver.VerificationStatus.REJECTED);
@@ -379,7 +379,7 @@ public class DriverService {
     @Transactional
     public DriverResponse updateDriverGrade(Long driverId, GradeUpdateRequest request, Long adminId) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
         Driver.DriverGrade previousGrade = driver.getGrade();
         Driver.DriverGrade newGrade = request.getGrade();
@@ -410,7 +410,7 @@ public class DriverService {
     }
 
     /**
-     * 관리자가 기사 계정 생성
+     * 관리자가 장비 공급사 계정 생성
      */
     @Transactional
     public DriverResponse createByAdmin(DriverCreateRequest request, Long adminId) {
@@ -486,7 +486,7 @@ public class DriverService {
 
     private Driver getDriverByUserId(Long userId) {
         return driverRepository.findByUserId(userId)
-                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다. 먼저 기사 등록을 해주세요."));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다. 먼저 장비 공급사 등록을 해주세요."));
     }
 
     private void updateVerificationStatus(Driver driver) {
@@ -506,7 +506,7 @@ public class DriverService {
     @Transactional(readOnly = true)
     public Long getUserIdByDriverId(Long driverId) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
         return driver.getUser().getId();
     }
 }

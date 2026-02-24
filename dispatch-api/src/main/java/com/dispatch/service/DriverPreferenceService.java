@@ -28,7 +28,7 @@ public class DriverPreferenceService {
     @Transactional(readOnly = true)
     public DriverPreferenceResponse getPreference(Long userId) {
         Driver driver = driverRepository.findByUserId(userId)
-                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
 
         DriverPreference preference = preferenceRepository.findByDriverId(driver.getId())
                 .orElse(null);
@@ -46,7 +46,7 @@ public class DriverPreferenceService {
     @Transactional
     public DriverPreferenceResponse updatePreference(Long userId, DriverPreferenceRequest request) {
         Driver driver = driverRepository.findByUserId(userId)
-                .orElseThrow(() -> CustomException.notFound("기사 정보를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
 
         DriverPreference preference = preferenceRepository.findByDriverId(driver.getId())
                 .orElse(DriverPreference.builder()
@@ -92,7 +92,7 @@ public class DriverPreferenceService {
     }
 
     /**
-     * 배차 조건에 맞는 기사인지 확인
+     * 배차 조건에 맞는 장비 공급사인지 확인
      */
     public boolean matchesDispatch(DriverPreference preference, String equipmentType,
                                    Double siteLat, Double siteLng, String siteAddress) {

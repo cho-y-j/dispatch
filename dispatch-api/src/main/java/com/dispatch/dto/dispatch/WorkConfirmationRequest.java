@@ -19,10 +19,10 @@ public class WorkConfirmationRequest {
     @NotNull(message = "작업 날짜는 필수입니다")
     private LocalDate workDate;
 
-    @NotBlank(message = "발주처명은 필수입니다")
+    @NotBlank(message = "설치 협력사명은 필수입니다")
     private String companyName;
 
-    @NotBlank(message = "기사명은 필수입니다")
+    @NotBlank(message = "장비 공급사명은 필수입니다")
     private String driverName;
 
     @NotBlank(message = "차량번호는 필수입니다")

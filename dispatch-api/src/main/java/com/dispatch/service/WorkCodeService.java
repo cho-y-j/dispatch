@@ -48,13 +48,13 @@ public class WorkCodeService {
         Company targetCompany = null;
         if (request.getTargetCompanyId() != null) {
             targetCompany = companyRepository.findById(request.getTargetCompanyId())
-                    .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                    .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
             // 파트너십 검증
             boolean hasPartnership = partnershipRepository.existsByHeadOfficeIdAndCompanyIdAndStatus(
                     headOffice.getId(), targetCompany.getId(), Partnership.PartnershipStatus.ACTIVE);
             if (!hasPartnership) {
-                throw CustomException.badRequest("해당 발주처와 계약 관계가 없습니다");
+                throw CustomException.badRequest("해당 설치 협력사와 계약 관계가 없습니다");
             }
         }
 

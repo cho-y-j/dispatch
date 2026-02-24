@@ -54,61 +54,61 @@ public class AdminController {
     private final DispatchRequestRepository dispatchRequestRepository;
     private final EquipmentService equipmentService;
 
-    // ==================== 기사 관리 ====================
+    // ==================== 장비 공급사 관리 ====================
 
     @GetMapping("/drivers")
-    @Operation(summary = "전체 기사 목록", description = "모든 기사 목록을 조회합니다")
+    @Operation(summary = "전체 장비 공급사 목록", description = "모든 장비 공급사 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<DriverResponse>>> getAllDrivers() {
         List<DriverResponse> drivers = driverService.getAllDrivers();
         return ResponseEntity.ok(ApiResponse.success(drivers));
     }
 
     @GetMapping("/drivers/approved")
-    @Operation(summary = "승인된 기사 목록", description = "승인된 기사 목록을 조회합니다")
+    @Operation(summary = "승인된 장비 공급사 목록", description = "승인된 장비 공급사 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<DriverResponse>>> getApprovedDrivers() {
         List<DriverResponse> drivers = driverService.getApprovedDrivers();
         return ResponseEntity.ok(ApiResponse.success(drivers));
     }
 
     @GetMapping("/drivers/pending")
-    @Operation(summary = "승인 대기 기사 목록", description = "승인 대기 중인 기사 목록을 조회합니다")
+    @Operation(summary = "승인 대기 장비 공급사 목록", description = "승인 대기 중인 장비 공급사 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<DriverResponse>>> getPendingDrivers() {
         List<DriverResponse> drivers = driverService.getPendingDrivers();
         return ResponseEntity.ok(ApiResponse.success(drivers));
     }
 
     @PostMapping("/drivers/{driverId}/approve")
-    @Operation(summary = "기사 승인", description = "기사 등록을 승인합니다")
+    @Operation(summary = "장비 공급사 승인", description = "장비 공급사 등록을 승인합니다")
     public ResponseEntity<ApiResponse<DriverResponse>> approveDriver(
             @PathVariable Long driverId,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 
         DriverResponse response = driverService.approveDriver(driverId, userDetails.getUserId());
-        return ResponseEntity.ok(ApiResponse.success("기사가 승인되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("장비 공급사가 승인되었습니다", response));
     }
 
     @PostMapping("/drivers/{driverId}/reject")
-    @Operation(summary = "기사 거절", description = "기사 등록을 거절합니다")
+    @Operation(summary = "장비 공급사 거절", description = "장비 공급사 등록을 거절합니다")
     public ResponseEntity<ApiResponse<DriverResponse>> rejectDriver(
             @PathVariable Long driverId,
             @RequestParam(required = false, defaultValue = "서류 검증에 실패했습니다") String reason) {
 
         DriverResponse response = driverService.rejectDriver(driverId, reason);
-        return ResponseEntity.ok(ApiResponse.success("기사가 거절되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("장비 공급사가 거절되었습니다", response));
     }
 
     @PostMapping("/drivers")
-    @Operation(summary = "기사 계정 생성", description = "관리자가 직접 기사 계정을 생성합니다")
+    @Operation(summary = "장비 공급사 계정 생성", description = "관리자가 직접 장비 공급사 계정을 생성합니다")
     public ResponseEntity<ApiResponse<DriverResponse>> createDriver(
             @Valid @RequestBody DriverCreateRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 
         DriverResponse response = driverService.createByAdmin(request, userDetails.getUserId());
-        return ResponseEntity.ok(ApiResponse.success("기사 계정이 생성되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("장비 공급사 계정이 생성되었습니다", response));
     }
 
     @PutMapping("/drivers/{driverId}/grade")
-    @Operation(summary = "기사 등급 변경", description = "기사의 등급을 변경합니다")
+    @Operation(summary = "장비 공급사 등급 변경", description = "장비 공급사의 등급을 변경합니다")
     public ResponseEntity<ApiResponse<DriverResponse>> updateDriverGrade(
             @PathVariable Long driverId,
             @Valid @RequestBody GradeUpdateRequest request,
@@ -118,10 +118,10 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success("등급이 변경되었습니다", response));
     }
 
-    // ==================== 기사 장비 관리 (어드민) ====================
+    // ==================== 장비 공급사 장비 관리 (어드민) ====================
 
     @PostMapping("/drivers/{driverId}/equipments")
-    @Operation(summary = "기사 장비 추가", description = "관리자가 기사의 장비를 추가합니다")
+    @Operation(summary = "장비 공급사 장비 추가", description = "관리자가 장비 공급사의 장비를 추가합니다")
     public ResponseEntity<ApiResponse<DriverResponse.EquipmentInfo>> addEquipmentForDriver(
             @PathVariable Long driverId,
             @RequestBody Map<String, Object> request) {
@@ -140,7 +140,7 @@ public class AdminController {
     }
 
     @DeleteMapping("/drivers/{driverId}/equipments/{equipmentId}")
-    @Operation(summary = "기사 장비 삭제", description = "관리자가 기사의 장비를 삭제합니다")
+    @Operation(summary = "장비 공급사 장비 삭제", description = "관리자가 장비 공급사의 장비를 삭제합니다")
     public ResponseEntity<ApiResponse<Void>> deleteEquipmentForDriver(
             @PathVariable Long driverId,
             @PathVariable Long equipmentId) {
@@ -150,78 +150,78 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success("장비가 삭제되었습니다", null));
     }
 
-    // ==================== 발주처 관리 ====================
+    // ==================== 설치 협력사 관리 ====================
 
     @GetMapping("/companies")
-    @Operation(summary = "발주처 목록", description = "모든 발주처 목록을 조회합니다")
+    @Operation(summary = "설치 협력사 목록", description = "모든 설치 협력사 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<CompanyResponse>>> getAllCompanies() {
         List<CompanyResponse> companies = companyService.getAllCompanies();
         return ResponseEntity.ok(ApiResponse.success(companies));
     }
 
     @GetMapping("/companies/pending")
-    @Operation(summary = "승인 대기 발주처 목록", description = "승인 대기 중인 발주처 목록을 조회합니다")
+    @Operation(summary = "승인 대기 설치 협력사 목록", description = "승인 대기 중인 설치 협력사 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<CompanyResponse>>> getPendingCompanies() {
         List<CompanyResponse> companies = companyService.getPendingCompanies();
         return ResponseEntity.ok(ApiResponse.success(companies));
     }
 
     @PostMapping("/companies")
-    @Operation(summary = "발주처 생성", description = "관리자가 직접 발주처를 생성합니다")
+    @Operation(summary = "설치 협력사 생성", description = "관리자가 직접 설치 협력사를 생성합니다")
     public ResponseEntity<ApiResponse<CompanyResponse>> createCompany(
             @Valid @RequestBody CompanyCreateRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 
         CompanyResponse response = companyService.createByAdmin(request, userDetails.getUserId());
-        return ResponseEntity.ok(ApiResponse.success("발주처가 생성되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("설치 협력사가 생성되었습니다", response));
     }
 
     @GetMapping("/companies/{companyId}")
-    @Operation(summary = "발주처 상세 조회", description = "발주처 상세 정보를 조회합니다")
+    @Operation(summary = "설치 협력사 상세 조회", description = "설치 협력사 상세 정보를 조회합니다")
     public ResponseEntity<ApiResponse<CompanyResponse>> getCompany(@PathVariable Long companyId) {
         CompanyResponse response = companyService.getCompany(companyId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @PutMapping("/companies/{companyId}")
-    @Operation(summary = "발주처 정보 수정", description = "발주처 정보를 수정합니다")
+    @Operation(summary = "설치 협력사 정보 수정", description = "설치 협력사 정보를 수정합니다")
     public ResponseEntity<ApiResponse<CompanyResponse>> updateCompany(
             @PathVariable Long companyId,
             @Valid @RequestBody CompanyUpdateRequest request) {
 
         CompanyResponse response = companyService.updateCompany(companyId, request);
-        return ResponseEntity.ok(ApiResponse.success("발주처 정보가 수정되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("설치 협력사 정보가 수정되었습니다", response));
     }
 
     @PostMapping("/companies/{companyId}/approve")
-    @Operation(summary = "발주처 승인", description = "발주처를 승인합니다")
+    @Operation(summary = "설치 협력사 승인", description = "설치 협력사를 승인합니다")
     public ResponseEntity<ApiResponse<CompanyResponse>> approveCompany(
             @PathVariable Long companyId,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 
         CompanyResponse response = companyService.approveCompany(companyId, userDetails.getUserId());
-        return ResponseEntity.ok(ApiResponse.success("발주처가 승인되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("설치 협력사가 승인되었습니다", response));
     }
 
     @PostMapping("/companies/{companyId}/reject")
-    @Operation(summary = "발주처 거절", description = "발주처를 거절합니다")
+    @Operation(summary = "설치 협력사 거절", description = "설치 협력사를 거절합니다")
     public ResponseEntity<ApiResponse<CompanyResponse>> rejectCompany(
             @PathVariable Long companyId,
             @RequestParam(required = false, defaultValue = "서류 검증에 실패했습니다") String reason) {
 
         CompanyResponse response = companyService.rejectCompany(companyId, reason);
-        return ResponseEntity.ok(ApiResponse.success("발주처가 거절되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("설치 협력사가 거절되었습니다", response));
     }
 
     @DeleteMapping("/companies/{companyId}")
-    @Operation(summary = "발주처 삭제 (퇴장)", description = "발주처를 퇴장 처리합니다")
+    @Operation(summary = "설치 협력사 삭제 (퇴장)", description = "설치 협력사를 퇴장 처리합니다")
     public ResponseEntity<ApiResponse<Void>> deleteCompany(@PathVariable Long companyId) {
         companyService.deleteCompany(companyId);
-        return ResponseEntity.ok(ApiResponse.success("발주처가 퇴장 처리되었습니다", null));
+        return ResponseEntity.ok(ApiResponse.success("설치 협력사가 퇴장 처리되었습니다", null));
     }
 
     @GetMapping("/companies/search")
-    @Operation(summary = "발주처 검색", description = "키워드로 발주처를 검색합니다")
+    @Operation(summary = "설치 협력사 검색", description = "키워드로 설치 협력사를 검색합니다")
     public ResponseEntity<ApiResponse<List<CompanyResponse>>> searchCompanies(
             @RequestParam String keyword) {
         List<CompanyResponse> companies = companyService.searchCompanies(keyword);
@@ -229,13 +229,13 @@ public class AdminController {
     }
 
     @PutMapping("/companies/{companyId}/preferred-driver")
-    @Operation(summary = "전담 기사 설정", description = "발주처의 전담 기사를 설정/변경/해제합니다")
+    @Operation(summary = "전담 장비 공급사 설정", description = "설치 협력사의 전담 장비 공급사를 설정/변경/해제합니다")
     public ResponseEntity<ApiResponse<CompanyResponse>> setPreferredDriver(
             @PathVariable Long companyId,
             @RequestBody java.util.Map<String, Long> body) {
         Long driverId = body.get("driverId");
         CompanyResponse response = companyService.setPreferredDriver(companyId, driverId);
-        return ResponseEntity.ok(ApiResponse.success("전담 기사가 설정되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("전담 장비 공급사가 설정되었습니다", response));
     }
 
     // ==================== 경고 관리 ====================
@@ -313,28 +313,28 @@ public class AdminController {
     }
 
     @GetMapping("/statistics/drivers")
-    @Operation(summary = "기사별 통계", description = "모든 기사의 통계를 조회합니다")
+    @Operation(summary = "장비 공급사별 통계", description = "모든 장비 공급사의 통계를 조회합니다")
     public ResponseEntity<ApiResponse<List<DriverStatistics>>> getDriverStatistics() {
         List<DriverStatistics> statistics = statisticsService.getDriverStatistics();
         return ResponseEntity.ok(ApiResponse.success(statistics));
     }
 
     @GetMapping("/statistics/drivers/{driverId}")
-    @Operation(summary = "기사 상세 통계", description = "특정 기사의 통계를 조회합니다")
+    @Operation(summary = "장비 공급사 상세 통계", description = "특정 장비 공급사의 통계를 조회합니다")
     public ResponseEntity<ApiResponse<DriverStatistics>> getDriverStatistics(@PathVariable Long driverId) {
         DriverStatistics statistics = statisticsService.getDriverStatistics(driverId);
         return ResponseEntity.ok(ApiResponse.success(statistics));
     }
 
     @GetMapping("/statistics/companies")
-    @Operation(summary = "발주처별 통계", description = "모든 발주처의 통계를 조회합니다")
+    @Operation(summary = "설치 협력사별 통계", description = "모든 설치 협력사의 통계를 조회합니다")
     public ResponseEntity<ApiResponse<List<CompanyStatistics>>> getCompanyStatistics() {
         List<CompanyStatistics> statistics = statisticsService.getCompanyStatistics();
         return ResponseEntity.ok(ApiResponse.success(statistics));
     }
 
     @GetMapping("/statistics/companies/{companyId}")
-    @Operation(summary = "발주처 상세 통계", description = "특정 발주처의 통계를 조회합니다")
+    @Operation(summary = "설치 협력사 상세 통계", description = "특정 설치 협력사의 통계를 조회합니다")
     public ResponseEntity<ApiResponse<CompanyStatistics>> getCompanyStatistics(@PathVariable Long companyId) {
         CompanyStatistics statistics = statisticsService.getCompanyStatistics(companyId);
         return ResponseEntity.ok(ApiResponse.success(statistics));
@@ -343,28 +343,28 @@ public class AdminController {
     // ==================== 배차 내역 ====================
 
     @GetMapping("/dispatches/driver/{driverId}")
-    @Operation(summary = "기사 배차 내역", description = "특정 기사의 배차 내역을 조회합니다")
+    @Operation(summary = "장비 공급사 배차 내역", description = "특정 장비 공급사의 배차 내역을 조회합니다")
     public ResponseEntity<ApiResponse<List<DispatchHistoryItem>>> getDriverDispatches(@PathVariable Long driverId) {
         List<DispatchHistoryItem> history = statisticsService.getDriverDispatchHistory(driverId);
         return ResponseEntity.ok(ApiResponse.success(history));
     }
 
     @GetMapping("/dispatches/company/{companyId}")
-    @Operation(summary = "발주처 배차 내역", description = "특정 발주처의 배차 내역을 조회합니다")
+    @Operation(summary = "설치 협력사 배차 내역", description = "특정 설치 협력사의 배차 내역을 조회합니다")
     public ResponseEntity<ApiResponse<List<DispatchHistoryItem>>> getCompanyDispatches(@PathVariable Long companyId) {
         List<DispatchHistoryItem> history = statisticsService.getCompanyDispatchHistory(companyId);
         return ResponseEntity.ok(ApiResponse.success(history));
     }
 
-    // ==================== 배차 기사 배정 ====================
+    // ==================== 배차 장비 공급사 배정 ====================
 
     @PostMapping("/dispatches/{dispatchId}/assign")
-    @Operation(summary = "배차에 기사 배정", description = "대기 중인 배차에 기사를 강제 배정합니다")
+    @Operation(summary = "배차에 장비 공급사 배정", description = "대기 중인 배차에 장비 공급사를 강제 배정합니다")
     public ResponseEntity<ApiResponse<DispatchResponse>> adminAssignDriver(
             @PathVariable Long dispatchId,
             @RequestParam Long driverId) {
         DispatchResponse response = dispatchService.adminAssignDriver(dispatchId, driverId);
-        return ResponseEntity.ok(ApiResponse.success("기사가 배정되었습니다", response));
+        return ResponseEntity.ok(ApiResponse.success("장비 공급사가 배정되었습니다", response));
     }
 
     // ==================== 배차 상태 관리 ====================
@@ -487,7 +487,7 @@ public class AdminController {
     // ==================== 배차 서명/취소 ====================
 
     @PostMapping("/dispatches/{dispatchId}/force-sign")
-    @Operation(summary = "전체 서명 완료 처리", description = "관리자가 기사/현장/발주처 서명을 일괄 처리하고 PDF를 생성합니다")
+    @Operation(summary = "전체 서명 완료 처리", description = "관리자가 장비 공급사/현장/설치 협력사 서명을 일괄 처리하고 PDF를 생성합니다")
     public ResponseEntity<ApiResponse<DispatchResponse>> adminForceSign(@PathVariable Long dispatchId) {
         DispatchResponse response = dispatchService.adminForceSign(dispatchId);
         return ResponseEntity.ok(ApiResponse.success("서명 완료 처리되었습니다", response));

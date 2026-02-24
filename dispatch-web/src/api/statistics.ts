@@ -55,38 +55,38 @@ export const getDashboardStatistics = async (): Promise<DashboardStatistics> => 
   return response.data.data;
 };
 
-// 기사별 통계 목록
+// 장비 공급사별 통계 목록
 export const getDriverStatistics = async (): Promise<DriverStatistics[]> => {
   const response = await apiClient.get('/admin/statistics/drivers');
   return response.data.data;
 };
 
-// 특정 기사 통계
+// 특정 장비 공급사 통계
 export const getDriverStatisticsById = async (driverId: number): Promise<DriverStatistics> => {
   const response = await apiClient.get(`/admin/statistics/drivers/${driverId}`);
   return response.data.data;
 };
 
-// 발주처별 통계 목록
+// 설치 협력사별 통계 목록
 export const getCompanyStatistics = async (): Promise<CompanyStatistics[]> => {
   const response = await apiClient.get('/admin/statistics/companies');
   return response.data.data;
 };
 
-// 특정 발주처 통계
+// 특정 설치 협력사 통계
 export const getCompanyStatisticsById = async (companyId: number): Promise<CompanyStatistics> => {
   const response = await apiClient.get(`/admin/statistics/companies/${companyId}`);
   return response.data.data;
 };
 
-// 발주처 본인 통계
+// 설치 협력사 본인 통계
 export const getMyCompanyStatistics = async (): Promise<CompanyStatistics> => {
   const response = await apiClient.get('/companies/statistics');
   return response.data.data;
 };
 
 // ========================================
-// 스코핑된 기사 통계 (발주처용)
+// 스코핑된 장비 공급사 통계 (설치 협력사용)
 // ========================================
 export interface ScopedDriverStatistics {
   driverId: number;
@@ -95,7 +95,7 @@ export interface ScopedDriverStatistics {
   grade: string;
   isActive: boolean;
   verificationStatus: string;
-  // 스코핑된 통계 (해당 발주처의 배차 건만)
+  // 스코핑된 통계 (해당 설치 협력사의 배차 건만)
   scopedTotalDispatches: number;
   scopedCompletedDispatches: number;
   scopedCancelledDispatches: number;
@@ -122,7 +122,7 @@ export interface ScopedRecentDispatch {
   completedAt?: string;
 }
 
-// 발주처용 이용 기사 통계 (스코핑된 데이터)
+// 설치 협력사용 이용 장비 공급사 통계 (스코핑된 데이터)
 export const getMyScopedDriverStatistics = async (): Promise<ScopedDriverStatistics[]> => {
   const response = await apiClient.get('/companies/statistics/drivers');
   return response.data.data;
@@ -198,13 +198,13 @@ export const getSettlementSummary = async (params: SettlementFilterParams): Prom
   return response.data.data;
 };
 
-// Admin: 기사별 정산 통계
+// Admin: 장비 공급사별 정산 통계
 export const getDriverSettlementStats = async (params: SettlementFilterParams): Promise<DriverSettlementStats[]> => {
   const response = await apiClient.get('/admin/settlement/drivers', { params });
   return response.data.data;
 };
 
-// Admin: 기사 정산 상세
+// Admin: 장비 공급사 정산 상세
 export const getDriverSettlementDetail = async (
   driverId: number,
   params: SettlementFilterParams
@@ -219,13 +219,13 @@ export const getMySettlementSummary = async (params: SettlementFilterParams): Pr
   return response.data.data;
 };
 
-// Company: 기사별 정산 통계
+// Company: 장비 공급사별 정산 통계
 export const getMyDriverSettlementStats = async (params: SettlementFilterParams): Promise<DriverSettlementStats[]> => {
   const response = await apiClient.get('/companies/settlement/drivers', { params });
   return response.data.data;
 };
 
-// Company: 기사 정산 상세
+// Company: 장비 공급사 정산 상세
 export const getMyDriverSettlementDetail = async (
   driverId: number,
   params: SettlementFilterParams

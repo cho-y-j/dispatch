@@ -30,7 +30,7 @@ public class WebSocketController {
     private final NotificationService notificationService;
 
     /**
-     * 기사 위치 업데이트 수신
+     * 장비 공급사 위치 업데이트 수신
      * 클라이언트에서 /app/location 으로 전송
      */
     @MessageMapping("/location")
@@ -44,7 +44,7 @@ public class WebSocketController {
         log.debug("Location update from {}: lat={}, lng={}",
                 email, locationUpdate.getLatitude(), locationUpdate.getLongitude());
 
-        // 기사 정보 업데이트
+        // 장비 공급사 정보 업데이트
         driverRepository.findByUserEmail(email).ifPresent(driver -> {
             driver.setLatitude(locationUpdate.getLatitude());
             driver.setLongitude(locationUpdate.getLongitude());

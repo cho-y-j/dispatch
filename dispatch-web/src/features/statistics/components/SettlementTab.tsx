@@ -158,7 +158,7 @@ export function SettlementTab({ userType }: SettlementTabProps) {
 
   const totalPages = Math.ceil(filteredAndSortedDrivers.length / (filters.pageSize || 20));
 
-  // 기사 상세 페이지로 이동
+  // 장비 공급사 상세 페이지로 이동
   const handleDriverClick = (driverId: number) => {
     const params = new URLSearchParams({
       startDate: filters.startDate,
@@ -179,8 +179,8 @@ export function SettlementTab({ userType }: SettlementTabProps) {
     }
 
     const headers = isAdmin
-      ? ['기사명', '연락처', '등급', '배차건수', '완료', '취소', '완료율', '정산금액', '평점', '경고']
-      : ['기사명', '연락처', '등급', '배차건수', '완료', '취소', '완료율', '정산금액', '평점'];
+      ? ['장비 공급사명', '연락처', '등급', '배차건수', '완료', '취소', '완료율', '정산금액', '평점', '경고']
+      : ['장비 공급사명', '연락처', '등급', '배차건수', '완료', '취소', '완료율', '정산금액', '평점'];
 
     const rows = filteredAndSortedDrivers.map((d) => {
       const base = [
@@ -273,7 +273,7 @@ export function SettlementTab({ userType }: SettlementTabProps) {
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="기사명, 연락처 검색..."
+            placeholder="장비 공급사명, 연락처 검색..."
             className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
@@ -289,14 +289,14 @@ export function SettlementTab({ userType }: SettlementTabProps) {
         </select>
       </div>
 
-      {/* 기사별 정산 목록 */}
+      {/* 장비 공급사별 정산 목록 */}
       <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gray-50 border-b">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                  기사
+                  장비 공급사
                 </th>
                 <SortableHeader
                   label="배차"
@@ -534,19 +534,19 @@ function SettlementSummaryCards({ summary, isAdmin }: SettlementSummaryCardsProp
         </div>
       </div>
 
-      {/* 기사/발주처 수 */}
+      {/* 장비 공급사/설치 협력사 수 */}
       <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-5">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-orange-600 font-medium">
-              {isAdmin ? '활동 기사' : '이용 기사'}
+              {isAdmin ? '활동 장비 공급사' : '이용 장비 공급사'}
             </p>
             <p className="text-2xl font-bold text-gray-900 mt-1">
               {summary.uniqueDriverCount}명
             </p>
             {isAdmin && summary.uniqueCompanyCount !== undefined && (
               <p className="text-sm text-gray-500 mt-1">
-                발주처 {summary.uniqueCompanyCount}개
+                설치 협력사 {summary.uniqueCompanyCount}개
               </p>
             )}
           </div>

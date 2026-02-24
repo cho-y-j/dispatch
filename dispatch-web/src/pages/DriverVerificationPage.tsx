@@ -81,7 +81,7 @@ export default function DriverVerificationPage() {
 
   const handleApproveDriver = async () => {
     if (!driverId) return;
-    if (!confirm('이 기사를 승인하시겠습니까?')) return;
+    if (!confirm('이 장비 공급사를 승인하시겠습니까?')) return;
 
     setActionLoading('approve');
     try {
@@ -166,7 +166,7 @@ export default function DriverVerificationPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <AlertCircle className="mx-auto text-red-500 mb-4" size={48} />
-          <p className="text-gray-600">{error || '기사 정보를 찾을 수 없습니다.'}</p>
+          <p className="text-gray-600">{error || '장비 공급사 정보를 찾을 수 없습니다.'}</p>
           <button
             onClick={fetchData}
             className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
@@ -186,7 +186,7 @@ export default function DriverVerificationPage() {
         {/* Header */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
-            <h1 className="text-2xl font-bold text-gray-900">기사 서류 검증</h1>
+            <h1 className="text-2xl font-bold text-gray-900">장비 공급사 서류 검증</h1>
             <button
               onClick={fetchData}
               className="flex items-center gap-2 px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg"
@@ -314,7 +314,7 @@ export default function DriverVerificationPage() {
           })}
         </div>
 
-        {/* Approve / Reject Buttons - 승인대기 기사만 표시 */}
+        {/* Approve / Reject Buttons - 승인대기 장비 공급사만 표시 */}
         {!viewOnly && (
           <div className="bg-white rounded-lg shadow-sm p-6 mt-6">
             <div className="flex gap-4">

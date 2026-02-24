@@ -357,7 +357,7 @@ export default function DriverMyDispatchesPage() {
                       )}
                       {ms === 'COMPLETED' && (
                         <div className="flex-1 py-2.5 bg-orange-50 border border-orange-200 text-orange-700 rounded-lg text-sm font-medium text-center">
-                          발주처 서명 대기 중
+                          설치 협력사 서명 대기 중
                         </div>
                       )}
                     </div>
@@ -374,7 +374,7 @@ export default function DriverMyDispatchesPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold">기사 서명</h3>
+              <h3 className="text-lg font-bold">장비 공급사 서명</h3>
               <button onClick={() => setSignatureModal(null)} className="p-1 text-gray-400 hover:text-gray-600"><X size={20} /></button>
             </div>
             <SignaturePad onSave={handleDriverSign} />

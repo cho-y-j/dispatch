@@ -425,7 +425,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppConfig.isSk ? '회사 등록' : '발주처 회원가입'),
+        title: Text(AppConfig.isSk ? '회사 등록' : '설치 협력사 회원가입'),
       ),
       body: SafeArea(
         child: Column(

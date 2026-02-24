@@ -71,7 +71,7 @@ export default function CompaniesPage() {
   };
 
   const handleApprove = async (id: number) => {
-    if (!confirm('이 발주처를 승인하시겠습니까?')) return;
+    if (!confirm('이 설치 협력사를 승인하시겠습니까?')) return;
     setActionLoading(id);
     try {
       const response = await approveCompany(id);
@@ -90,7 +90,7 @@ export default function CompaniesPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('이 발주처를 퇴장 처리하시겠습니까?')) return;
+    if (!confirm('이 설치 협력사를 퇴장 처리하시겠습니까?')) return;
     setActionLoading(id);
     try {
       const response = await deleteCompany(id);
@@ -127,22 +127,22 @@ export default function CompaniesPage() {
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">발주처 관리</h1>
-          <p className="text-gray-600">발주처(업체) 승인 및 관리 - 클릭하여 팀 관리</p>
+          <h1 className="text-2xl font-bold text-gray-900">설치 협력사 관리</h1>
+          <p className="text-gray-600">설치 협력사(업체) 승인 및 관리 - 클릭하여 팀 관리</p>
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
         >
           <Plus className="w-5 h-5" />
-          발주처 등록
+          설치 협력사 등록
         </button>
       </div>
 
       <div className="flex gap-4 mb-6">
         <button onClick={() => setActiveTab('all')}
           className={`px-4 py-2 rounded-lg font-medium ${activeTab === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
-          전체 발주처
+          전체 설치 협력사
         </button>
         <button onClick={() => setActiveTab('pending')}
           className={`px-4 py-2 rounded-lg font-medium ${activeTab === 'pending' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
@@ -160,7 +160,7 @@ export default function CompaniesPage() {
       {loading ? (
         <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" /></div>
       ) : filteredCompanies.length === 0 ? (
-        <div className="text-center py-12 text-gray-500"><Building2 className="w-12 h-12 mx-auto mb-4 text-gray-300" /><p>발주처가 없습니다</p></div>
+        <div className="text-center py-12 text-gray-500"><Building2 className="w-12 h-12 mx-auto mb-4 text-gray-300" /><p>설치 협력사가 없습니다</p></div>
       ) : (
         <div className="bg-white rounded-lg shadow overflow-hidden">
           <table className="min-w-full divide-y divide-gray-200">
@@ -168,7 +168,7 @@ export default function CompaniesPage() {
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">회사 정보</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">담당자</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">전담 기사</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">전담 장비 공급사</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">상태</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">경고</th>
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">작업</th>
@@ -257,7 +257,7 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
   const [memberSearch, setMemberSearch] = useState('');
   const [expandedTeams, setExpandedTeams] = useState<Set<number>>(new Set());
 
-  // 전담 기사 관련
+  // 전담 장비 공급사 관련
   const [showDriverSearch, setShowDriverSearch] = useState(false);
   const [driverSearchQuery, setDriverSearchQuery] = useState('');
   const [allDrivers, setAllDrivers] = useState<Driver[]>([]);
@@ -282,7 +282,7 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
         setShowDriverSearch(false);
         setDriverSearchQuery('');
       }
-    } catch (e) { console.error(e); alert('전담 기사 설정에 실패했습니다.'); }
+    } catch (e) { console.error(e); alert('전담 장비 공급사 설정에 실패했습니다.'); }
     finally { setSavingDriver(false); }
   };
 
@@ -505,7 +505,7 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
     return (
       <div className="p-6">
         <button onClick={onBack} className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4">
-          <ArrowLeft className="w-5 h-5" /> 발주처 목록
+          <ArrowLeft className="w-5 h-5" /> 설치 협력사 목록
         </button>
         <div className="flex justify-center py-24"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" /></div>
       </div>
@@ -525,12 +525,12 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
         </div>
       </div>
 
-      {/* 전담 기사 섹션 */}
+      {/* 전담 장비 공급사 섹션 */}
       <div className="mb-4 bg-white rounded-xl border border-gray-200 shadow-sm p-4">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
             <UserCheck className="w-4 h-4 text-blue-600" />
-            전담 기사
+            전담 장비 공급사
           </h3>
           {company.preferredDriverId ? (
             <div className="flex items-center gap-2">
@@ -541,7 +541,7 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
                 변경
               </button>
               <button
-                onClick={() => { if (confirm('전담 기사를 해제하시겠습니까?')) handleSetPreferredDriver(null); }}
+                onClick={() => { if (confirm('전담 장비 공급사를 해제하시겠습니까?')) handleSetPreferredDriver(null); }}
                 disabled={savingDriver}
                 className="px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 disabled:opacity-50"
               >
@@ -573,16 +573,16 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
             </div>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-gray-400">설정된 전담 기사가 없습니다</p>
+          <p className="mt-2 text-sm text-gray-400">설정된 전담 장비 공급사가 없습니다</p>
         )}
       </div>
 
-      {/* 전담 기사 검색 모달 */}
+      {/* 전담 장비 공급사 검색 모달 */}
       {showDriverSearch && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={() => setShowDriverSearch(false)}>
           <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b">
-              <h2 className="text-lg font-bold">전담 기사 선택</h2>
+              <h2 className="text-lg font-bold">전담 장비 공급사 선택</h2>
               <button onClick={() => setShowDriverSearch(false)} className="p-1 text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
             </div>
             <div className="px-5 py-3 border-b">
@@ -592,7 +592,7 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
                   type="text"
                   value={driverSearchQuery}
                   onChange={e => setDriverSearchQuery(e.target.value)}
-                  placeholder="기사 이름, 전화번호, 주소로 검색..."
+                  placeholder="장비 공급사 이름, 전화번호, 주소로 검색..."
                   className="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                   autoFocus
                 />
@@ -1175,14 +1175,14 @@ function CreateCompanyModal({ onClose, onSuccess }: { onClose: () => void; onSuc
     try {
       const fullAddress = addressDetail ? `${formData.address} ${addressDetail}` : formData.address;
       const response = await createCompany({ ...formData, address: fullAddress });
-      if (response.success) { alert('발주처가 등록되었습니다.'); onSuccess(); }
-    } catch { alert('발주처 등록에 실패했습니다.'); } finally { setLoading(false); }
+      if (response.success) { alert('설치 협력사가 등록되었습니다.'); onSuccess(); }
+    } catch { alert('설치 협력사 등록에 실패했습니다.'); } finally { setLoading(false); }
   };
 
   return (
     <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <h2 className="text-xl font-bold mb-4">발주처 등록</h2>
+        <h2 className="text-xl font-bold mb-4">설치 협력사 등록</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">회사명 *</label>
@@ -1262,7 +1262,7 @@ function CompanyDetailModal({ company, onClose }: { company: Company; onClose: (
   return (
     <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <h2 className="text-xl font-bold mb-4">발주처 상세정보</h2>
+        <h2 className="text-xl font-bold mb-4">설치 협력사 상세정보</h2>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div><label className="text-sm text-gray-500">회사명</label><p className="font-medium">{company.name}</p></div>
@@ -1281,9 +1281,9 @@ function CompanyDetailModal({ company, onClose }: { company: Company; onClose: (
             <div><label className="text-sm text-gray-500">직원 수</label><p className="font-medium">{company.employeeCount}명</p></div>
           </div>
           <hr />
-          <h3 className="font-medium text-gray-900">전담 기사</h3>
+          <h3 className="font-medium text-gray-900">전담 장비 공급사</h3>
           <div className="grid grid-cols-2 gap-4">
-            <div><label className="text-sm text-gray-500">기사명</label><p className="font-medium">{company.preferredDriverName || '-'}</p></div>
+            <div><label className="text-sm text-gray-500">장비 공급사명</label><p className="font-medium">{company.preferredDriverName || '-'}</p></div>
             <div><label className="text-sm text-gray-500">주소</label><p className="font-medium">{company.preferredDriverAddress || '-'}</p></div>
           </div>
           <hr />

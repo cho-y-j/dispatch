@@ -195,7 +195,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                 _InfoTile(
                   icon: Icons.badge,
                   title: '계정 유형',
-                  value: '발주처 (업체)',
+                  value: '설치 협력사 (업체)',
                 ),
               ],
             ),

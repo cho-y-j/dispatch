@@ -25,7 +25,7 @@ public class RatingService {
     private final CompanyRepository companyRepository;
 
     /**
-     * 기사 평가 등록
+     * 장비 공급사 평가 등록
      */
     @Transactional
     public RatingResponse createRating(Long dispatchId, RatingRequest request, Long raterUserId) {
@@ -47,7 +47,7 @@ public class RatingService {
         User rater = userRepository.findById(raterUserId)
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
-        // 발주처 ID 확인
+        // 설치 협력사 ID 확인
         DispatchRequest dispatchRequest = dispatchRequestRepository.findById(dispatchId)
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
@@ -65,7 +65,7 @@ public class RatingService {
 
         ratingRepository.save(rating);
 
-        // 기사 평균 별점 업데이트
+        // 장비 공급사 평균 별점 업데이트
         updateDriverAverageRating(match.getExecutor().getId());
 
         log.info("Rating created: dispatchId={}, driverId={}, rating={}",
@@ -75,7 +75,7 @@ public class RatingService {
     }
 
     /**
-     * 기사별 평가 목록
+     * 장비 공급사별 평가 목록
      */
     @Transactional(readOnly = true)
     public List<RatingResponse> getRatingsByDriver(Long driverId) {
@@ -86,7 +86,7 @@ public class RatingService {
     }
 
     /**
-     * 발주처별 평가 목록
+     * 설치 협력사별 평가 목록
      */
     @Transactional(readOnly = true)
     public List<RatingResponse> getRatingsByCompany(Long companyId) {
@@ -107,7 +107,7 @@ public class RatingService {
     }
 
     /**
-     * 기사 평균 별점 업데이트
+     * 장비 공급사 평균 별점 업데이트
      */
     private void updateDriverAverageRating(Long driverId) {
         Double avgRating = ratingRepository.getAverageRatingByDriverId(driverId);
@@ -122,11 +122,11 @@ public class RatingService {
     private RatingResponse buildRatingResponse(DriverRating rating) {
         RatingResponse response = RatingResponse.from(rating);
 
-        // 기사 이름 조회
+        // 장비 공급사 이름 조회
         driverRepository.findById(rating.getDriverId())
                 .ifPresent(driver -> response.setDriverName(driver.getUser().getName()));
 
-        // 발주처 이름 조회
+        // 설치 협력사 이름 조회
         if (rating.getCompanyId() != null) {
             companyRepository.findById(rating.getCompanyId())
                     .ifPresent(company -> response.setCompanyName(company.getName()));

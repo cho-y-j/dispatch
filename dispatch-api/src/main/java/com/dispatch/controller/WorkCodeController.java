@@ -49,7 +49,7 @@ public class WorkCodeController {
 
     @GetMapping("/lookup/{code}")
     @PreAuthorize("hasAnyRole('HEAD_OFFICE', 'ADMIN', 'COMPANY', 'STAFF')")
-    @Operation(summary = "작업 코드 조회", description = "코드로 작업 코드 정보를 조회합니다 (발주처 배차 등록 시 사용)")
+    @Operation(summary = "작업 코드 조회", description = "코드로 작업 코드 정보를 조회합니다 (설치 협력사 배차 등록 시 사용)")
     public ResponseEntity<ApiResponse<WorkCodeResponse>> lookupWorkCode(@PathVariable String code) {
         WorkCodeResponse response = workCodeService.getWorkCodeByCode(code);
         return ResponseEntity.ok(ApiResponse.success(response));

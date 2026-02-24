@@ -224,7 +224,7 @@ export default function WorkReportsPage() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="주소, 기사명, 발주처 검색..."
+            placeholder="주소, 장비 공급사명, 설치 협력사 검색..."
             className="w-full pl-9 pr-8 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
           />
           {searchTerm && (
@@ -314,13 +314,13 @@ export default function WorkReportsPage() {
               options={REGIONS.map((r) => ({ value: r, label: r }))}
             />
             <MultiCheckFilter
-              label="발주처"
+              label="설치 협력사"
               selected={companyFilters}
               onChange={setCompanyFilters}
               options={filterOptions.companies.map((c) => ({ value: c, label: c }))}
             />
             <MultiCheckFilter
-              label="기사"
+              label="장비 공급사"
               selected={driverFilters}
               onChange={setDriverFilters}
               options={filterOptions.drivers.map((d) => ({ value: d, label: d }))}
@@ -383,11 +383,11 @@ export default function WorkReportsPage() {
                   현장
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  기사
+                  장비 공급사
                 </th>
                 {isAdmin && (
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    발주처
+                    설치 협력사
                   </th>
                 )}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -492,7 +492,7 @@ function SignatureStatus({ report }: { report: WorkReport }) {
         className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${
           hasCompany ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
         }`}
-        title="발주처 서명"
+        title="설치 협력사 서명"
       >
         {hasCompany ? '서명 완료' : '서명 대기'}
       </span>
@@ -556,7 +556,7 @@ function WorkReportDetailModal({
             <div className="bg-blue-50 rounded-lg p-4">
               <div className="flex items-center gap-2 mb-3">
                 <Truck className="text-blue-600" size={20} />
-                <h3 className="font-semibold text-blue-900">기사 정보</h3>
+                <h3 className="font-semibold text-blue-900">장비 공급사 정보</h3>
               </div>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
@@ -574,7 +574,7 @@ function WorkReportDetailModal({
             <div className="bg-purple-50 rounded-lg p-4">
               <div className="flex items-center gap-2 mb-3">
                 <Building2 className="text-purple-600" size={20} />
-                <h3 className="font-semibold text-purple-900">발주처 정보</h3>
+                <h3 className="font-semibold text-purple-900">설치 협력사 정보</h3>
               </div>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
@@ -666,7 +666,7 @@ function WorkReportDetailModal({
             onToggle={() => setExpanded({ ...expanded, signatures: !expanded.signatures })}
           >
             <SignatureCard
-              label="발주처 확인 서명"
+              label="설치 협력사 확인 서명"
               signature={report.companySignature}
               signedAt={report.companySignedAt}
               signerName={report.companySignedBy}
@@ -1124,7 +1124,7 @@ function CompanySignModal({
       <div className="bg-white rounded-lg shadow-xl w-full max-w-lg">
         {/* Header */}
         <div className="border-b px-6 py-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-gray-900">발주처 최종 서명</h2>
+          <h2 className="text-xl font-bold text-gray-900">설치 협력사 최종 서명</h2>
           <button
             onClick={onClose}
             className="text-gray-400 hover:text-gray-600"
@@ -1142,7 +1142,7 @@ function CompanySignModal({
                 <span className="font-medium">{dayjs(report.workDate).format('YYYY-MM-DD')}</span>
               </div>
               <div>
-                <span className="text-gray-500">기사:</span>{' '}
+                <span className="text-gray-500">장비 공급사:</span>{' '}
                 <span className="font-medium">{report.driverName}</span>
               </div>
               <div className="col-span-2">

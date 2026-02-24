@@ -29,7 +29,7 @@ public class DispatchNotification {
     private Boolean priceNegotiable;
     private String status;
 
-    // 배차 수락 시 기사 정보
+    // 배차 수락 시 장비 공급사 정보
     private Long driverId;
     private String driverName;
     private String driverPhone;
@@ -67,7 +67,7 @@ public class DispatchNotification {
                 .priceNegotiable(dispatch.getPriceNegotiable())
                 .status(dispatch.getStatus().name());
 
-        // 매칭된 기사 정보가 있으면 추가
+        // 매칭된 장비 공급사 정보가 있으면 추가
         if (match != null && match.getExecutor() != null) {
             var executor = match.getExecutor();
             builder.driverId(executor.getId())

@@ -211,7 +211,7 @@ class _WorkConfirmationScreenState extends State<WorkConfirmationScreen> {
                 TextFormField(
                   controller: _companyNameController,
                   decoration: const InputDecoration(
-                    labelText: '발주처명 *',
+                    labelText: '설치 협력사명 *',
                     border: OutlineInputBorder(),
                   ),
                   validator: (v) => v?.isEmpty == true ? '필수 입력' : null,
@@ -223,7 +223,7 @@ class _WorkConfirmationScreenState extends State<WorkConfirmationScreen> {
                       child: TextFormField(
                         controller: _driverNameController,
                         decoration: const InputDecoration(
-                          labelText: '기사명 *',
+                          labelText: '장비 공급사명 *',
                           border: OutlineInputBorder(),
                         ),
                         validator: (v) => v?.isEmpty == true ? '필수 입력' : null,
@@ -382,8 +382,8 @@ class _WorkConfirmationScreenState extends State<WorkConfirmationScreen> {
               children: [
                 const Text('작업 확인서 요약', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const Divider(),
-                _buildSummaryRow('발주처', _companyNameController.text),
-                _buildSummaryRow('기사명 / 차량번호', '${_driverNameController.text} / ${_vehicleNumberController.text}'),
+                _buildSummaryRow('설치 협력사', _companyNameController.text),
+                _buildSummaryRow('장비 공급사명 / 차량번호', '${_driverNameController.text} / ${_vehicleNumberController.text}'),
                 _buildSummaryRow('작업일', dateFormat.format(widget.dispatch.workDate)),
                 _buildSummaryRow('총 작업시간', '${_calculateTotalHours()} 시간'),
               ],

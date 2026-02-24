@@ -46,7 +46,7 @@ export const completeWork = async (id: number) => {
   return response.data;
 };
 
-// 기사 서명 (작업 완료 후)
+// 장비 공급사 서명 (작업 완료 후)
 export const signByDriver = async (id: number, data: {
   signature: string;
   finalPrice?: number;

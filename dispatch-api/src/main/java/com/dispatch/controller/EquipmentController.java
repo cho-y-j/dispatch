@@ -30,7 +30,7 @@ public class EquipmentController {
 
     @GetMapping("/my")
     @PreAuthorize("hasRole('DRIVER')")
-    @Operation(summary = "내 장비 목록", description = "현재 로그인한 기사의 장비 목록을 조회합니다")
+    @Operation(summary = "내 장비 목록", description = "현재 로그인한 장비 공급사의 장비 목록을 조회합니다")
     public ResponseEntity<ApiResponse<List<DriverResponse.EquipmentInfo>>> getMyEquipments(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 

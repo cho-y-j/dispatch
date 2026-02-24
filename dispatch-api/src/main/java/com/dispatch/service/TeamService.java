@@ -33,7 +33,7 @@ public class TeamService {
 
         if (isAdminLike(currentUser) && request.getCompanyId() != null) {
             company = companyRepository.findById(request.getCompanyId())
-                    .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                    .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
         } else {
             company = currentUser.getCompany();
             if (company == null) {
@@ -200,7 +200,7 @@ public class TeamService {
     @Transactional
     public TeamMemberResponse createCompanyMember(Long companyId, TeamMemberCreateRequest request) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
         String[] resolved = resolveIdentifier(request.getIdentifier());
         String email = resolved[0];
@@ -238,7 +238,7 @@ public class TeamService {
     @Transactional
     public BulkMemberCreateResponse createBulkMembers(Long companyId, BulkMemberCreateRequest request, User currentUser) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
         List<BulkMemberCreateResponse.BulkResultItem> results = new ArrayList<>();
         int successCount = 0;

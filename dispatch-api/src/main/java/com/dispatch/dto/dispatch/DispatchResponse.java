@@ -54,9 +54,12 @@ public class DispatchResponse {
     // 코드 번호
     private String codeNumber;
 
-    // 발주처 정보
+    // 설치 협력사 정보
     private Long companyId;
     private String companyName;
+
+    // 원청 정보
+    private String headOfficeName;
 
     // 상태
     private DispatchRequest.DispatchStatus status;
@@ -140,6 +143,8 @@ public class DispatchResponse {
                 .codeNumber(request.getCodeNumber())
                 .companyId(request.getCompany() != null ? request.getCompany().getId() : null)
                 .companyName(request.getCompany() != null ? request.getCompany().getName() : null)
+                .headOfficeName(request.getHeadOffice() != null ? request.getHeadOffice().getName() :
+                        (request.getCompany() != null && request.getCompany().getHeadOffice() != null ? request.getCompany().getHeadOffice().getName() : null))
                 .status(request.getStatus())
                 .createdAt(request.getCreatedAt());
 

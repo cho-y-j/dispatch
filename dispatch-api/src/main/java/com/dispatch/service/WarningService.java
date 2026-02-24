@@ -35,15 +35,15 @@ public class WarningService {
         // 대상 존재 여부 확인
         if (request.getUserType() == Warning.UserType.DRIVER) {
             Driver driver = driverRepository.findById(request.getUserId())
-                    .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                    .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
-            // 기사 경고 횟수 증가
+            // 장비 공급사 경고 횟수 증가
             driver.setWarningCount(driver.getWarningCount() + 1);
         } else {
             Company company = companyRepository.findById(request.getUserId())
-                    .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                    .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
-            // 발주처 경고 횟수 증가
+            // 설치 협력사 경고 횟수 증가
             company.setWarningCount(company.getWarningCount() + 1);
         }
 

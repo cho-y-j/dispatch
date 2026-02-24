@@ -28,13 +28,13 @@ public class WorkReportResponse {
     private String equipmentTypeName;
     private String workDescription;
 
-    // 발주처 정보
+    // 설치 협력사 정보
     private Long companyId;
     private String companyName;
     private String staffName;
     private String staffPhone;
 
-    // 기사 정보
+    // 장비 공급사 정보
     private Long driverId;
     private String driverName;
     private String driverPhone;
@@ -50,7 +50,7 @@ public class WorkReportResponse {
     private LocalDateTime workStartedAt;
     private LocalDateTime completedAt;
 
-    // 서명 - 기사
+    // 서명 - 장비 공급사
     private String driverSignature;
     private LocalDateTime driverSignedAt;
 
@@ -59,7 +59,7 @@ public class WorkReportResponse {
     private String clientName;
     private LocalDateTime clientSignedAt;
 
-    // 서명 - 발주처 확인
+    // 서명 - 설치 협력사 확인
     private String companySignature;
     private String companySignedBy;
     private LocalDateTime companySignedAt;
@@ -90,12 +90,12 @@ public class WorkReportResponse {
                 .equipmentTypeName(dispatch.getEquipmentType() != null ?
                         dispatch.getEquipmentType().getDisplayName() : null)
                 .workDescription(dispatch.getWorkDescription())
-                // 발주처 정보
+                // 설치 협력사 정보
                 .companyId(dispatch.getCompany() != null ? dispatch.getCompany().getId() : null)
                 .companyName(dispatch.getCompany() != null ? dispatch.getCompany().getName() : null)
                 .staffName(dispatch.getRequester().getName())
                 .staffPhone(dispatch.getRequester().getPhone())
-                // 기사 정보
+                // 장비 공급사 정보
                 .driverId(match.getExecutor().getId())
                 .driverName(match.getExecutor().getName())
                 .driverPhone(match.getExecutor().getPhone())
@@ -108,14 +108,14 @@ public class WorkReportResponse {
                 .arrivedAt(match.getArrivedAt())
                 .workStartedAt(match.getWorkStartedAt())
                 .completedAt(match.getCompletedAt())
-                // 서명 - 기사
+                // 서명 - 장비 공급사
                 .driverSignature(match.getDriverSignature())
                 .driverSignedAt(match.getDriverSignedAt())
                 // 서명 - 현장 담당자
                 .clientSignature(match.getClientSignature())
                 .clientName(match.getClientName())
                 .clientSignedAt(match.getClientSignedAt())
-                // 서명 - 발주처
+                // 서명 - 설치 협력사
                 .companySignature(match.getCompanySignature())
                 .companySignedBy(match.getCompanySignedBy())
                 .companySignedAt(match.getCompanySignedAt())

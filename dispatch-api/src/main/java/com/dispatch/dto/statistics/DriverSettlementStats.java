@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * 기사별 정산 통계 DTO
+ * 장비 공급사별 정산 통계 DTO
  * - 선택된 기간 내의 정산 금액 및 통계
  * - Admin/Company 스코핑 지원
  */
@@ -48,7 +48,7 @@ public class DriverSettlementStats {
     // ========================================
     // 상세 내역 (드릴다운용, 선택적)
     // ========================================
-    private List<CompanyBreakdown> companyBreakdown;  // 발주처별 breakdown
+    private List<CompanyBreakdown> companyBreakdown;  // 설치 협력사별 breakdown
     private List<DispatchDetail> dispatches;          // 작업 내역
 
     @Data

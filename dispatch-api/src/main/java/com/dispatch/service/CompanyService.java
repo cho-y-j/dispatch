@@ -42,7 +42,7 @@ public class CompanyService {
     private final NotificationService notificationService;
 
     /**
-     * 발주처 직접 회원가입
+     * 설치 협력사 직접 회원가입
      */
     @Transactional
     public CompanyResponse register(CompanyRegisterRequest request) {
@@ -136,7 +136,7 @@ public class CompanyService {
     }
 
     /**
-     * 관리자가 발주처 생성
+     * 관리자가 설치 협력사 생성
      */
     @Transactional
     public CompanyResponse createByAdmin(CompanyCreateRequest request, Long adminId) {
@@ -197,7 +197,7 @@ public class CompanyService {
     }
 
     /**
-     * 발주처 목록 조회
+     * 설치 협력사 목록 조회
      */
     @Transactional(readOnly = true)
     public List<CompanyResponse> getAllCompanies() {
@@ -208,7 +208,7 @@ public class CompanyService {
     }
 
     /**
-     * 승인 대기 발주처 목록
+     * 승인 대기 설치 협력사 목록
      */
     @Transactional(readOnly = true)
     public List<CompanyResponse> getPendingCompanies() {
@@ -219,22 +219,22 @@ public class CompanyService {
     }
 
     /**
-     * 발주처 상세 조회
+     * 설치 협력사 상세 조회
      */
     @Transactional(readOnly = true)
     public CompanyResponse getCompany(Long companyId) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
         return enrichWithPreferredDriver(company);
     }
 
     /**
-     * 발주처 정보 수정
+     * 설치 협력사 정보 수정
      */
     @Transactional
     public CompanyResponse updateCompany(Long companyId, CompanyUpdateRequest request) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
         if (request.getName() != null) {
             company.setName(request.getName());
@@ -264,12 +264,12 @@ public class CompanyService {
     }
 
     /**
-     * 발주처 승인
+     * 설치 협력사 승인
      */
     @Transactional
     public CompanyResponse approveCompany(Long companyId, Long adminId) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
         company.setStatus(Company.CompanyStatus.APPROVED);
         company.setApprovedAt(LocalDateTime.now());
@@ -284,12 +284,12 @@ public class CompanyService {
     }
 
     /**
-     * 발주처 거절
+     * 설치 협력사 거절
      */
     @Transactional
     public CompanyResponse rejectCompany(Long companyId, String reason) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
         company.setVerificationStatus(Company.VerificationStatus.REJECTED);
         company.setVerificationMessage(reason);
@@ -308,7 +308,7 @@ public class CompanyService {
     @Transactional
     public CompanyResponse uploadBusinessLicense(Long companyId, MultipartFile file) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
         String filePath = fileStorageService.storeFile(file, "business-license");
         company.setBusinessLicenseImage(filePath);
@@ -325,12 +325,12 @@ public class CompanyService {
     }
 
     /**
-     * 발주처 삭제 (퇴장)
+     * 설치 협력사 삭제 (퇴장)
      */
     @Transactional
     public void deleteCompany(Long companyId) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
         company.setStatus(Company.CompanyStatus.BANNED);
 
@@ -341,7 +341,7 @@ public class CompanyService {
     }
 
     /**
-     * 사용자의 소속 발주처 조회
+     * 사용자의 소속 설치 협력사 조회
      */
     @Transactional(readOnly = true)
     public CompanyResponse getMyCompany(Long userId) {
@@ -349,14 +349,14 @@ public class CompanyService {
                 .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
         if (user.getCompany() == null) {
-            throw CustomException.notFound("소속된 발주처가 없습니다");
+            throw CustomException.notFound("소속된 설치 협력사가 없습니다");
         }
 
         return enrichWithPreferredDriver(user.getCompany());
     }
 
     /**
-     * 발주처 검색
+     * 설치 협력사 검색
      */
     @Transactional(readOnly = true)
     public List<CompanyResponse> searchCompanies(String keyword) {
@@ -367,17 +367,17 @@ public class CompanyService {
     }
 
     /**
-     * 전담 기사 설정/변경/해제
+     * 전담 장비 공급사 설정/변경/해제
      */
     @Transactional
     public CompanyResponse setPreferredDriver(Long companyId, Long driverId) {
         Company company = companyRepository.findById(companyId)
-                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("설치 협력사를 찾을 수 없습니다"));
 
         if (driverId != null) {
-            // 기사 존재 확인
+            // 장비 공급사 존재 확인
             driverRepository.findById(driverId)
-                    .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                    .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
         }
 
         company.setPreferredDriverId(driverId);
@@ -387,7 +387,7 @@ public class CompanyService {
     }
 
     /**
-     * CompanyResponse에 전담 기사 정보 보강
+     * CompanyResponse에 전담 장비 공급사 정보 보강
      */
     private CompanyResponse enrichWithPreferredDriver(Company company) {
         if (company.getPreferredDriverId() == null) {

@@ -206,7 +206,7 @@ export function PendingAlertCard({
           </div>
           <div>
             <p className="text-3xl font-bold text-amber-800">{pendingDrivers}</p>
-            <p className="text-sm text-amber-700">기사 승인 대기</p>
+            <p className="text-sm text-amber-700">장비 공급사 승인 대기</p>
           </div>
         </div>
       </button>
@@ -222,7 +222,7 @@ export function PendingAlertCard({
           </div>
           <div>
             <p className="text-3xl font-bold text-amber-800">{pendingCompanies}</p>
-            <p className="text-sm text-amber-700">발주처 승인 대기</p>
+            <p className="text-sm text-amber-700">설치 협력사 승인 대기</p>
           </div>
         </div>
       </button>

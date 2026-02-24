@@ -35,8 +35,8 @@ public class SystemSettingService {
     );
 
     private static final Map<String, String> SETTING_DESCRIPTIONS = Map.ofEntries(
-            Map.entry("grade_2_delay_minutes", "2등급 기사 배차 노출 지연 시간 (분)"),
-            Map.entry("grade_3_delay_minutes", "3등급 기사 배차 노출 지연 시간 (분)"),
+            Map.entry("grade_2_delay_minutes", "2등급 장비 공급사 배차 노출 지연 시간 (분)"),
+            Map.entry("grade_3_delay_minutes", "3등급 장비 공급사 배차 노출 지연 시간 (분)"),
             Map.entry("warning_threshold_1", "1차 자동 정지 경고 횟수"),
             Map.entry("suspension_days_1", "1차 자동 정지 기간 (일)"),
             Map.entry("warning_threshold_2", "2차 자동 정지 경고 횟수"),

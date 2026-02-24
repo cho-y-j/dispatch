@@ -59,9 +59,9 @@ export default function MainLayout() {
     ] : []),
     ...(isAdminLike ? [
       ...(isAdmin ? [
-        { path: '/drivers', label: '기사 관리', icon: Users },
+        { path: '/drivers', label: '장비 공급사 관리', icon: Users },
       ] : []),
-      { path: '/companies', label: '발주처 관리', icon: Building2 },
+      { path: '/companies', label: '설치 협력사 관리', icon: Building2 },
       ...(isAdmin ? [
         { path: '/warnings', label: '경고/정지 관리', icon: AlertTriangle },
       ] : []),
@@ -99,7 +99,7 @@ export default function MainLayout() {
           <div>
             <h1 className="text-lg font-bold text-blue-600 leading-tight">{window.location.hostname.startsWith('sky') ? '리프트온 배차시스템' : 'ADT캡스 배차시스템'}</h1>
             <p className="text-xs text-gray-500 leading-tight">
-              {isAdmin ? '관리자' : isHeadOffice ? '원청' : isDriver ? '기사' : '직원'} 웹
+              {isAdmin ? '관리자' : isHeadOffice ? '원청' : isDriver ? '장비 공급사' : '직원'} 웹
             </p>
           </div>
         </div>
@@ -172,7 +172,7 @@ export default function MainLayout() {
             <div className="flex items-center gap-4">
               <NotificationDropdown />
               <div className="text-sm text-gray-500">
-                {user?.role === UserRole.ADMIN ? '관리자' : user?.role === UserRole.HEAD_OFFICE ? '원청' : user?.role === UserRole.DRIVER ? '기사' : '직원'}:{' '}
+                {user?.role === UserRole.ADMIN ? '관리자' : user?.role === UserRole.HEAD_OFFICE ? '원청' : user?.role === UserRole.DRIVER ? '장비 공급사' : '직원'}:{' '}
                 <span className="font-medium text-gray-900">{user?.name}</span>
               </div>
             </div>

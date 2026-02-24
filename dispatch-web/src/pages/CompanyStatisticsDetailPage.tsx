@@ -48,7 +48,7 @@ export default function CompanyStatisticsDetailPage() {
       }
     } catch (err) {
       console.error('Failed to load company data:', err);
-      setError('발주처 정보를 불러오는데 실패했습니다.');
+      setError('설치 협력사 정보를 불러오는데 실패했습니다.');
     } finally {
       setLoading(false);
     }
@@ -90,7 +90,7 @@ export default function CompanyStatisticsDetailPage() {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-red-500 mb-4">{error || '발주처를 찾을 수 없습니다.'}</p>
+          <p className="text-red-500 mb-4">{error || '설치 협력사를 찾을 수 없습니다.'}</p>
           <button
             onClick={handleClose}
             className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700"

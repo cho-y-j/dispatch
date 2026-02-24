@@ -292,7 +292,7 @@ export default function StatisticsPage() {
         >
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4" />
-            기사별 통계
+            장비 공급사별 통계
           </div>
         </button>
         <button
@@ -305,7 +305,7 @@ export default function StatisticsPage() {
         >
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4" />
-            발주처별 통계
+            설치 협력사별 통계
           </div>
         </button>
       </div>
@@ -366,13 +366,13 @@ function OverviewTab({ stats }: { stats: DashboardStatistics }) {
         />
         <StatCard
           icon={<Users className="w-6 h-6 text-green-600" />}
-          title="총 기사"
+          title="총 장비 공급사"
           value={stats.totalDrivers}
           bgColor="bg-gradient-to-br from-green-50 to-green-100"
         />
         <StatCard
           icon={<Building2 className="w-6 h-6 text-purple-600" />}
-          title="총 발주처"
+          title="총 설치 협력사"
           value={stats.totalCompanies}
           bgColor="bg-gradient-to-br from-purple-50 to-purple-100"
         />
@@ -488,7 +488,7 @@ function OverviewTab({ stats }: { stats: DashboardStatistics }) {
             </div>
             <div>
               <p className="text-3xl font-bold text-amber-800">{stats.pendingDrivers}</p>
-              <p className="text-sm text-amber-700">기사 승인 대기</p>
+              <p className="text-sm text-amber-700">장비 공급사 승인 대기</p>
             </div>
           </div>
         </div>
@@ -499,7 +499,7 @@ function OverviewTab({ stats }: { stats: DashboardStatistics }) {
             </div>
             <div>
               <p className="text-3xl font-bold text-amber-800">{stats.pendingCompanies}</p>
-              <p className="text-sm text-amber-700">발주처 승인 대기</p>
+              <p className="text-sm text-amber-700">설치 협력사 승인 대기</p>
             </div>
           </div>
         </div>
@@ -627,7 +627,7 @@ function DriversTab({ stats, dateRangeLabel }: { stats: DriverStatistics[]; date
       {/* Summary */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl shadow-sm border p-4">
-          <p className="text-sm text-gray-500">총 기사 수</p>
+          <p className="text-sm text-gray-500">총 장비 공급사 수</p>
           <p className="text-2xl font-bold">{stats.length}명</p>
         </div>
         <div className="bg-white rounded-xl shadow-sm border p-4">
@@ -653,7 +653,7 @@ function DriversTab({ stats, dateRangeLabel }: { stats: DriverStatistics[]; date
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl shadow-sm border p-6">
-          <h3 className="text-lg font-semibold mb-4">상위 기사 실적</h3>
+          <h3 className="text-lg font-semibold mb-4">상위 장비 공급사 실적</h3>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={topDrivers} layout="vertical">
@@ -690,7 +690,7 @@ function DriversTab({ stats, dateRangeLabel }: { stats: DriverStatistics[]; date
       <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
         <div className="p-4 border-b space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold">기사 상세 목록</h3>
+            <h3 className="text-lg font-semibold">장비 공급사 상세 목록</h3>
             <span className="text-sm text-gray-500">{sorted.length}명</span>
           </div>
 
@@ -734,7 +734,7 @@ function DriversTab({ stats, dateRangeLabel }: { stats: DriverStatistics[]; date
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">기사</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">장비 공급사</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">등급</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">별점</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">총 배차</th>
@@ -874,7 +874,7 @@ function DriverDetailModal({
   };
   const filteredDispatches = dispatches?.filter(filterDispatch) ?? [];
 
-  // 발주처별 실적 계산 (dispatches에서)
+  // 설치 협력사별 실적 계산 (dispatches에서)
   const companyBreakdown = dispatches
     ? Object.values(
         dispatches.reduce((acc, d) => {
@@ -971,15 +971,15 @@ function DriverDetailModal({
             </div>
           </div>
 
-          {/* 발주처별 실적 */}
+          {/* 설치 협력사별 실적 */}
           {companyBreakdown.length > 0 && (
             <div>
-              <h3 className="font-semibold text-gray-900 mb-3">발주처별 실적</h3>
+              <h3 className="font-semibold text-gray-900 mb-3">설치 협력사별 실적</h3>
               <div className="bg-gray-50 rounded-lg overflow-hidden">
                 <table className="min-w-full text-sm">
                   <thead>
                     <tr className="bg-gray-100">
-                      <th className="px-4 py-2 text-left text-xs text-gray-500">발주처</th>
+                      <th className="px-4 py-2 text-left text-xs text-gray-500">설치 협력사</th>
                       <th className="px-4 py-2 text-right text-xs text-gray-500">배차</th>
                       <th className="px-4 py-2 text-right text-xs text-gray-500">완료</th>
                       <th className="px-4 py-2 text-right text-xs text-gray-500">금액</th>
@@ -1157,7 +1157,7 @@ function CompaniesTab({ stats }: { stats: CompanyStatistics[] }) {
       {/* Summary */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl shadow-sm border p-4">
-          <p className="text-sm text-gray-500">총 발주처</p>
+          <p className="text-sm text-gray-500">총 설치 협력사</p>
           <p className="text-2xl font-bold">{stats.length}개</p>
         </div>
         <div className="bg-white rounded-xl shadow-sm border p-4">
@@ -1182,7 +1182,7 @@ function CompaniesTab({ stats }: { stats: CompanyStatistics[] }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl shadow-sm border p-6">
-          <h3 className="text-lg font-semibold mb-4">배차 건수 상위 발주처</h3>
+          <h3 className="text-lg font-semibold mb-4">배차 건수 상위 설치 협력사</h3>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={topCompanies}>
@@ -1199,7 +1199,7 @@ function CompaniesTab({ stats }: { stats: CompanyStatistics[] }) {
         </div>
 
         <div className="bg-white rounded-xl shadow-sm border p-6">
-          <h3 className="text-lg font-semibold mb-4">이용 금액 상위 발주처 (만원)</h3>
+          <h3 className="text-lg font-semibold mb-4">이용 금액 상위 설치 협력사 (만원)</h3>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={topByAmount} layout="vertical">
@@ -1221,7 +1221,7 @@ function CompaniesTab({ stats }: { stats: CompanyStatistics[] }) {
       <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
         <div className="p-4 border-b space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold">발주처 상세 목록</h3>
+            <h3 className="text-lg font-semibold">설치 협력사 상세 목록</h3>
             <span className="text-sm text-gray-500">{sorted.length}개</span>
           </div>
 
@@ -1232,7 +1232,7 @@ function CompaniesTab({ stats }: { stats: CompanyStatistics[] }) {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="발주처명, 사업자번호 검색..."
+              placeholder="설치 협력사명, 사업자번호 검색..."
               className="w-full pl-9 pr-8 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
             />
             {searchQuery && (
@@ -1264,7 +1264,7 @@ function CompaniesTab({ stats }: { stats: CompanyStatistics[] }) {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">발주처</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">설치 협력사</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">상태</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">총 배차</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">완료</th>

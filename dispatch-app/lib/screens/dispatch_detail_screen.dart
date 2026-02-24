@@ -451,7 +451,7 @@ class _DispatchDetailScreenState extends State<DispatchDetailScreen> {
                 minimumSize: const Size(double.infinity, 50),
                 side: const BorderSide(color: Colors.red),
               ),
-              child: const Text('거절 (다른 기사에게 넘기기)',
+              child: const Text('거절 (다른 장비 공급사에게 넘기기)',
                   style: TextStyle(fontSize: 16, color: Colors.red)),
             ),
           ],
@@ -576,7 +576,7 @@ class _DispatchDetailScreenState extends State<DispatchDetailScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('지정 배차 거절'),
-        content: const Text('이 배차를 거절하시겠습니까?\n거절하면 다른 기사들에게 공개됩니다.'),
+        content: const Text('이 배차를 거절하시겠습니까?\n거절하면 다른 장비 공급사들에게 공개됩니다.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
           ElevatedButton(
@@ -593,7 +593,7 @@ class _DispatchDetailScreenState extends State<DispatchDetailScreen> {
       if (context.mounted) {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('지정 배차를 거절했습니다. 다른 기사들에게 공개됩니다.')),
+            const SnackBar(content: Text('지정 배차를 거절했습니다. 다른 장비 공급사들에게 공개됩니다.')),
           );
           Navigator.of(context).pop();
         } else {

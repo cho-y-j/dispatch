@@ -17,7 +17,7 @@ export function calculateCompletionRate(completed: number, total: number): numbe
 }
 
 // ========================================
-// 기사 통계 확장 (완료율 추가)
+// 장비 공급사 통계 확장 (완료율 추가)
 // ========================================
 export function extendDriverStatistics(stats: DriverStatistics[]): ExtendedDriverStatistics[] {
   return stats.map((driver) => ({
@@ -27,7 +27,7 @@ export function extendDriverStatistics(stats: DriverStatistics[]): ExtendedDrive
 }
 
 // ========================================
-// 발주처 통계 확장 (완료율 추가)
+// 설치 협력사 통계 확장 (완료율 추가)
 // ========================================
 export function extendCompanyStatistics(stats: CompanyStatistics[]): ExtendedCompanyStatistics[] {
   return stats.map((company) => ({

@@ -235,7 +235,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.description),
-                  title: const Text('기사 등록 / 서류 관리'),
+                  title: const Text('장비 공급사 등록 / 서류 관리'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
                     Navigator.of(context).push(
@@ -423,13 +423,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _getRoleText(UserRole role) {
     switch (role) {
       case UserRole.DRIVER:
-        return '기사';
+        return '장비 공급사';
       case UserRole.STAFF:
         return '직원';
       case UserRole.ADMIN:
         return '관리자';
       case UserRole.COMPANY:
-        return '발주처';
+        return '설치 협력사';
       case UserRole.HEAD_OFFICE:
         return '원청';
     }

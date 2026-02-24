@@ -36,6 +36,6 @@ public class SettlementSummary {
     private Double amountChangeRate;  // 증감률 (%)
 
     // 기타 참고
-    private Integer uniqueDriverCount;   // 기간 내 이용 기사 수
-    private Integer uniqueCompanyCount;  // 기간 내 이용 발주처 수
+    private Integer uniqueDriverCount;   // 기간 내 이용 장비 공급사 수
+    private Integer uniqueCompanyCount;  // 기간 내 이용 설치 협력사 수
 }

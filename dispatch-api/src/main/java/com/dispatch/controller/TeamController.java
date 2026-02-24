@@ -49,7 +49,7 @@ public class TeamController {
 
     @GetMapping("/company/{companyId}")
     @PreAuthorize("hasAnyRole('HEAD_OFFICE', 'ADMIN')")
-    @Operation(summary = "특정 발주처의 팀 목록 (원청/관리자)")
+    @Operation(summary = "특정 설치 협력사의 팀 목록 (원청/관리자)")
     public ResponseEntity<ApiResponse<List<TeamResponse>>> getCompanyTeams(
             @PathVariable Long companyId) {
 
@@ -147,7 +147,7 @@ public class TeamController {
 
     @GetMapping("/company/{companyId}/members")
     @PreAuthorize("hasAnyRole('HEAD_OFFICE', 'ADMIN')")
-    @Operation(summary = "발주처 전체 멤버 목록 (팀 미배정 포함)")
+    @Operation(summary = "설치 협력사 전체 멤버 목록 (팀 미배정 포함)")
     public ResponseEntity<ApiResponse<List<TeamMemberResponse>>> getCompanyMembers(
             @PathVariable Long companyId) {
 
@@ -157,7 +157,7 @@ public class TeamController {
 
     @PostMapping("/company/{companyId}/members")
     @PreAuthorize("hasAnyRole('HEAD_OFFICE', 'ADMIN')")
-    @Operation(summary = "발주처 멤버 생성 (팀 미배정) - 어드민용")
+    @Operation(summary = "설치 협력사 멤버 생성 (팀 미배정) - 어드민용")
     public ResponseEntity<ApiResponse<TeamMemberResponse>> createCompanyMember(
             @PathVariable Long companyId,
             @Valid @RequestBody TeamMemberCreateRequest request) {

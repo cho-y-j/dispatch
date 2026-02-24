@@ -155,7 +155,7 @@ public class VerifyService {
         log.info("Verification with data requested: driverId={}, type={}", driverId, type);
 
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
         DriverVerification.VerificationType verificationType;
         try {
@@ -275,7 +275,7 @@ public class VerifyService {
     }
 
     /**
-     * 전체 기사 검증 요약 목록 조회
+     * 전체 장비 공급사 검증 요약 목록 조회
      */
     @Transactional(readOnly = true)
     public List<DriverVerificationSummary> getAllDriverVerificationSummaries() {
@@ -287,23 +287,23 @@ public class VerifyService {
     }
 
     /**
-     * 특정 기사 검증 요약 조회
+     * 특정 장비 공급사 검증 요약 조회
      */
     @Transactional(readOnly = true)
     public DriverVerificationSummary getVerificationSummary(Long driverId) {
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
         return buildVerificationSummary(driver);
     }
 
     /**
-     * 특정 기사 검증 이력 조회
+     * 특정 장비 공급사 검증 이력 조회
      */
     @Transactional(readOnly = true)
     public List<DriverVerificationResponse> getVerificationHistory(Long driverId) {
         driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
         List<DriverVerification> verifications = driverVerificationRepository
                 .findByDriverIdOrderByCreatedAtDesc(driverId);
@@ -321,7 +321,7 @@ public class VerifyService {
         log.info("Manual approval: driverId={}, type={}", driverId, type);
 
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
         DriverVerification.VerificationType verificationType;
         try {
@@ -350,7 +350,7 @@ public class VerifyService {
         log.info("Manual rejection: driverId={}, type={}", driverId, type);
 
         Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> CustomException.notFound("기사를 찾을 수 없습니다"));
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
         DriverVerification.VerificationType verificationType;
         try {

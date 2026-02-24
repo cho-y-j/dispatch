@@ -44,7 +44,7 @@ public class PendingNotification {
     @Column(name = "processed_at")
     private LocalDateTime processedAt;
 
-    // 알림 발송된 기사 수
+    // 알림 발송된 장비 공급사 수
     @Column(name = "sent_count")
     private Integer sentCount;
 

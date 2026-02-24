@@ -21,7 +21,7 @@ class Dispatch {
   final MatchInfo? match;
   final DateTime createdAt;
 
-  // 수락 가능 여부 (기사용)
+  // 수락 가능 여부 (장비 공급사용)
   final bool? canAccept;
   final String? cannotAcceptReason;
 

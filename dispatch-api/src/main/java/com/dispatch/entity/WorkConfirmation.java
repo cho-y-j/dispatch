@@ -30,11 +30,11 @@ public class WorkConfirmation {
     @Column(name = "work_date", nullable = false)
     private LocalDate workDate;
 
-    // 발주처명
+    // 설치 협력사명
     @Column(name = "company_name", nullable = false)
     private String companyName;
 
-    // 기사명
+    // 장비 공급사명
     @Column(name = "driver_name", nullable = false)
     private String driverName;
 

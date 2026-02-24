@@ -244,7 +244,7 @@ class _CompanyDispatchListScreenState extends State<CompanyDispatchListScreen> w
                     controller: _searchController,
                     onChanged: (v) => setState(() => _searchQuery = v),
                     decoration: InputDecoration(
-                      hintText: '주소, 기사명, 코드 검색...',
+                      hintText: '주소, 장비 공급사명, 코드 검색...',
                       hintStyle: TextStyle(fontSize: 13, color: Colors.grey[400]),
                       prefixIcon: const Icon(Icons.search, size: 20),
                       suffixIcon: _searchQuery.isNotEmpty
@@ -713,7 +713,7 @@ class _DispatchCard extends StatelessWidget {
                     const Icon(Icons.person, size: 15, color: Colors.grey),
                     const SizedBox(width: 4),
                     Expanded(
-                      child: Text('기사: ${dispatch['driverName']}',
+                      child: Text('장비 공급사: ${dispatch['driverName']}',
                         style: TextStyle(color: Colors.grey[600], fontSize: 13)),
                     ),
                     if (status == 'COMPLETED' && dispatch['rating'] != null)

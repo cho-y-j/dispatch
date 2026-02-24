@@ -21,18 +21,18 @@ public class WebSocketMessage<T> {
 
     public enum MessageType {
         // 배차 관련
-        NEW_DISPATCH,           // 새 배차 등록됨 (기사에게)
+        NEW_DISPATCH,           // 새 배차 등록됨 (장비 공급사에게)
         DISPATCH_ACCEPTED,      // 배차 수락됨 (직원에게)
-        DISPATCH_ARRIVED,       // 기사 현장 도착 (직원에게)
+        DISPATCH_ARRIVED,       // 장비 공급사 현장 도착 (직원에게)
         DISPATCH_COMPLETED,     // 작업 완료 (직원에게)
         DISPATCH_CANCELLED,     // 배차 취소됨
 
-        // 기사 관련
-        DRIVER_APPROVED,        // 기사 승인됨 (기사에게)
-        DRIVER_REJECTED,        // 기사 거절됨 (기사에게)
+        // 장비 공급사 관련
+        DRIVER_APPROVED,        // 장비 공급사 승인됨 (장비 공급사에게)
+        DRIVER_REJECTED,        // 장비 공급사 거절됨 (장비 공급사에게)
 
         // 위치 관련
-        LOCATION_UPDATE,        // 기사 위치 업데이트 (직원에게)
+        LOCATION_UPDATE,        // 장비 공급사 위치 업데이트 (직원에게)
 
         // 채팅 관련
         CHAT_MESSAGE,           // 채팅 메시지

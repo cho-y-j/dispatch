@@ -78,7 +78,7 @@ export default function DriverCreateDispatchPage() {
           <Check size={32} className="text-green-600" />
         </div>
         <h2 className="text-xl font-bold text-gray-900 mb-2">배차가 등록되었습니다</h2>
-        <p className="text-gray-500">주변 기사들에게 알림이 전송됩니다.</p>
+        <p className="text-gray-500">주변 장비 공급사들에게 알림이 전송됩니다.</p>
       </div>
     );
   }

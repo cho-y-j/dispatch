@@ -53,7 +53,7 @@ class _CompanyStatisticsScreenState extends State<CompanyStatisticsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('발주처 통계'),
+        title: const Text('설치 협력사 통계'),
         backgroundColor: Colors.purple[600],
         foregroundColor: Colors.white,
       ),

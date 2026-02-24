@@ -198,7 +198,7 @@ export default function WorkCodesPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input
             type="text"
-            placeholder="코드, 주소, 발주처, 작업설명 검색..."
+            placeholder="코드, 주소, 설치 협력사, 작업설명 검색..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -244,13 +244,13 @@ export default function WorkCodesPage() {
               </select>
             </div>
             <div>
-              <label className="text-xs text-gray-500 mb-1 block">발주처</label>
+              <label className="text-xs text-gray-500 mb-1 block">설치 협력사</label>
               <select
                 value={companyFilter}
                 onChange={e => setCompanyFilter(e.target.value)}
                 className={`w-full px-2.5 py-2 border rounded-lg text-sm ${companyFilter ? 'border-blue-400 bg-blue-50 text-blue-700' : 'text-gray-600'}`}
               >
-                <option value="">전체 발주처</option>
+                <option value="">전체 설치 협력사</option>
                 {companyOptions.map(c => (
                   <option key={c} value={c}>{c}</option>
                 ))}
@@ -380,7 +380,7 @@ export default function WorkCodesPage() {
                     <DetailItem label="작업 코드" value={wc.code} mono />
                     <DetailItem label="상태" value={wc.status === 'AVAILABLE' ? '사용 가능' : wc.status === 'USED' ? '사용됨' : '만료'} />
                     <DetailItem label="원청" value={wc.headOfficeName} />
-                    <DetailItem label="지정 발주처" value={wc.targetCompanyName || '전체 발주처'} />
+                    <DetailItem label="지정 설치 협력사" value={wc.targetCompanyName || '전체 설치 협력사'} />
                     <DetailItem label="현장 주소" value={wc.siteAddress ? `${wc.siteAddress}${wc.siteDetail ? ` ${wc.siteDetail}` : ''}` : '-'} />
                     <DetailItem label="작업 일시" value={wc.workDate ? `${wc.workDate} ${wc.workTime?.slice(0, 5) || ''}` : '-'} />
                     <DetailItem label="장비" value={wc.equipmentType ? `${EquipmentTypeLabels[wc.equipmentType]}${wc.equipmentHeight ? ` ${wc.equipmentHeight}m` : ''}` : '-'} />
@@ -595,9 +595,9 @@ function CreateWorkCodeModal({
             <p className="mt-1 text-xs text-gray-400">코드를 직접 입력하세요</p>
           </div>
 
-          {/* 발주처 선택 */}
+          {/* 설치 협력사 선택 */}
           <div className="relative" ref={dropdownRef}>
-            <label className="block text-sm font-medium text-gray-700 mb-1">발주처 지정 (선택)</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">설치 협력사 지정 (선택)</label>
             <button
               type="button"
               onClick={() => setCompanyDropdownOpen(!companyDropdownOpen)}
@@ -609,7 +609,7 @@ function CreateWorkCodeModal({
                   {selectedCompany.name}
                 </span>
               ) : (
-                <span className="text-gray-400">전체 발주처</span>
+                <span className="text-gray-400">전체 설치 협력사</span>
               )}
               <ChevronDown size={16} className="text-gray-400" />
             </button>
@@ -623,7 +623,7 @@ function CreateWorkCodeModal({
                       type="text"
                       value={companySearch}
                       onChange={e => setCompanySearch(e.target.value)}
-                      placeholder="발주처 검색..."
+                      placeholder="설치 협력사 검색..."
                       className="w-full pl-8 pr-3 py-2 border rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
                       autoFocus
                     />
@@ -635,7 +635,7 @@ function CreateWorkCodeModal({
                     onClick={() => { update('targetCompanyId', undefined); setCompanyDropdownOpen(false); setCompanySearch(''); }}
                     className={`w-full text-left px-3 py-2.5 text-sm hover:bg-gray-50 ${!form.targetCompanyId ? 'bg-blue-50 text-blue-600' : 'text-gray-400'}`}
                   >
-                    전체 발주처
+                    전체 설치 협력사
                   </button>
                   {filteredCompanies.map(c => (
                     <button
@@ -654,7 +654,7 @@ function CreateWorkCodeModal({
                 </div>
               </div>
             )}
-            <p className="mt-1 text-xs text-gray-400">지정하면 해당 발주처만 이 코드를 사용할 수 있습니다</p>
+            <p className="mt-1 text-xs text-gray-400">지정하면 해당 설치 협력사만 이 코드를 사용할 수 있습니다</p>
           </div>
 
           {/* 장비 타입 */}

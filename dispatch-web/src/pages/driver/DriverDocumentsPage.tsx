@@ -5,7 +5,7 @@ import { VerificationType, DriverVerificationSummary, DriverVerificationHistory 
 
 const DOCUMENT_CATEGORIES = [
   {
-    label: '기사 서류',
+    label: '장비 공급사 서류',
     items: [
       { type: VerificationType.LICENSE, name: '운전면허' },
       { type: VerificationType.BUSINESS, name: '사업자등록' },

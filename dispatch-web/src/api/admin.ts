@@ -20,7 +20,7 @@ import {
   UpdatePriceRequest,
 } from '../types';
 
-// ==================== 기사 관리 ====================
+// ==================== 장비 공급사 관리 ====================
 
 export const getAllDrivers = async (): Promise<ApiResponse<Driver[]>> => {
   const response = await client.get('/admin/drivers');
@@ -69,7 +69,7 @@ export const createDriver = async (data: CreateDriverRequest): Promise<ApiRespon
   return response.data;
 };
 
-// ==================== 기사 장비 관리 ====================
+// ==================== 장비 공급사 장비 관리 ====================
 
 export const addEquipmentForDriver = async (driverId: number, data: {
   type: string;
@@ -87,7 +87,7 @@ export const deleteEquipmentForDriver = async (driverId: number, equipmentId: nu
   return response.data;
 };
 
-// ==================== 발주처 관리 ====================
+// ==================== 설치 협력사 관리 ====================
 
 export const getAllCompanies = async (): Promise<ApiResponse<Company[]>> => {
   const response = await client.get('/admin/companies');
@@ -339,7 +339,7 @@ export const deletePrice = async (id: number): Promise<ApiResponse<void>> => {
   return response.data;
 };
 
-// ==================== 배차 기사 배정 ====================
+// ==================== 배차 장비 공급사 배정 ====================
 
 export const adminAssignDriver = async (dispatchId: number, driverId: number) => {
   const response = await client.post(`/admin/dispatches/${dispatchId}/assign`, null, {

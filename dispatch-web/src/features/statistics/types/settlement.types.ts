@@ -11,7 +11,7 @@
 export interface ISettlementFilterParams {
   startDate: string;  // ISO format: YYYY-MM-DD
   endDate: string;    // ISO format: YYYY-MM-DD
-  keyword?: string;   // 검색어 (기사명, 발주처명 등)
+  keyword?: string;   // 검색어 (장비 공급사명, 설치 협력사명 등)
   sortField?: SettlementSortField;
   sortOrder?: 'asc' | 'desc';
   page?: number;
@@ -167,9 +167,9 @@ export interface IDriverSettlementStats {
   globalWarningCount: number;
 }
 
-// 기사 정산 상세 (드릴다운용)
+// 장비 공급사 정산 상세 (드릴다운용)
 export interface IDriverSettlementDetail extends IDriverSettlementStats {
-  // 발주처별 breakdown (Admin용)
+  // 설치 협력사별 breakdown (Admin용)
   companyBreakdown?: ICompanyBreakdownItem[];
 
   // 작업 내역 리스트
@@ -214,7 +214,7 @@ export interface ICompanySettlementStats {
   // 💰 총 지출 금액
   totalSpent: number;
 
-  // 이용 기사 수
+  // 이용 장비 공급사 수
   uniqueDriverCount: number;
 
   // 기타
@@ -240,7 +240,7 @@ export interface ISettlementSummary {
   totalAmount: number;           // 총 금액
 
   // Admin용: 전체 정산액
-  // Company용: 내 발주처 지출액
+  // Company용: 내 설치 협력사 지출액
 
   // 비교 (선택적)
   previousPeriodAmount?: number;

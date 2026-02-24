@@ -329,10 +329,10 @@ export default function DashboardPage() {
               <Users className="text-yellow-600" size={24} />
               <div>
                 <p className="font-medium text-yellow-800">
-                  승인 대기 중인 기사가 {pendingDrivers.length}명 있습니다
+                  승인 대기 중인 장비 공급사가 {pendingDrivers.length}명 있습니다
                 </p>
                 <p className="text-sm text-yellow-600">
-                  기사 승인 페이지에서 확인해주세요.
+                  장비 공급사 승인 페이지에서 확인해주세요.
                 </p>
               </div>
             </div>
@@ -412,7 +412,7 @@ export default function DashboardPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="주소, 코드번호, 기사명, 발주처 검색..."
+            placeholder="주소, 코드번호, 장비 공급사명, 설치 협력사 검색..."
             className="w-full pl-9 pr-8 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
           />
           {searchQuery && (
@@ -484,13 +484,13 @@ export default function DashboardPage() {
               options={REGIONS.map((r) => ({ value: r, label: r }))}
             />
             <MultiCheckFilter
-              label="발주처"
+              label="설치 협력사"
               selected={companyFilters}
               onChange={setCompanyFilters}
               options={filterOptions.companies.map((c) => ({ value: c, label: c }))}
             />
             <MultiCheckFilter
-              label="기사"
+              label="장비 공급사"
               selected={driverFilters}
               onChange={setDriverFilters}
               options={filterOptions.drivers.map((d) => ({ value: d, label: d }))}
@@ -800,7 +800,7 @@ function DispatchRow({
             <span className="font-medium text-gray-900 truncate">{dispatch.siteAddress}</span>
           </span>
         </div>
-        {/* 2줄: 기사, 발주처 배지 */}
+        {/* 2줄: 장비 공급사, 설치 협력사 배지 */}
         <div className="flex items-center gap-2 mb-1 flex-wrap">
           {driverName && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-100 text-blue-800 rounded-lg text-sm font-semibold">

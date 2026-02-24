@@ -25,7 +25,7 @@ public class NotificationService {
     private final FcmService fcmService;
 
     /**
-     * 새 배차 등록 알림 - 모든 활성 기사에게 브로드캐스트
+     * 새 배차 등록 알림 - 모든 활성 장비 공급사에게 브로드캐스트
      */
     public void notifyNewDispatch(DispatchRequest dispatch) {
         String title = "새 배차 요청";
@@ -38,10 +38,10 @@ public class NotificationService {
                 DispatchNotification.from(dispatch)
         );
 
-        // 모든 기사에게 브로드캐스트 (WebSocket)
+        // 모든 장비 공급사에게 브로드캐스트 (WebSocket)
         messagingTemplate.convertAndSend("/topic/dispatches", message);
 
-        // FCM 푸시 알림 - 모든 기사에게
+        // FCM 푸시 알림 - 모든 장비 공급사에게
         Map<String, String> data = createDispatchData(dispatch);
         fcmService.sendToRole(User.UserRole.DRIVER, title, body, data);
 
@@ -57,7 +57,7 @@ public class NotificationService {
 
     public void notifyDispatchAccepted(DispatchRequest dispatch, DispatchMatch match) {
         String title = "배차 수락됨";
-        String body = String.format("기사가 배차를 수락했습니다. (배차 #%d)", dispatch.getId());
+        String body = String.format("장비 공급사가 배차를 수락했습니다. (배차 #%d)", dispatch.getId());
 
         WebSocketMessage<DispatchNotification> message = WebSocketMessage.of(
                 MessageType.DISPATCH_ACCEPTED,
@@ -81,15 +81,15 @@ public class NotificationService {
     }
 
     /**
-     * 기사 현장 도착 알림 - 요청한 직원에게
+     * 장비 공급사 현장 도착 알림 - 요청한 직원에게
      */
     public void notifyDriverArrived(DispatchRequest dispatch) {
         notifyDriverArrived(dispatch, null);
     }
 
     public void notifyDriverArrived(DispatchRequest dispatch, DispatchMatch match) {
-        String title = "기사 도착";
-        String body = String.format("기사가 현장에 도착했습니다. (배차 #%d)", dispatch.getId());
+        String title = "장비 공급사 도착";
+        String body = String.format("장비 공급사가 현장에 도착했습니다. (배차 #%d)", dispatch.getId());
 
         WebSocketMessage<DispatchNotification> message = WebSocketMessage.of(
                 MessageType.DISPATCH_ARRIVED,
@@ -172,7 +172,7 @@ public class NotificationService {
         );
         fcmService.sendToUser(dispatch.getRequester().getId(), title, body, data);
 
-        // 매칭된 기사가 있으면 기사에게도 (WebSocket + FCM)
+        // 매칭된 장비 공급사가 있으면 장비 공급사에게도 (WebSocket + FCM)
         if (match != null && match.getExecutor() != null) {
             messagingTemplate.convertAndSendToUser(
                     match.getExecutor().getEmail(),
@@ -186,11 +186,11 @@ public class NotificationService {
     }
 
     /**
-     * 기사 승인 알림 - 기사에게
+     * 장비 공급사 승인 알림 - 장비 공급사에게
      */
     public void notifyDriverApproved(Driver driver) {
         String title = "가입 승인";
-        String body = "축하합니다! 기사 등록이 승인되었습니다. 이제 배차를 받을 수 있습니다.";
+        String body = "축하합니다! 장비 공급사 등록이 승인되었습니다. 이제 배차를 받을 수 있습니다.";
 
         WebSocketMessage<Void> message = WebSocketMessage.of(
                 MessageType.DRIVER_APPROVED,
@@ -216,11 +216,11 @@ public class NotificationService {
     }
 
     /**
-     * 기사 거절 알림 - 기사에게
+     * 장비 공급사 거절 알림 - 장비 공급사에게
      */
     public void notifyDriverRejected(Driver driver, String reason) {
         String title = "가입 거절";
-        String body = "기사 등록이 거절되었습니다. 사유: " + reason;
+        String body = "장비 공급사 등록이 거절되었습니다. 사유: " + reason;
 
         WebSocketMessage<String> message = WebSocketMessage.of(
                 MessageType.DRIVER_REJECTED,
@@ -247,13 +247,13 @@ public class NotificationService {
     }
 
     /**
-     * 기사 위치 업데이트 - 직원에게
+     * 장비 공급사 위치 업데이트 - 직원에게
      */
     public void notifyLocationUpdate(DispatchRequest dispatch, LocationUpdate location) {
         WebSocketMessage<LocationUpdate> message = WebSocketMessage.of(
                 MessageType.LOCATION_UPDATE,
                 "위치 업데이트",
-                "기사 위치가 업데이트되었습니다.",
+                "장비 공급사 위치가 업데이트되었습니다.",
                 location
         );
 
@@ -289,7 +289,7 @@ public class NotificationService {
     }
 
     /**
-     * 기사에게 위치 전송 요청 (data-only FCM, 알림 표시 없이)
+     * 장비 공급사에게 위치 전송 요청 (data-only FCM, 알림 표시 없이)
      */
     public void sendLocationRequest(Long driverId, Long dispatchId) {
         Map<String, String> data = new HashMap<>();

@@ -37,7 +37,7 @@ export default function DriversPage() {
   }, [activeTab]);
 
   const handleApprove = async (id: number) => {
-    if (!confirm('이 기사를 승인하시겠습니까?')) return;
+    if (!confirm('이 장비 공급사를 승인하시겠습니까?')) return;
 
     setProcessingId(id);
     try {
@@ -130,13 +130,13 @@ export default function DriversPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">기사 관리</h1>
+        <h1 className="text-2xl font-bold text-gray-900">장비 공급사 관리</h1>
         <button
           onClick={() => setShowCreateModal(true)}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
         >
           <Plus size={18} />
-          기사 추가
+          장비 공급사 추가
         </button>
       </div>
 
@@ -163,7 +163,7 @@ export default function DriversPage() {
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
           }`}
         >
-          전체 기사
+          전체 장비 공급사
         </button>
       </div>
 
@@ -201,8 +201,8 @@ export default function DriversPage() {
           {searchQuery.trim()
             ? '검색 결과가 없습니다.'
             : activeTab === 'pending'
-              ? '승인 대기 중인 기사가 없습니다.'
-              : '등록된 기사가 없습니다.'
+              ? '승인 대기 중인 장비 공급사가 없습니다.'
+              : '등록된 장비 공급사가 없습니다.'
           }
         </div>
       ) : activeTab === 'pending' ? (
@@ -223,7 +223,7 @@ export default function DriversPage() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">기사</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">장비 공급사</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">등급</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">평점</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">장비</th>
@@ -506,9 +506,9 @@ function GradeChangeModal({
   return (
     <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <h2 className="text-xl font-bold mb-4">기사 등급 변경</h2>
+        <h2 className="text-xl font-bold mb-4">장비 공급사 등급 변경</h2>
         <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-          <p className="text-sm text-gray-600">기사: <span className="font-medium text-gray-900">{driver.name}</span></p>
+          <p className="text-sm text-gray-600">장비 공급사: <span className="font-medium text-gray-900">{driver.name}</span></p>
           <p className="text-sm text-gray-600">현재 등급: <span className="font-medium text-gray-900">{driver.grade ? DriverGradeLabels[driver.grade] : '미설정'}</span></p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -655,7 +655,7 @@ function CreateDriverModal({
         });
       }
     } catch (error: any) {
-      const msg = error?.response?.data?.message || '기사 계정 생성에 실패했습니다.';
+      const msg = error?.response?.data?.message || '장비 공급사 계정 생성에 실패했습니다.';
       alert(msg);
     } finally {
       setLoading(false);
@@ -673,12 +673,12 @@ function CreateDriverModal({
   return (
     <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <h2 className="text-xl font-bold mb-4">기사 계정 생성</h2>
+        <h2 className="text-xl font-bold mb-4">장비 공급사 계정 생성</h2>
 
         {result ? (
           <div className="space-y-4">
             <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-              <p className="text-green-800 font-medium mb-3">기사 계정이 생성되었습니다!</p>
+              <p className="text-green-800 font-medium mb-3">장비 공급사 계정이 생성되었습니다!</p>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-gray-600">이메일:</span>
@@ -691,7 +691,7 @@ function CreateDriverModal({
               </div>
             </div>
             <p className="text-xs text-gray-500">
-              이 정보를 기사에게 전달해주세요. 초기 비밀번호는 다시 확인할 수 없습니다.
+              이 정보를 장비 공급사에게 전달해주세요. 초기 비밀번호는 다시 확인할 수 없습니다.
             </p>
             <div className="flex gap-3">
               <button
@@ -718,7 +718,7 @@ function CreateDriverModal({
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="기사 이름"
+                placeholder="장비 공급사 이름"
                 required
               />
             </div>
@@ -840,7 +840,7 @@ function CreateDriverModal({
                 disabled={loading}
                 className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
               >
-                {loading ? '생성 중...' : '기사 생성'}
+                {loading ? '생성 중...' : '장비 공급사 생성'}
               </button>
             </div>
           </form>
@@ -964,7 +964,7 @@ function EquipmentManager({ driver, onRefresh }: { driver: Driver; onRefresh: ()
   );
 }
 
-// 전체 기사 테이블용 인라인 장비 추가 버튼
+// 전체 장비 공급사 테이블용 인라인 장비 추가 버튼
 function InlineEquipmentAdd({ driverId, onAdded }: { driverId: number; onAdded: () => void }) {
   const [show, setShow] = useState(false);
   const [eqType, setEqType] = useState('AERIAL_PLATFORM');

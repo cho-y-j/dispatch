@@ -299,7 +299,7 @@ export default function DriverProfilePage() {
             <Building2 size={20} className="text-gray-400" />
             <div>
               <p className="text-sm font-medium text-gray-900">{profile.driverGroupName}</p>
-              <p className="text-xs text-gray-500">{profile.orgRole === 'MASTER' ? '마스터' : '소속 기사'}</p>
+              <p className="text-xs text-gray-500">{profile.orgRole === 'MASTER' ? '마스터' : '소속 장비 공급사'}</p>
             </div>
           </div>
         </div>

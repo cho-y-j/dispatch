@@ -401,7 +401,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  '* 회원가입 후 기사 등록 및 서류 제출이 필요합니다.',
+                  '* 회원가입 후 장비 공급사 등록 및 서류 제출이 필요합니다.',
                   style: TextStyle(color: Colors.grey, fontSize: 12),
                   textAlign: TextAlign.center,
                 ),

@@ -47,7 +47,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
           children: [
             Icon(Icons.business, color: Colors.orange[600]),
             const SizedBox(width: 8),
-            const Text('발주처'),
+            const Text('설치 협력사'),
           ],
         ),
         actions: [

@@ -8,12 +8,12 @@ class WorkReport {
   final String? workTime;
   final String? equipmentTypeName;
   final String? workDescription;
-  // 발주처 정보
+  // 설치 협력사 정보
   final int? companyId;
   final String? companyName;
   final String staffName;
   final String staffPhone;
-  // 기사 정보
+  // 장비 공급사 정보
   final int driverId;
   final String driverName;
   final String driverPhone;
@@ -26,14 +26,14 @@ class WorkReport {
   final DateTime? arrivedAt;
   final DateTime? workStartedAt;
   final DateTime? completedAt;
-  // 서명 - 기사
+  // 서명 - 장비 공급사
   final String? driverSignature;
   final DateTime? driverSignedAt;
   // 서명 - 현장 담당자
   final String? clientSignature;
   final String? clientName;
   final DateTime? clientSignedAt;
-  // 서명 - 발주처 확인
+  // 서명 - 설치 협력사 확인
   final String? companySignature;
   final String? companySignedBy;
   final DateTime? companySignedAt;

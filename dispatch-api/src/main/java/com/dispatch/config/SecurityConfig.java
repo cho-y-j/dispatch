@@ -41,7 +41,7 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // 공개 엔드포인트
-                        .requestMatchers(HttpMethod.POST, "/api/companies/register").permitAll()  // 발주처 회원가입
+                        .requestMatchers(HttpMethod.POST, "/api/companies/register").permitAll()  // 설치 협력사 회원가입
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()  // CORS preflight
                         // 비밀번호 변경은 인증 필요
                         .requestMatchers("/api/auth/change-password").authenticated()
@@ -60,11 +60,11 @@ public class SecurityConfig {
                         ).permitAll()
                         // 관리자/원청 전용
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "HEAD_OFFICE")
-                        // 직원/발주처/원청 전용
+                        // 직원/설치 협력사/원청 전용
                         .requestMatchers("/api/dispatches/create").hasAnyRole("STAFF", "ADMIN", "COMPANY", "HEAD_OFFICE")
-                        // 기사 전용
+                        // 장비 공급사 전용
                         .requestMatchers("/api/drivers/**").hasAnyRole("DRIVER", "ADMIN", "HEAD_OFFICE")
-                        // 발주처/원청 전용
+                        // 설치 협력사/원청 전용
                         .requestMatchers("/api/companies/my/**").hasAnyRole("COMPANY", "STAFF", "HEAD_OFFICE")
                         // 팀 관리
                         .requestMatchers("/api/teams/**").hasAnyRole("COMPANY", "STAFF", "HEAD_OFFICE", "ADMIN")

@@ -98,13 +98,13 @@ class DispatchServiceTest {
         // 업로드 디렉토리 설정 (리플렉션)
         ReflectionTestUtils.setField(dispatchService, "uploadDir", "/tmp/test-uploads");
 
-        // 발주처
+        // 설치 협력사
         company = Company.builder()
                 .id(1L)
-                .name("테스트 발주처")
+                .name("테스트 설치 협력사")
                 .build();
 
-        // 발주처 직원 (배차 요청자)
+        // 설치 협력사 직원 (배차 요청자)
         staffUser = User.builder()
                 .id(10L)
                 .email("staff@test.com")
@@ -134,11 +134,11 @@ class DispatchServiceTest {
                 .build();
         driverGroup.getEquipments().add(equipment);
 
-        // 기사 유저
+        // 장비 공급사 유저
         driverUser = User.builder()
                 .id(20L)
                 .email("driver@test.com")
-                .name("이기사")
+                .name("이테스트")
                 .phone("010-2222-2222")
                 .role(User.UserRole.DRIVER)
                 .status(User.UserStatus.APPROVED)
@@ -146,7 +146,7 @@ class DispatchServiceTest {
                 .build();
         driverGroup.getMembers().add(driverUser);
 
-        // 기사 엔티티
+        // 장비 공급사 엔티티
         driver = Driver.builder()
                 .id(1L)
                 .user(driverUser)
@@ -199,7 +199,7 @@ class DispatchServiceTest {
             assertThat(response).isNotNull();
             assertThat(response.getStatus()).isEqualTo(DispatchRequest.DispatchStatus.MATCHED);
             assertThat(response.getMatch()).isNotNull();
-            assertThat(response.getMatch().getDriverName()).isEqualTo("이기사");
+            assertThat(response.getMatch().getDriverName()).isEqualTo("이테스트");
             assertThat(response.getMatch().getStatus()).isEqualTo(DispatchMatch.MatchStatus.ACCEPTED);
 
             // 비관적 잠금 findByIdForUpdate 호출 검증
@@ -271,7 +271,7 @@ class DispatchServiceTest {
         @Test
         @DisplayName("장비 미보유 시 BAD_REQUEST 예외")
         void acceptDispatch_noEquipment_throwsBadRequest() {
-            // given: 기사의 소속 운송사에 해당 장비 타입이 없음
+            // given: 장비 공급사의 소속 운송사에 해당 장비 타입이 없음
             DriverGroup emptyGroup = DriverGroup.builder()
                     .id(101L)
                     .name("장비없는 운송사")
@@ -290,7 +290,7 @@ class DispatchServiceTest {
             User driverUserNoEquip = User.builder()
                     .id(30L)
                     .email("noequip@test.com")
-                    .name("박기사")
+                    .name("박테스트")
                     .phone("010-3333-3333")
                     .role(User.UserRole.DRIVER)
                     .status(User.UserStatus.APPROVED)
@@ -320,7 +320,7 @@ class DispatchServiceTest {
         }
 
         @Test
-        @DisplayName("미검증 기사 배차 수락 시 FORBIDDEN 예외")
+        @DisplayName("미검증 장비 공급사 배차 수락 시 FORBIDDEN 예외")
         void acceptDispatch_unverifiedDriver_throwsForbidden() {
             // given
             Driver unverifiedDriver = Driver.builder()
@@ -426,7 +426,7 @@ class DispatchServiceTest {
             assertThat(response).isNotNull();
             assertThat(response.getStatus()).isEqualTo(DispatchRequest.DispatchStatus.MATCHED);
             assertThat(response.getMatch()).isNotNull();
-            assertThat(response.getMatch().getDriverName()).isEqualTo("이기사");
+            assertThat(response.getMatch().getDriverName()).isEqualTo("이테스트");
             assertThat(response.getMatch().getStatus()).isEqualTo(DispatchMatch.MatchStatus.ACCEPTED);
 
             // 자동매칭이므로 알림 전송

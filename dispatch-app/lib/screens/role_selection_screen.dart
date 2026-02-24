@@ -59,21 +59,21 @@ class RoleSelectionScreen extends StatelessWidget {
               ),
               const SizedBox(height: 60),
 
-              // 기사 카드
+              // 장비 공급사 카드
               _RoleCard(
                 icon: Icons.person,
-                title: '기사 (수주처)',
+                title: '장비 공급사 (수주처)',
                 description: '배차를 수락하고 작업을 수행합니다',
                 color: Colors.blue,
                 onTap: () => _saveRoleAndNavigate(context, 'DRIVER'),
               ),
               const SizedBox(height: 20),
 
-              // 발주처 카드
+              // 설치 협력사 카드
               _RoleCard(
                 icon: Icons.business,
-                title: '발주처 (업체)',
-                description: '배차를 등록하고 기사를 관리합니다',
+                title: '설치 협력사 (업체)',
+                description: '배차를 등록하고 장비 공급사를 관리합니다',
                 color: Colors.orange,
                 onTap: () => _saveRoleAndNavigate(context, 'COMPANY'),
               ),

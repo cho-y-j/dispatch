@@ -256,12 +256,12 @@ class _WorkReportCard extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  _buildSignatureStatus('기사', report.isSignedByDriver),
+                  _buildSignatureStatus('장비 공급사', report.isSignedByDriver),
                   const SizedBox(width: 4),
                   _buildSignatureStatus('현장', report.isSignedByClient),
                 ],
               ),
-              // Sign button (발주처 확인 안 됐으면 서명 버튼 표시)
+              // Sign button (설치 협력사 확인 안 됐으면 서명 버튼 표시)
               if (!report.isConfirmedByCompany) ...[
                 const SizedBox(height: 12),
                 SizedBox(
@@ -446,8 +446,8 @@ class _WorkReportDetailSheet extends StatelessWidget {
                       _buildInfoRow('작업 내용', report.workDescription!),
                   ]),
                   const SizedBox(height: 20),
-                  // 기사 정보
-                  _buildSection('기사 정보', [
+                  // 장비 공급사 정보
+                  _buildSection('장비 공급사 정보', [
                     _buildInfoRow('이름', report.driverName),
                     _buildInfoRow('연락처', report.driverPhone),
                   ]),
@@ -480,7 +480,7 @@ class _WorkReportDetailSheet extends StatelessWidget {
                   // 서명 현황
                   _buildSection('서명 현황', [
                     _buildSignatureRow(
-                      '기사 서명',
+                      '장비 공급사 서명',
                       report.driverSignature,
                       report.driverSignedAt,
                       report.driverName,
@@ -492,7 +492,7 @@ class _WorkReportDetailSheet extends StatelessWidget {
                       report.clientName,
                     ),
                     _buildSignatureRow(
-                      '발주처 확인',
+                      '설치 협력사 확인',
                       report.companySignature,
                       report.companySignedAt,
                       report.companySignedBy,
@@ -768,7 +768,7 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('발주처 최종 서명'),
+      title: const Text('설치 협력사 최종 서명'),
       content: SizedBox(
         width: MediaQuery.of(context).size.width * 0.9,
         child: SingleChildScrollView(
@@ -797,7 +797,7 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '기사: ${widget.report.driverName}',
+                      '장비 공급사: ${widget.report.driverName}',
                       style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                     ),
                   ],

@@ -20,14 +20,14 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/companies")
 @RequiredArgsConstructor
-@Tag(name = "발주처", description = "발주처(업체) 관련 API")
+@Tag(name = "설치 협력사", description = "설치 협력사(업체) 관련 API")
 public class CompanyController {
 
     private final CompanyService companyService;
     private final StatisticsService statisticsService;
 
     @PostMapping("/register")
-    @Operation(summary = "발주처 회원가입", description = "발주처(업체)가 직접 회원가입합니다")
+    @Operation(summary = "설치 협력사 회원가입", description = "설치 협력사(업체)가 직접 회원가입합니다")
     public ResponseEntity<ApiResponse<CompanyResponse>> register(
             @Valid @RequestBody CompanyRegisterRequest request) {
 
@@ -59,7 +59,7 @@ public class CompanyController {
 
     @GetMapping("/statistics")
     @PreAuthorize("hasAnyRole('COMPANY', 'STAFF', 'HEAD_OFFICE')")
-    @Operation(summary = "내 발주처 통계", description = "로그인한 사용자 소속 발주처의 통계를 조회합니다")
+    @Operation(summary = "내 설치 협력사 통계", description = "로그인한 사용자 소속 설치 협력사의 통계를 조회합니다")
     public ResponseEntity<ApiResponse<CompanyStatistics>> getMyCompanyStatistics(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 

@@ -32,7 +32,7 @@ export interface AuthResponse {
   passwordChangeRequired?: boolean;
 }
 
-// 기사 관련 타입
+// 장비 공급사 관련 타입
 export enum VerificationStatus {
   PENDING = 'PENDING',
   VERIFYING = 'VERIFYING',
@@ -213,6 +213,7 @@ export interface Dispatch {
   codeNumber?: string;
   companyId?: number;
   companyName?: string;
+  headOfficeName?: string;
   status: DispatchStatus;
   match?: DispatchMatch;
   rating?: DriverRating;
@@ -227,7 +228,7 @@ export interface ApiResponse<T> {
   data?: T;
 }
 
-// 발주처 관련 타입
+// 설치 협력사 관련 타입
 export enum CompanyStatus {
   PENDING = 'PENDING',
   APPROVED = 'APPROVED',
@@ -266,7 +267,7 @@ export interface Company {
   approvedAt?: string;
 }
 
-// 기사 등급 관련 타입
+// 장비 공급사 등급 관련 타입
 export enum DriverGrade {
   GRADE_1 = 'GRADE_1',
   GRADE_2 = 'GRADE_2',
@@ -472,12 +473,12 @@ export interface WorkReport {
   workTime: string;
   equipmentTypeName?: string;
   workDescription?: string;
-  // 발주처 정보
+  // 설치 협력사 정보
   companyId?: number;
   companyName?: string;
   staffName: string;
   staffPhone: string;
-  // 기사 정보
+  // 장비 공급사 정보
   driverId: number;
   driverName: string;
   driverPhone: string;
@@ -490,14 +491,14 @@ export interface WorkReport {
   arrivedAt?: string;
   workStartedAt?: string;
   completedAt?: string;
-  // 서명 - 기사
+  // 서명 - 장비 공급사
   driverSignature?: string;
   driverSignedAt?: string;
   // 서명 - 현장 담당자
   clientSignature?: string;
   clientName?: string;
   clientSignedAt?: string;
-  // 서명 - 발주처 확인
+  // 서명 - 설치 협력사 확인
   companySignature?: string;
   companySignedBy?: string;
   companySignedAt?: string;
@@ -653,7 +654,7 @@ export interface CreatePriceRequest {
 
 export interface UpdatePriceRequest extends CreatePriceRequest {}
 
-// 기사 검색 결과
+// 장비 공급사 검색 결과
 export interface DriverSearchResult {
   id: number;
   name: string;

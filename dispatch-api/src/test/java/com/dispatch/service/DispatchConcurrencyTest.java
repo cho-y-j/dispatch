@@ -94,7 +94,7 @@ class DispatchConcurrencyTest {
 
         company = Company.builder()
                 .id(1L)
-                .name("테스트 발주처")
+                .name("테스트 설치 협력사")
                 .build();
 
         staffUser = User.builder()
@@ -122,7 +122,7 @@ class DispatchConcurrencyTest {
     }
 
     /**
-     * 기사 + 유저 + 드라이버그룹 + 장비를 한 세트로 생성하는 헬퍼
+     * 장비 공급사 + 유저 + 드라이버그룹 + 장비를 한 세트로 생성하는 헬퍼
      */
     private record DriverSet(User user, Driver driver, DriverGroup driverGroup) {}
 
@@ -171,14 +171,14 @@ class DispatchConcurrencyTest {
     @Test
     @DisplayName("10명 동시 수락 시 1명만 성공 (비관적 잠금 시뮬레이션)")
     void tenDriversAcceptSameDispatch_onlyOneSucceeds() throws InterruptedException {
-        // given: 10명의 기사 생성
+        // given: 10명의 장비 공급사 생성
         int driverCount = 10;
         List<DriverSet> drivers = new ArrayList<>();
         for (int i = 0; i < driverCount; i++) {
-            drivers.add(createDriverSet(20L + i, i + 1, "기사" + (i + 1)));
+            drivers.add(createDriverSet(20L + i, i + 1, "장비 공급사" + (i + 1)));
         }
 
-        // Mock 설정: 각 기사의 User/Driver 조회
+        // Mock 설정: 각 장비 공급사의 User/Driver 조회
         for (DriverSet ds : drivers) {
             lenient().when(userRepository.findById(ds.user().getId()))
                     .thenReturn(Optional.of(ds.user()));
@@ -325,10 +325,10 @@ class DispatchConcurrencyTest {
     @DisplayName("request_id Unique Constraint - 중복 매칭 시 예외 발생")
     void uniqueConstraint_duplicateMatch_throwsException() {
         // given: 이미 매칭이 존재하는 배차
-        DriverSet ds1 = createDriverSet(20L, 1L, "기사A");
-        DriverSet ds2 = createDriverSet(21L, 2L, "기사B");
+        DriverSet ds1 = createDriverSet(20L, 1L, "장비 공급사A");
+        DriverSet ds2 = createDriverSet(21L, 2L, "장비 공급사B");
 
-        // 첫 번째 기사가 이미 매칭됨
+        // 첫 번째 장비 공급사가 이미 매칭됨
         DispatchMatch existingMatch = DispatchMatch.builder()
                 .id(5000L)
                 .request(openDispatch)
@@ -378,7 +378,7 @@ class DispatchConcurrencyTest {
     @DisplayName("동시 취소와 수락 - 취소 중인 배차 수락 방지")
     void concurrentCancelAndAccept_cancelWins() {
         // given: 배차가 취소 처리 중
-        DriverSet ds = createDriverSet(20L, 1L, "기사A");
+        DriverSet ds = createDriverSet(20L, 1L, "장비 공급사A");
 
         when(userRepository.findById(20L)).thenReturn(Optional.of(ds.user()));
         when(driverRepository.findByUserId(20L)).thenReturn(Optional.of(ds.driver()));
@@ -417,7 +417,7 @@ class DispatchConcurrencyTest {
         User userNoGroup = User.builder()
                 .id(30L)
                 .email("nogroup@test.com")
-                .name("무소속기사")
+                .name("무소속테스트")
                 .phone("010-9999-9999")
                 .role(User.UserRole.DRIVER)
                 .status(User.UserStatus.APPROVED)

@@ -136,7 +136,7 @@ export default function AccountSettingsPage() {
         </button>
       </div>
 
-      {/* 회사 정보 (발주처만) */}
+      {/* 회사 정보 (설치 협력사만) */}
       {isCompanyUser && company && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
           <div className="flex items-center gap-2 mb-4">

@@ -186,7 +186,7 @@ class WebSocketService {
     };
   }
 
-  // 위치 업데이트 전송 (기사용)
+  // 위치 업데이트 전송 (장비 공급사용)
   sendLocationUpdate(latitude: number, longitude: number, heading?: number, speed?: number): void {
     if (!this.client?.connected) {
       console.warn('[WebSocket] Not connected, cannot send location');

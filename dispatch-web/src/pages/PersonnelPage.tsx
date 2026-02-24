@@ -67,7 +67,7 @@ export default function PersonnelPage() {
         </div>
       ) : filteredDrivers.length === 0 ? (
         <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">
-          {searchQuery ? '검색 결과가 없습니다.' : '등록된 기사가 없습니다.'}
+          {searchQuery ? '검색 결과가 없습니다.' : '등록된 장비 공급사가 없습니다.'}
         </div>
       ) : (
         <div className="grid gap-4">
@@ -82,7 +82,7 @@ export default function PersonnelPage() {
 
 function DriverCard({ driver }: { driver: Driver }) {
   const handleClick = () => {
-    // 새 창으로 기사 서류 검증 페이지 열기
+    // 새 창으로 장비 공급사 서류 검증 페이지 열기
     const width = 900;
     const height = 800;
     const left = (window.screen.width - width) / 2;
