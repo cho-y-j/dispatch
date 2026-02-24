@@ -11,6 +11,7 @@ export interface CompanyRegisterRequest {
   contactEmail: string;
   contactPhone: string;
   password: string;
+  domain?: string;
   termsConsent?: boolean;
   privacyConsent?: boolean;
   thirdPartyConsent?: boolean;

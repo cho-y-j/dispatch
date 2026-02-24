@@ -51,6 +51,10 @@ public class HeadOffice {
     @Column(name = "code_prefix", length = 10)
     private String codePrefix;
 
+    // 도메인 매칭용 (예: "sk" → sk.on1.kr에서 가입 시 자동 소속)
+    @Column(name = "domain", unique = true)
+    private String domain;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default

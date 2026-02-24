@@ -43,4 +43,7 @@ public class CompanyRegisterRequest {
     @NotBlank(message = "비밀번호는 필수입니다")
     @Size(min = 1, message = "비밀번호를 입력해주세요")
     private String password;
+
+    // 도메인 기반 원청 매칭 (프론트에서 서브도메인 전달, 예: "sk")
+    private String domain;
 }

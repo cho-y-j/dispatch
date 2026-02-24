@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Slf4j
@@ -31,7 +32,6 @@ public class TeamService {
         Company company;
 
         if (isAdminLike(currentUser) && request.getCompanyId() != null) {
-            // HEAD_OFFICE/ADMIN이 특정 발주처에 팀 생성
             company = companyRepository.findById(request.getCompanyId())
                     .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
         } else {
@@ -129,30 +129,35 @@ public class TeamService {
 
         validateAccess(team, currentUser);
 
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw CustomException.conflict("이미 등록된 이메일입니다");
+        String[] resolved = resolveIdentifier(request.getIdentifier());
+        String email = resolved[0];
+        String phone = resolved[1];
+
+        if (userRepository.existsByEmail(email)) {
+            throw CustomException.conflict("이미 등록된 이메일/전화번호입니다: " + request.getIdentifier());
         }
-        if (userRepository.existsByPhone(request.getPhone().replaceAll("-", ""))) {
-            throw CustomException.conflict("이미 등록된 전화번호입니다");
+        if (phone != null && !phone.isEmpty() && userRepository.existsByPhone(phone)) {
+            throw CustomException.conflict("이미 등록된 전화번호입니다: " + request.getIdentifier());
         }
 
         User.OrgRole orgRole = request.getOrgRole() != null ? request.getOrgRole() : User.OrgRole.SUB;
 
         User member = User.builder()
-                .email(request.getEmail())
+                .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .name(request.getName())
-                .phone(request.getPhone().replaceAll("-", ""))
+                .phone(phone != null ? phone : "tmp_" + System.currentTimeMillis())
                 .role(User.UserRole.COMPANY)
                 .status(User.UserStatus.APPROVED)
                 .orgRole(orgRole)
                 .team(team)
                 .company(team.getCompany())
+                .headOffice(team.getCompany().getHeadOffice())
                 .isPasswordChangeRequired(true)
                 .build();
 
         userRepository.save(member);
-        log.info("팀원 생성: {} → 팀 {} (email={}, by={})", member.getName(), team.getName(), member.getEmail(), currentUser.getEmail());
+        log.info("팀원 생성: {} → 팀 {} (identifier={}, by={})", member.getName(), team.getName(), request.getIdentifier(), currentUser.getEmail());
 
         return TeamMemberResponse.from(member);
     }
@@ -197,32 +202,141 @@ public class TeamService {
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
 
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw CustomException.conflict("이미 등록된 이메일입니다");
+        String[] resolved = resolveIdentifier(request.getIdentifier());
+        String email = resolved[0];
+        String phone = resolved[1];
+
+        if (userRepository.existsByEmail(email)) {
+            throw CustomException.conflict("이미 등록된 이메일/전화번호입니다: " + request.getIdentifier());
         }
-        if (userRepository.existsByPhone(request.getPhone().replaceAll("-", ""))) {
-            throw CustomException.conflict("이미 등록된 전화번호입니다");
+        if (phone != null && !phone.isEmpty() && userRepository.existsByPhone(phone)) {
+            throw CustomException.conflict("이미 등록된 전화번호입니다: " + request.getIdentifier());
         }
 
         User.OrgRole orgRole = request.getOrgRole() != null ? request.getOrgRole() : User.OrgRole.SUB;
 
         User member = User.builder()
-                .email(request.getEmail())
+                .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .name(request.getName())
-                .phone(request.getPhone().replaceAll("-", ""))
+                .phone(phone != null ? phone : "tmp_" + System.currentTimeMillis())
                 .role(User.UserRole.COMPANY)
                 .status(User.UserStatus.APPROVED)
                 .orgRole(orgRole)
                 .team(null)
                 .company(company)
+                .headOffice(company.getHeadOffice())
                 .isPasswordChangeRequired(true)
                 .build();
 
         userRepository.save(member);
-        log.info("회사 멤버 생성 (미배정): {} → company {} (email={})", member.getName(), company.getName(), member.getEmail());
+        log.info("회사 멤버 생성 (미배정): {} → company {} (identifier={})", member.getName(), company.getName(), request.getIdentifier());
 
         return TeamMemberResponse.from(member);
+    }
+
+    @Transactional
+    public BulkMemberCreateResponse createBulkMembers(Long companyId, BulkMemberCreateRequest request, User currentUser) {
+        Company company = companyRepository.findById(companyId)
+                .orElseThrow(() -> CustomException.notFound("발주처를 찾을 수 없습니다"));
+
+        List<BulkMemberCreateResponse.BulkResultItem> results = new ArrayList<>();
+        int successCount = 0;
+        int failCount = 0;
+
+        for (BulkMemberCreateRequest.BulkMemberItem item : request.getMembers()) {
+            try {
+                String[] resolved = resolveIdentifier(item.getIdentifier());
+                String email = resolved[0];
+                String phone = resolved[1];
+
+                if (userRepository.existsByEmail(email)) {
+                    throw new RuntimeException("이미 등록된 이메일/전화번호: " + item.getIdentifier());
+                }
+                if (phone != null && !phone.isEmpty() && userRepository.existsByPhone(phone)) {
+                    throw new RuntimeException("이미 등록된 전화번호: " + item.getIdentifier());
+                }
+
+                // 팀 매칭 (이름으로)
+                Team team = null;
+                if (item.getTeamName() != null && !item.getTeamName().isBlank()) {
+                    team = teamRepository.findByNameAndCompanyId(item.getTeamName(), company.getId())
+                            .orElseGet(() -> {
+                                // 팀 자동 생성
+                                Team newTeam = Team.builder()
+                                        .name(item.getTeamName())
+                                        .company(company)
+                                        .createdBy(currentUser.getId())
+                                        .build();
+                                teamRepository.save(newTeam);
+                                log.info("일괄 등록 중 팀 자동 생성: {} (company={})", item.getTeamName(), company.getId());
+                                return newTeam;
+                            });
+                }
+
+                User.OrgRole orgRole = item.getOrgRole() != null ? item.getOrgRole() : User.OrgRole.SUB;
+
+                User member = User.builder()
+                        .email(email)
+                        .password(passwordEncoder.encode(item.getPassword()))
+                        .name(item.getName())
+                        .phone(phone != null ? phone : "tmp_" + System.currentTimeMillis())
+                        .role(User.UserRole.COMPANY)
+                        .status(User.UserStatus.APPROVED)
+                        .orgRole(orgRole)
+                        .team(team)
+                        .company(company)
+                        .headOffice(company.getHeadOffice())
+                        .isPasswordChangeRequired(true)
+                        .build();
+
+                userRepository.save(member);
+                successCount++;
+
+                results.add(BulkMemberCreateResponse.BulkResultItem.builder()
+                        .name(item.getName())
+                        .identifier(item.getIdentifier())
+                        .success(true)
+                        .build());
+
+            } catch (Exception e) {
+                failCount++;
+                results.add(BulkMemberCreateResponse.BulkResultItem.builder()
+                        .name(item.getName())
+                        .identifier(item.getIdentifier())
+                        .success(false)
+                        .error(e.getMessage())
+                        .build());
+            }
+        }
+
+        log.info("일괄 멤버 생성 완료: 성공 {}, 실패 {} (company={}, by={})",
+                successCount, failCount, company.getName(), currentUser.getEmail());
+
+        return BulkMemberCreateResponse.builder()
+                .totalCount(request.getMembers().size())
+                .successCount(successCount)
+                .failCount(failCount)
+                .results(results)
+                .build();
+    }
+
+    @Transactional
+    public void resetMemberPassword(Long userId, String newPassword, User currentUser) {
+        User member = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        // 같은 회사 소속인지 확인 (ADMIN은 무조건 가능)
+        if (currentUser.getRole() != User.UserRole.ADMIN) {
+            if (currentUser.getCompany() == null || member.getCompany() == null
+                    || !currentUser.getCompany().getId().equals(member.getCompany().getId())) {
+                throw CustomException.forbidden("같은 회사의 멤버만 비밀번호를 변경할 수 있습니다");
+            }
+        }
+
+        member.setPassword(passwordEncoder.encode(newPassword));
+        member.setIsPasswordChangeRequired(false);
+        log.info("관리자 비밀번호 변경: {} (by={})", member.getEmail(), currentUser.getEmail());
     }
 
     @Transactional(readOnly = true)
@@ -233,13 +347,28 @@ public class TeamService {
                 .toList();
     }
 
+    /**
+     * identifier를 이메일 또는 전화번호로 판별하여 [email, phone] 배열 반환
+     * - 전화번호: email = "{phone}@phone.local", phone = 정규화된 번호
+     * - 이메일: email = 입력값, phone = null
+     */
+    private String[] resolveIdentifier(String identifier) {
+        String normalized = identifier.replaceAll("-", "").trim();
+        if (normalized.matches("^01[0-9]{8,9}$")) {
+            // 전화번호
+            return new String[]{ normalized + "@phone.local", normalized };
+        } else {
+            // 이메일
+            return new String[]{ identifier.trim(), null };
+        }
+    }
+
     private boolean isAdminLike(User user) {
         return user.getRole() == User.UserRole.HEAD_OFFICE
                 || user.getRole() == User.UserRole.ADMIN;
     }
 
     private void validateAccess(Team team, User currentUser) {
-        // HEAD_OFFICE, ADMIN은 모든 회사 팀 접근 가능
         if (isAdminLike(currentUser)) {
             return;
         }

@@ -44,17 +44,17 @@ export default function MainLayout() {
     { path: '/driver/dispatches', label: '배차 목록', icon: FileText },
     { path: '/driver/create-dispatch', label: '배차 등록', icon: PlusCircle },
     { path: '/driver/my-dispatches', label: '내 배차', icon: ClipboardCheck },
-    { path: '/driver/map', label: '배차 지도', icon: MapPin },
+    { path: '/dispatch-map', label: '배차 지도', icon: MapPin },
     { path: '/driver/equipment', label: '장비 관리', icon: Truck },
     { path: '/driver/documents', label: '서류 관리', icon: KeyRound },
     { path: '/driver/statistics', label: '통계', icon: BarChart3 },
     { path: '/driver/profile', label: '프로필', icon: Users },
   ] : [
-    { path: '/dispatches', label: '배차 관리', icon: FileText },
+    ...(!isHeadOffice ? [{ path: '/dispatches', label: '배차 관리', icon: FileText }] : []),
     { path: '/dashboard', label: '대시보드', icon: LayoutDashboard },
     { path: '/dispatch-map', label: '배차 지도', icon: MapPin },
     { path: '/work-reports', label: '작업 확인서', icon: ClipboardCheck },
-    ...(!isAdminLike ? [
+    ...(!isAdminLike && user?.orgRole === 'MASTER' ? [
       { path: '/teams', label: '팀 관리', icon: Users },
     ] : []),
     ...(isAdminLike ? [
@@ -71,7 +71,9 @@ export default function MainLayout() {
         { path: '/settings', label: '설정', icon: Settings },
       ] : []),
     ] : [
-      { path: '/company-statistics', label: '통계', icon: BarChart3 },
+      ...(user?.orgRole === 'MASTER' ? [
+        { path: '/company-statistics', label: '통계', icon: BarChart3 },
+      ] : []),
     ]),
   ];
 
@@ -95,7 +97,7 @@ export default function MainLayout() {
       >
         <div className="px-4 flex items-center h-[53px] border-b border-gray-200">
           <div>
-            <h1 className="text-lg font-bold text-blue-600 leading-tight">리프트온 배차시스템</h1>
+            <h1 className="text-lg font-bold text-blue-600 leading-tight">{window.location.hostname.startsWith('sky') ? '리프트온 배차시스템' : 'ADT캡스 배차시스템'}</h1>
             <p className="text-xs text-gray-500 leading-tight">
               {isAdmin ? '관리자' : isHeadOffice ? '원청' : isDriver ? '기사' : '직원'} 웹
             </p>

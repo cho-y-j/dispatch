@@ -195,4 +195,41 @@ public class TeamController {
         TeamMemberResponse response = teamService.transferMember(userId, request, userDetails.getUser());
         return ResponseEntity.ok(ApiResponse.success("팀이 이동되었습니다", response));
     }
+
+    @PutMapping("/members/{userId}/reset-password")
+    @Operation(summary = "팀원 비밀번호 변경", description = "관리자가 팀원의 비밀번호를 변경합니다")
+    public ResponseEntity<ApiResponse<Void>> resetMemberPassword(
+            @PathVariable Long userId,
+            @Valid @RequestBody ResetPasswordRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        var caller = userDetails.getUser();
+        if (caller.getOrgRole() != com.dispatch.entity.User.OrgRole.MASTER
+                && caller.getRole() != com.dispatch.entity.User.UserRole.ADMIN
+                && caller.getRole() != com.dispatch.entity.User.UserRole.HEAD_OFFICE) {
+            throw com.dispatch.exception.CustomException.forbidden("권한이 없습니다");
+        }
+        teamService.resetMemberPassword(userId, request.getNewPassword(), caller);
+        return ResponseEntity.ok(ApiResponse.success("비밀번호가 변경되었습니다", null));
+    }
+
+    @PostMapping("/members/bulk-upload")
+    @Operation(summary = "팀원 일괄 등록", description = "엑셀에서 파싱한 데이터로 팀원을 일괄 생성합니다")
+    public ResponseEntity<ApiResponse<BulkMemberCreateResponse>> bulkCreateMembers(
+            @Valid @RequestBody BulkMemberCreateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        var user = userDetails.getUser();
+        if (user.getCompany() == null) {
+            throw com.dispatch.exception.CustomException.badRequest("소속 회사가 없습니다");
+        }
+        if (user.getOrgRole() != com.dispatch.entity.User.OrgRole.MASTER
+                && user.getRole() != com.dispatch.entity.User.UserRole.ADMIN) {
+            throw com.dispatch.exception.CustomException.forbidden("권한이 없습니다");
+        }
+        BulkMemberCreateResponse response = teamService.createBulkMembers(user.getCompany().getId(), request, user);
+        return ResponseEntity.ok(ApiResponse.success(
+                String.format("일괄 등록 완료: 성공 %d명, 실패 %d명", response.getSuccessCount(), response.getFailCount()),
+                response));
+    }
 }

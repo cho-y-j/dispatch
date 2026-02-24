@@ -67,6 +67,11 @@ public class Company {
     @Builder.Default
     private Integer warningCount = 0;
 
+    // 소속 원청 (도메인 기반 자동 연결)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "head_office_id")
+    private HeadOffice headOffice;
+
     // 전담 기사 (장비공급사)
     @Column(name = "preferred_driver_id")
     private Long preferredDriverId;

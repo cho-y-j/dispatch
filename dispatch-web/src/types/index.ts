@@ -103,11 +103,30 @@ export const EquipmentTypeLabels: Record<EquipmentType, string> = {
 export interface Equipment {
   id: number;
   type: EquipmentType;
+  typeName?: string;
   model?: string;
   tonnage?: string;
   maxHeight?: number;
   vehicleNumber?: string;
+  status?: string;
   images?: string[];
+  assignedDriverId?: number;
+  assignedDriverName?: string;
+  assignedDriverPhone?: string;
+  inUse?: boolean;
+}
+
+export interface GroupMember {
+  id: number;
+  name: string;
+  phone: string;
+  orgRole: 'MASTER' | 'SUB' | null;
+}
+
+export interface TeamResponse {
+  groupId: number;
+  groupName: string;
+  members: GroupMember[];
 }
 
 // 배차 관련 타입
@@ -156,16 +175,20 @@ export interface DispatchMatch {
   driverPhone?: string;
   driver?: Driver;
   matchedAt: string;
+  departedAt?: string;
   arrivedAt?: string;
+  workStartedAt?: string;
   completedAt?: string;
   signedAt?: string;
   status: MatchStatus;
   finalPrice?: number;
+  workNotes?: string;
   driverSignature?: string;
   clientSignature?: string;
   clientName?: string;
   workReportUrl?: string;
   workPhotos?: string[];
+  companyConfirmed?: boolean;
 }
 
 export interface Dispatch {
@@ -594,10 +617,29 @@ export interface TeamCreateRequest {
 
 export interface TeamMemberCreateRequest {
   name: string;
-  email: string;
-  phone: string;
+  identifier: string;  // 이메일 또는 전화번호
   password: string;
   orgRole: 'MASTER' | 'SUB';
+}
+
+export interface BulkMemberItem {
+  teamName: string;
+  name: string;
+  identifier: string;
+  password: string;
+  orgRole: 'MASTER' | 'SUB';
+}
+
+export interface BulkMemberCreateResponse {
+  totalCount: number;
+  successCount: number;
+  failCount: number;
+  results: {
+    name: string;
+    identifier: string;
+    success: boolean;
+    error?: string;
+  }[];
 }
 
 export interface CreatePriceRequest {

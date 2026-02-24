@@ -3,7 +3,7 @@ import {
   Building2, Check, X, Plus, Search, AlertTriangle, Ban, Eye,
   ChevronRight, ChevronDown, Users, ArrowLeft, Phone, Mail,
   Pencil, Trash2, UserPlus, GripVertical, ArrowRightLeft, Copy,
-  UserCheck, MapPin, Loader2,
+  UserCheck, MapPin, Loader2, UserX,
 } from 'lucide-react';
 import {
   Company, CompanyStatus, CompanyStatusLabels,
@@ -18,7 +18,7 @@ import {
 import {
   getCompanyTeams, createTeam, updateTeam, deleteTeam,
   createTeamMember, removeTeamMember, transferMember,
-  getCompanyMembers, createCompanyMember,
+  getCompanyMembers, createCompanyMember, withdrawMember,
 } from '../api/team';
 import { useKakaoAddress } from '../hooks/useKakaoAddress';
 
@@ -489,6 +489,18 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
     } catch { alert('팀원 제거에 실패했습니다.'); }
   };
 
+  const handleWithdrawMember = async (member: TeamMember | MemberWithTeam) => {
+    if (!confirm(`"${member.name}" 님의 계정을 탈퇴 처리하시겠습니까?\n\n⚠️ 이 작업은 되돌릴 수 없습니다.\n이름, 이메일, 전화번호가 모두 삭제됩니다.`)) return;
+    try {
+      await withdrawMember(member.id);
+      alert(`"${member.name}" 님의 계정이 탈퇴 처리되었습니다.`);
+      await loadData();
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '회원 탈퇴에 실패했습니다.';
+      alert(msg);
+    }
+  };
+
   if (loading) {
     return (
       <div className="p-6">
@@ -692,6 +704,7 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
                   onQuickAssign={handleQuickAssign}
                   quickAssignOpen={quickAssignMember?.id === member.id}
                   onToggleQuickAssign={(m) => setQuickAssignMember(quickAssignMember?.id === m.id ? null : m)}
+                  onWithdraw={handleWithdrawMember}
                 />
               ))
             )}
@@ -722,6 +735,7 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
                 onEdit={() => { setEditingTeam(team); setShowTeamModal(true); }}
                 onDelete={() => handleDeleteTeam(team)}
                 onRemoveMember={(m) => handleRemoveMember(team.id, m)}
+                onWithdrawMember={handleWithdrawMember}
               />
             ))}
 
@@ -785,7 +799,7 @@ function TeamSplitView({ company: initialCompany, onBack }: { company: Company; 
 // 좌측 멤버 아이템 (드래그 + 퀵 어사인)
 // ===================================================================
 function MemberItem({
-  member, teams, onDragStart, onQuickAssign, quickAssignOpen, onToggleQuickAssign,
+  member, teams, onDragStart, onQuickAssign, quickAssignOpen, onToggleQuickAssign, onWithdraw,
 }: {
   member: MemberWithTeam;
   teams: Team[];
@@ -793,6 +807,7 @@ function MemberItem({
   onQuickAssign: (m: MemberWithTeam, toTeamId: number) => void;
   quickAssignOpen: boolean;
   onToggleQuickAssign: (m: MemberWithTeam) => void;
+  onWithdraw: (m: MemberWithTeam) => void;
 }) {
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -833,6 +848,15 @@ function MemberItem({
             </span>
           </div>
         </div>
+
+        {/* Withdraw Button */}
+        <button
+          onClick={(e) => { e.stopPropagation(); onWithdraw(member); }}
+          className="p-1.5 text-gray-300 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+          title="회원 탈퇴"
+        >
+          <UserX className="w-4 h-4" />
+        </button>
 
         {/* Quick Assign Button */}
         <div className="relative" ref={popoverRef}>
@@ -875,7 +899,7 @@ function MemberItem({
 function TeamAccordion({
   team, expanded, onToggle, dragOver,
   onDragOver, onDragLeave, onDrop,
-  onEdit, onDelete, onRemoveMember,
+  onEdit, onDelete, onRemoveMember, onWithdrawMember,
 }: {
   team: Team;
   expanded: boolean;
@@ -887,6 +911,7 @@ function TeamAccordion({
   onEdit: () => void;
   onDelete: () => void;
   onRemoveMember: (m: TeamMember) => void;
+  onWithdrawMember: (m: TeamMember) => void;
 }) {
   return (
     <div
@@ -950,9 +975,14 @@ function TeamAccordion({
                       </div>
                     </div>
                   </div>
-                  <button onClick={() => onRemoveMember(member)} className="p-1.5 bg-red-50 text-red-400 hover:text-red-600 hover:bg-red-100 rounded" title="팀에서 제거">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => onRemoveMember(member)} className="p-1.5 bg-gray-50 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded" title="팀에서 제거">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => onWithdrawMember(member)} className="p-1.5 bg-red-50 text-red-400 hover:text-red-600 hover:bg-red-100 rounded" title="회원 탈퇴">
+                      <UserX className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1018,9 +1048,9 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
   const [loading, setLoading] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState<number | ''>(preselectedTeamId || '');
   const [formData, setFormData] = useState<TeamMemberCreateRequest>({
-    name: '', email: '', phone: '', password: '11112222', orgRole: 'SUB',
+    name: '', identifier: '', password: '11112222', orgRole: 'SUB',
   });
-  const [result, setResult] = useState<{ email: string; password: string } | null>(null);
+  const [result, setResult] = useState<{ identifier: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1028,7 +1058,7 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
     setLoading(true);
     try {
       await onSubmit(formData, selectedTeamId ? (selectedTeamId as number) : null);
-      setResult({ email: formData.email, password: formData.password });
+      setResult({ identifier: formData.identifier, password: formData.password });
     } catch {
       // onSubmit handles error alert
     } finally {
@@ -1038,7 +1068,7 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
 
   const handleCopy = () => {
     if (!result) return;
-    navigator.clipboard.writeText(`이메일: ${result.email}\n비밀번호: ${result.password}`);
+    navigator.clipboard.writeText(`ID: ${result.identifier}\n비밀번호: ${result.password}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -1054,8 +1084,8 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
               <p className="text-green-800 font-medium mb-3">계정이 생성되었습니다!</p>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-600">이메일:</span>
-                  <span className="font-medium">{result.email}</span>
+                  <span className="text-gray-600">ID (이메일/전화번호):</span>
+                  <span className="font-medium">{result.identifier}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">초기 비밀번호:</span>
@@ -1096,14 +1126,10 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="홍길동" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">이메일 *</label>
-                <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="example@company.com" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">전화번호 *</label>
-                <input type="tel" required value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="010-1234-5678" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">이메일 또는 전화번호 *</label>
+                <input type="text" required value={formData.identifier} onChange={(e) => setFormData({ ...formData, identifier: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="이메일 또는 전화번호 (예: 01012345678)" />
+                <p className="text-xs text-gray-500 mt-1">전화번호로 입력 시 해당 번호로 로그인할 수 있습니다.</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">초기 비밀번호 *</label>
@@ -1121,7 +1147,7 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
               </div>
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={onClose} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">취소</button>
-                <button type="submit" disabled={loading || !formData.name || !formData.email || !formData.password}
+                <button type="submit" disabled={loading || !formData.name || !formData.identifier || !formData.password}
                   className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
                   {loading ? '생성 중...' : '계정 생성'}
                 </button>

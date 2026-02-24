@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback, useRef, DragEvent } from 'react';
+import { useState, useEffect, useCallback, useRef, DragEvent, ChangeEvent } from 'react';
 import {
   Plus, GripVertical, Trash2, Pencil, UserPlus, X, Users,
   Search, ChevronDown, ArrowRightLeft, Mail, Phone, Copy,
+  Settings, Upload, Download, FileSpreadsheet,
 } from 'lucide-react';
-import { Team, TeamMember, TeamCreateRequest, TeamMemberCreateRequest } from '../types';
+import { Team, TeamMember, TeamCreateRequest, TeamMemberCreateRequest, BulkMemberItem, BulkMemberCreateResponse } from '../types';
 import { useAuthStore } from '../store/authStore';
 import * as teamApi from '../api/team';
 
@@ -21,6 +22,7 @@ export default function TeamManagementPage() {
   const [loading, setLoading] = useState(true);
   const [memberTab, setMemberTab] = useState<'all' | 'unassigned'>('all');
   const [memberSearch, setMemberSearch] = useState('');
+  const [teamSearch, setTeamSearch] = useState('');
   const [expandedTeams, setExpandedTeams] = useState<Set<number>>(new Set());
 
   // Drag state
@@ -35,6 +37,8 @@ export default function TeamManagementPage() {
   const [editingTeam, setEditingTeam] = useState<Team | null>(null);
   const [showMemberModal, setShowMemberModal] = useState(false);
   const [memberTeamId, setMemberTeamId] = useState<number | null>(null);
+  const [showExcelModal, setShowExcelModal] = useState(false);
+  const [settingsMember, setSettingsMember] = useState<MemberWithTeam | null>(null);
 
   // Inline team creation
   const [showInlineTeamInput, setShowInlineTeamInput] = useState(false);
@@ -198,7 +202,6 @@ export default function TeamManagementPage() {
       if (teamId) {
         await teamApi.createTeamMember(teamId, data);
       } else {
-        // 팀 미배정으로 생성
         await teamApi.createMyMember(data);
       }
       await loadData();
@@ -258,13 +261,23 @@ export default function TeamManagementPage() {
                 <span className="text-sm font-normal text-gray-500">({allMembers.filter(m => m.name !== '탈퇴회원').length}명)</span>
               </h2>
               {isMaster && (
-                <button
-                  onClick={() => { setMemberTeamId(null); setShowMemberModal(true); }}
-                  className="flex items-center gap-1 px-2.5 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  계정 생성
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setShowExcelModal(true)}
+                    className="flex items-center gap-1 px-2.5 py-1.5 bg-green-600 text-white text-xs rounded-lg hover:bg-green-700 transition-colors"
+                    title="엑셀 일괄 등록"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    일괄 등록
+                  </button>
+                  <button
+                    onClick={() => { setMemberTeamId(null); setShowMemberModal(true); }}
+                    className="flex items-center gap-1 px-2.5 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    계정 생성
+                  </button>
+                </div>
               )}
             </div>
 
@@ -309,7 +322,7 @@ export default function TeamManagementPage() {
                   isMaster={isMaster}
                   onDragStart={handleDragStart}
                   onQuickAssign={handleQuickAssign}
-                  onWithdraw={() => handleWithdrawMember(member)}
+                  onOpenSettings={() => setSettingsMember(member)}
                   quickAssignOpen={quickAssignMember?.id === member.id}
                   onToggleQuickAssign={(m) => setQuickAssignMember(quickAssignMember?.id === m.id ? null : m)}
                 />
@@ -326,10 +339,16 @@ export default function TeamManagementPage() {
               팀 보드
               <span className="text-sm font-normal text-gray-500">({teams.length}개 팀)</span>
             </h2>
+            <div className="relative w-56">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <input type="text" value={teamSearch} onChange={(e) => setTeamSearch(e.target.value)}
+                placeholder="팀 이름 검색..."
+                className="w-full pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-3 pb-4">
-            {teams.map(team => (
+            {teams.filter(t => !teamSearch.trim() || t.name.toLowerCase().includes(teamSearch.toLowerCase())).map(team => (
               <TeamAccordion
                 key={team.id}
                 team={team}
@@ -399,22 +418,47 @@ export default function TeamManagementPage() {
           preselectedTeamId={memberTeamId}
         />
       )}
+      {showExcelModal && (
+        <ExcelUploadModal
+          onClose={() => { setShowExcelModal(false); loadData(); }}
+          teams={teams}
+        />
+      )}
+      {settingsMember && (
+        <MemberSettingsModal
+          member={settingsMember}
+          teams={teams}
+          onClose={() => { setSettingsMember(null); }}
+          onWithdraw={() => { handleWithdrawMember(settingsMember); setSettingsMember(null); }}
+          onTransfer={async (toTeamId) => { await doTransfer(settingsMember, toTeamId); setSettingsMember(null); }}
+          onPasswordReset={async (newPw) => {
+            try {
+              await teamApi.resetMemberPassword(settingsMember.id, newPw);
+              alert('비밀번호가 변경되었습니다.');
+              setSettingsMember(null);
+            } catch (error: unknown) {
+              const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || '비밀번호 변경에 실패했습니다.';
+              alert(msg);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
 
 // ===================================================================
-// 좌측 멤버 아이템 (드래그 + 퀵 어사인 + 삭제)
+// 좌측 멤버 아이템 (드래그 + 퀵 어사인 + 설정)
 // ===================================================================
 function MemberItem({
-  member, teams, isMaster, onDragStart, onQuickAssign, onWithdraw, quickAssignOpen, onToggleQuickAssign,
+  member, teams, isMaster, onDragStart, onQuickAssign, onOpenSettings, quickAssignOpen, onToggleQuickAssign,
 }: {
   member: MemberWithTeam;
   teams: Team[];
   isMaster: boolean;
   onDragStart: (e: DragEvent, m: MemberWithTeam) => void;
   onQuickAssign: (m: MemberWithTeam, toTeamId: number) => void;
-  onWithdraw: () => void;
+  onOpenSettings: () => void;
   quickAssignOpen: boolean;
   onToggleQuickAssign: (m: MemberWithTeam) => void;
 }) {
@@ -490,13 +534,13 @@ function MemberItem({
               )}
             </div>
 
-            {/* Withdraw (Account Delete) Button */}
+            {/* Settings Button (replaces Delete) */}
             <button
-              onClick={(e) => { e.stopPropagation(); onWithdraw(); }}
-              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-              title="계정 삭제"
+              onClick={(e) => { e.stopPropagation(); onOpenSettings(); }}
+              className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+              title="팀원 설정"
             >
-              <Trash2 className="w-4 h-4" />
+              <Settings className="w-4 h-4" />
             </button>
           </div>
         )}
@@ -587,8 +631,12 @@ function TeamAccordion({
                         </span>
                       </div>
                       <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
-                        <span className="flex items-center gap-0.5"><Mail className="w-3 h-3" />{member.email}</span>
-                        {member.phone && <span className="flex items-center gap-0.5"><Phone className="w-3 h-3" />{member.phone}</span>}
+                        {!member.email.endsWith('@phone.local') && (
+                          <span className="flex items-center gap-0.5"><Mail className="w-3 h-3" />{member.email}</span>
+                        )}
+                        {member.phone && !member.phone.startsWith('tmp_') && (
+                          <span className="flex items-center gap-0.5"><Phone className="w-3 h-3" />{member.phone}</span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -653,6 +701,9 @@ function TeamFormModal({ team, onClose, onSubmit }: {
   );
 }
 
+// ===================================================================
+// 팀원 계정 생성 모달 (이메일+전화번호 → 단일 identifier 필드)
+// ===================================================================
 function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
   onClose: () => void;
   onSubmit: (data: TeamMemberCreateRequest, teamId: number | null) => Promise<void>;
@@ -662,9 +713,9 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
   const [loading, setLoading] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState<number | ''>(preselectedTeamId || '');
   const [formData, setFormData] = useState<TeamMemberCreateRequest>({
-    name: '', email: '', phone: '', password: '11112222', orgRole: 'SUB',
+    name: '', identifier: '', password: '11112222', orgRole: 'SUB',
   });
-  const [result, setResult] = useState<{ email: string; password: string } | null>(null);
+  const [result, setResult] = useState<{ identifier: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -672,7 +723,7 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
     setLoading(true);
     try {
       await onSubmit(formData, selectedTeamId ? (selectedTeamId as number) : null);
-      setResult({ email: formData.email, password: formData.password });
+      setResult({ identifier: formData.identifier, password: formData.password });
     } catch {
       // onSubmit handles error alert
     } finally {
@@ -682,7 +733,7 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
 
   const handleCopy = () => {
     if (!result) return;
-    navigator.clipboard.writeText(`이메일: ${result.email}\n비밀번호: ${result.password}`);
+    navigator.clipboard.writeText(`ID: ${result.identifier}\n비밀번호: ${result.password}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -698,8 +749,8 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
               <p className="text-green-800 font-medium mb-3">계정이 생성되었습니다!</p>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-600">이메일:</span>
-                  <span className="font-medium">{result.email}</span>
+                  <span className="text-gray-600">ID (이메일/전화번호):</span>
+                  <span className="font-medium">{result.identifier}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">초기 비밀번호:</span>
@@ -740,14 +791,10 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="홍길동" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">이메일 *</label>
-                <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="example@company.com" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">전화번호 *</label>
-                <input type="tel" required value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="010-1234-5678" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">이메일 또는 전화번호 *</label>
+                <input type="text" required value={formData.identifier} onChange={(e) => setFormData({ ...formData, identifier: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="이메일 또는 전화번호 (예: 01012345678)" />
+                <p className="text-xs text-gray-500 mt-1">전화번호로 입력 시 해당 번호로 로그인할 수 있습니다.</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">초기 비밀번호 *</label>
@@ -765,13 +812,424 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
               </div>
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={onClose} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">취소</button>
-                <button type="submit" disabled={loading || !formData.name || !formData.email || !formData.password}
+                <button type="submit" disabled={loading || !formData.name || !formData.identifier || !formData.password}
                   className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
                   {loading ? '생성 중...' : '계정 생성'}
                 </button>
               </div>
             </form>
           </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ===================================================================
+// 팀원 설정 모달 (비밀번호 변경 + 팀 이동 + 계정 탈퇴)
+// ===================================================================
+function MemberSettingsModal({ member, teams, onClose, onWithdraw, onTransfer, onPasswordReset }: {
+  member: MemberWithTeam;
+  teams: Team[];
+  onClose: () => void;
+  onWithdraw: () => void;
+  onTransfer: (toTeamId: number) => Promise<void>;
+  onPasswordReset: (newPassword: string) => Promise<void>;
+}) {
+  const [tab, setTab] = useState<'password' | 'transfer' | 'withdraw'>('password');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwLoading, setPwLoading] = useState(false);
+  const [selectedTeamId, setSelectedTeamId] = useState<number | ''>('');
+
+  const handlePasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPassword.trim()) return;
+    setPwLoading(true);
+    try {
+      await onPasswordReset(newPassword);
+    } finally {
+      setPwLoading(false);
+    }
+  };
+
+  const handleTransfer = async () => {
+    if (!selectedTeamId) return;
+    await onTransfer(selectedTeamId as number);
+  };
+
+  const displayId = member.email.endsWith('@phone.local')
+    ? member.phone
+    : member.email;
+
+  return (
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={onClose}>
+      <div className="bg-white rounded-lg p-6 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xl font-bold">팀원 설정</h2>
+          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+        </div>
+
+        {/* Member Info */}
+        <div className="p-3 bg-gray-50 rounded-lg mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-medium">
+              {member.name.charAt(0)}
+            </div>
+            <div>
+              <p className="font-medium text-gray-900">{member.name}</p>
+              <p className="text-xs text-gray-500">{displayId} / {member._teamName || '미배정'}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-1 mb-4 border-b border-gray-200">
+          <button onClick={() => setTab('password')}
+            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${tab === 'password' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+            비밀번호 변경
+          </button>
+          <button onClick={() => setTab('transfer')}
+            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${tab === 'transfer' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+            팀 이동
+          </button>
+          <button onClick={() => setTab('withdraw')}
+            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${tab === 'withdraw' ? 'border-red-600 text-red-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+            계정 삭제
+          </button>
+        </div>
+
+        {/* Tab Content */}
+        {tab === 'password' && (
+          <form onSubmit={handlePasswordReset} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">새 비밀번호</label>
+              <input type="text" required value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="새 비밀번호 입력" />
+              <p className="text-xs text-gray-500 mt-1">변경된 비밀번호로 바로 로그인할 수 있습니다.</p>
+            </div>
+            <button type="submit" disabled={pwLoading || !newPassword.trim()}
+              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+              {pwLoading ? '변경 중...' : '비밀번호 변경'}
+            </button>
+          </form>
+        )}
+
+        {tab === 'transfer' && (
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">이동할 팀</label>
+              <select value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value ? Number(e.target.value) : '')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                <option value="">팀 선택...</option>
+                {teams.filter(t => t.id !== member.teamId).map(t => (
+                  <option key={t.id} value={t.id}>{t.name} ({t.members?.length || 0}명)</option>
+                ))}
+              </select>
+            </div>
+            <button onClick={handleTransfer} disabled={!selectedTeamId}
+              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+              팀 이동
+            </button>
+          </div>
+        )}
+
+        {tab === 'withdraw' && (
+          <div className="space-y-4">
+            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-red-800 font-medium mb-1">계정을 삭제하시겠습니까?</p>
+              <p className="text-sm text-red-600">이 작업은 되돌릴 수 없습니다. "{member.name}" 님의 계정이 영구적으로 삭제됩니다.</p>
+            </div>
+            <button onClick={onWithdraw}
+              className="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">
+              계정 삭제 (탈퇴)
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ===================================================================
+// 엑셀 일괄 업로드 모달
+// ===================================================================
+function ExcelUploadModal({ onClose, teams }: {
+  onClose: () => void;
+  teams: Team[];
+}) {
+  const [step, setStep] = useState<'upload' | 'preview' | 'result'>('upload');
+  const [parsedData, setParsedData] = useState<BulkMemberItem[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [result, setResult] = useState<BulkMemberCreateResponse | null>(null);
+  const [error, setError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const downloadTemplate = () => {
+    // CSV 예시 파일 생성 (xlsx 라이브러리 없이도 동작)
+    const BOM = '\uFEFF';
+    const header = '소속팀,이름,ID(이메일 또는 전화번호),초기비밀번호,역할';
+    const row1 = 'A팀,홍길동,01012345678,11112222,팀원';
+    const row2 = 'B팀,김철수,kim@email.com,11112222,관리자';
+    const csv = BOM + [header, row1, row2].join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '팀원등록_예시.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError('');
+
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase();
+
+      if (ext === 'csv' || ext === 'txt') {
+        // CSV parsing
+        const text = await file.text();
+        const lines = text.split(/\r?\n/).filter(l => l.trim());
+        if (lines.length < 2) {
+          setError('데이터가 없습니다. 헤더와 최소 1행의 데이터가 필요합니다.');
+          return;
+        }
+
+        const rows = lines.slice(1); // skip header
+        const items: BulkMemberItem[] = rows.map(line => {
+          const cols = line.split(',').map(c => c.trim());
+          const roleStr = (cols[4] || '팀원').trim();
+          const orgRole: 'MASTER' | 'SUB' = (roleStr === '관리자' || roleStr === 'MASTER') ? 'MASTER' : 'SUB';
+          return {
+            teamName: cols[0] || '',
+            name: cols[1] || '',
+            identifier: cols[2] || '',
+            password: cols[3] || '11112222',
+            orgRole,
+          };
+        }).filter(item => item.name && item.identifier);
+
+        if (items.length === 0) {
+          setError('유효한 데이터가 없습니다.');
+          return;
+        }
+
+        setParsedData(items);
+        setStep('preview');
+      } else if (ext === 'xlsx' || ext === 'xls') {
+        // xlsx 라이브러리 동적 로드
+        try {
+          const XLSX = await import('xlsx');
+          const data = await file.arrayBuffer();
+          const wb = XLSX.read(data);
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const json: any[] = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+          if (json.length < 2) {
+            setError('데이터가 없습니다.');
+            return;
+          }
+
+          const rows = json.slice(1); // skip header
+          const items: BulkMemberItem[] = rows
+            .filter((r: any[]) => r.length >= 3 && r[1] && r[2])
+            .map((r: any[]) => {
+              const roleStr = String(r[4] || '팀원').trim();
+              const orgRole: 'MASTER' | 'SUB' = (roleStr === '관리자' || roleStr === 'MASTER') ? 'MASTER' : 'SUB';
+              return {
+                teamName: String(r[0] || ''),
+                name: String(r[1] || ''),
+                identifier: String(r[2] || ''),
+                password: String(r[3] || '11112222'),
+                orgRole,
+              };
+            });
+
+          if (items.length === 0) {
+            setError('유효한 데이터가 없습니다.');
+            return;
+          }
+
+          setParsedData(items);
+          setStep('preview');
+        } catch {
+          setError('엑셀 파일을 읽을 수 없습니다. CSV 파일을 사용해주세요.');
+        }
+      } else {
+        setError('지원하지 않는 파일 형식입니다. CSV 또는 Excel 파일을 사용해주세요.');
+      }
+    } catch (err) {
+      setError('파일을 읽는 중 오류가 발생했습니다.');
+      console.error(err);
+    }
+  };
+
+  const handleUpload = async () => {
+    setUploading(true);
+    try {
+      const res = await teamApi.bulkCreateMembers(parsedData);
+      if (res.success && res.data) {
+        setResult(res.data);
+        setStep('result');
+      } else {
+        setError('업로드에 실패했습니다.');
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '업로드에 실패했습니다.';
+      setError(msg);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={onClose}>
+      <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xl font-bold flex items-center gap-2">
+            <FileSpreadsheet className="w-5 h-5 text-green-600" />
+            엑셀 일괄 등록
+          </h2>
+          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-sm">{error}</div>
+        )}
+
+        {step === 'upload' && (
+          <div className="space-y-4">
+            <p className="text-sm text-gray-500">CSV 또는 Excel 파일로 팀원을 일괄 등록합니다.</p>
+
+            {/* Template download */}
+            <button onClick={downloadTemplate}
+              className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm">
+              <Download className="w-4 h-4" />
+              예시 파일 다운로드 (CSV)
+            </button>
+
+            <div className="text-xs text-gray-400 space-y-1">
+              <p>컬럼: 소속팀 | 이름 | ID(이메일 또는 전화번호) | 초기비밀번호 | 역할</p>
+              <p>역할: "팀원" 또는 "관리자" (기본값: 팀원)</p>
+              <p>소속팀이 없으면 자동 생성됩니다.</p>
+            </div>
+
+            {/* File upload area */}
+            <div
+              className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors cursor-pointer"
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const file = e.dataTransfer.files[0];
+                if (file) {
+                  const dt = new DataTransfer();
+                  dt.items.add(file);
+                  if (fileInputRef.current) {
+                    fileInputRef.current.files = dt.files;
+                    fileInputRef.current.dispatchEvent(new Event('change', { bubbles: true }));
+                  }
+                }
+              }}
+            >
+              <Upload className="w-10 h-10 text-gray-400 mx-auto mb-2" />
+              <p className="text-sm text-gray-600">파일을 드래그하거나 클릭하여 선택</p>
+              <p className="text-xs text-gray-400 mt-1">.csv, .xlsx, .xls</p>
+            </div>
+            <input ref={fileInputRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleFileChange} />
+          </div>
+        )}
+
+        {step === 'preview' && (
+          <div className="space-y-4">
+            <p className="text-sm text-gray-500">총 {parsedData.length}명의 데이터를 확인해주세요.</p>
+
+            <div className="max-h-60 overflow-y-auto border border-gray-200 rounded-lg">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 sticky top-0">
+                  <tr>
+                    <th className="px-3 py-2 text-left text-gray-600">소속팀</th>
+                    <th className="px-3 py-2 text-left text-gray-600">이름</th>
+                    <th className="px-3 py-2 text-left text-gray-600">ID</th>
+                    <th className="px-3 py-2 text-left text-gray-600">비밀번호</th>
+                    <th className="px-3 py-2 text-left text-gray-600">역할</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {parsedData.map((item, i) => (
+                    <tr key={i} className="hover:bg-gray-50">
+                      <td className="px-3 py-2">{item.teamName || '-'}</td>
+                      <td className="px-3 py-2">{item.name}</td>
+                      <td className="px-3 py-2 font-mono text-xs">{item.identifier}</td>
+                      <td className="px-3 py-2 font-mono text-xs">{item.password}</td>
+                      <td className="px-3 py-2">
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${item.orgRole === 'MASTER' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
+                          {item.orgRole === 'MASTER' ? '관리자' : '팀원'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex gap-3">
+              <button onClick={() => { setStep('upload'); setParsedData([]); }}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
+                뒤로
+              </button>
+              <button onClick={handleUpload} disabled={uploading}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                {uploading ? '등록 중...' : `${parsedData.length}명 일괄 등록`}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 'result' && result && (
+          <div className="space-y-4">
+            <div className={`p-4 rounded-lg border ${result.failCount === 0 ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'}`}>
+              <p className="font-medium mb-1">
+                {result.failCount === 0 ? '모든 팀원이 등록되었습니다!' : '일부 등록에 실패했습니다.'}
+              </p>
+              <p className="text-sm">
+                성공: <span className="font-medium text-green-700">{result.successCount}명</span>
+                {result.failCount > 0 && <> / 실패: <span className="font-medium text-red-700">{result.failCount}명</span></>}
+              </p>
+            </div>
+
+            {result.failCount > 0 && (
+              <div className="max-h-40 overflow-y-auto border border-red-200 rounded-lg">
+                <table className="w-full text-sm">
+                  <thead className="bg-red-50 sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2 text-left text-red-600">이름</th>
+                      <th className="px-3 py-2 text-left text-red-600">ID</th>
+                      <th className="px-3 py-2 text-left text-red-600">실패 사유</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-red-100">
+                    {result.results.filter(r => !r.success).map((r, i) => (
+                      <tr key={i}>
+                        <td className="px-3 py-2">{r.name}</td>
+                        <td className="px-3 py-2 font-mono text-xs">{r.identifier}</td>
+                        <td className="px-3 py-2 text-red-600 text-xs">{r.error}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <button onClick={onClose}
+              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+              확인
+            </button>
+          </div>
         )}
       </div>
     </div>

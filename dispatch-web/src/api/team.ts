@@ -1,5 +1,5 @@
 import client from './client';
-import { ApiResponse, Team, TeamMember, TeamCreateRequest, TeamMemberCreateRequest } from '../types';
+import { ApiResponse, Team, TeamMember, TeamCreateRequest, TeamMemberCreateRequest, BulkMemberItem, BulkMemberCreateResponse } from '../types';
 
 export const getTeams = async (): Promise<ApiResponse<Team[]>> => {
   const response = await client.get('/teams');
@@ -73,5 +73,15 @@ export const createCompanyMember = async (companyId: number, data: TeamMemberCre
 
 export const changePassword = async (currentPassword: string, newPassword: string): Promise<ApiResponse<void>> => {
   const response = await client.post('/auth/change-password', { currentPassword, newPassword });
+  return response.data;
+};
+
+export const resetMemberPassword = async (userId: number, newPassword: string): Promise<ApiResponse<void>> => {
+  const response = await client.put(`/teams/members/${userId}/reset-password`, { newPassword });
+  return response.data;
+};
+
+export const bulkCreateMembers = async (members: BulkMemberItem[]): Promise<ApiResponse<BulkMemberCreateResponse>> => {
+  const response = await client.post('/teams/members/bulk-upload', { members });
   return response.data;
 };

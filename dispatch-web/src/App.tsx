@@ -40,7 +40,7 @@ import DriverStatisticsPage from './pages/driver/DriverStatisticsPage';
 import DriverEquipmentPage from './pages/driver/DriverEquipmentPage';
 import DriverCreateDispatchPage from './pages/driver/DriverCreateDispatchPage';
 
-function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode; adminOnly?: boolean }) {
+function ProtectedRoute({ children, adminOnly = false, masterOnly = false }: { children: React.ReactNode; adminOnly?: boolean; masterOnly?: boolean }) {
   const { isAuthenticated, user, isLoading } = useAuthStore();
 
   if (isLoading) {
@@ -56,6 +56,10 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
   }
 
   if (adminOnly && user?.role !== UserRole.ADMIN && user?.role !== UserRole.HEAD_OFFICE) {
+    return <Navigate to="/dispatches" replace />;
+  }
+
+  if (masterOnly && user?.orgRole === 'SUB') {
     return <Navigate to="/dispatches" replace />;
   }
 
@@ -87,6 +91,9 @@ function RoleRedirect() {
   const { user } = useAuthStore();
   if (user?.role === UserRole.DRIVER) {
     return <Navigate to="/driver/dispatches" replace />;
+  }
+  if (user?.role === UserRole.HEAD_OFFICE) {
+    return <Navigate to="/dashboard" replace />;
   }
   return <Navigate to="/dispatches" replace />;
 }
@@ -200,7 +207,7 @@ function App() {
           <Route path="dispatches" element={<DispatchesPage />} />
           <Route path="dispatch-map" element={<DispatchMapPage />} />
           <Route path="personnel" element={<PersonnelPage />} />
-          <Route path="teams" element={<TeamManagementPage />} />
+          <Route path="teams" element={<ProtectedRoute masterOnly><TeamManagementPage /></ProtectedRoute>} />
           <Route path="work-reports" element={<WorkReportsPage />} />
           <Route
             path="drivers"
@@ -234,7 +241,7 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="company-statistics" element={<CompanyStatisticsPage />} />
+          <Route path="company-statistics" element={<ProtectedRoute masterOnly><CompanyStatisticsPage /></ProtectedRoute>} />
           <Route
             path="settings"
             element={

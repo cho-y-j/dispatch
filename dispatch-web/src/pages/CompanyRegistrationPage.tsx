@@ -6,6 +6,7 @@ import { useKakaoAddress } from '../hooks/useKakaoAddress';
 
 export default function CompanyRegistrationPage() {
   const navigate = useNavigate();
+  const isDriverDomain = window.location.hostname.startsWith('sky');
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -151,12 +152,18 @@ export default function CompanyRegistrationPage() {
     try {
       const companyPhone = phoneArea ? `${phoneArea}-${phoneMid}-${phoneLast}` : '';
       const fullAddress = addressDetail ? `${formData.address} ${addressDetail}` : formData.address;
+      // 서브도메인 추출 (예: "sk.on1.kr" → "sk", "sky.on1.kr" → "sky")
+      const hostname = window.location.hostname;
+      const parts = hostname.split('.');
+      const subdomain = parts.length >= 3 ? parts[0] : undefined;
+
       const response = await registerCompany({
         ...formData,
         address: fullAddress,
         businessNumber: formData.businessNumber || undefined as unknown as string,
         phone: companyPhone || undefined as unknown as string,
         contactPhone: formData.contactPhone.replace(/-/g, '') ? formData.contactPhone : '',
+        domain: subdomain,
         termsConsent,
         privacyConsent,
         thirdPartyConsent,
@@ -206,8 +213,8 @@ export default function CompanyRegistrationPage() {
             <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <Building2 className="w-8 h-8 text-blue-600" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900">발주처 회원가입</h1>
-            <p className="text-gray-500 mt-2">배차 시스템 발주 서비스를 이용하세요</p>
+            <h1 className="text-2xl font-bold text-gray-900">설치 협력사 회원가입</h1>
+            <p className="text-gray-500 mt-2">배차 시스템 설치 협력 서비스를 이용하세요</p>
           </div>
 
           {/* Progress Steps - 2 steps */}
@@ -264,6 +271,8 @@ export default function CompanyRegistrationPage() {
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     name="businessNumber"
                     value={formData.businessNumber}
                     onChange={handleBusinessNumberChange}
@@ -331,6 +340,8 @@ export default function CompanyRegistrationPage() {
                   <div className="flex items-center gap-1.5 overflow-hidden">
                     <input
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={phoneArea}
                       onChange={(e) => {
                         const v = e.target.value.replace(/\D/g, '').slice(0, 4);
@@ -347,6 +358,8 @@ export default function CompanyRegistrationPage() {
                     <input
                       id="phone-mid"
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={phoneMid}
                       onChange={(e) => {
                         const isSeoul = phoneArea === '02';
@@ -365,6 +378,8 @@ export default function CompanyRegistrationPage() {
                     <input
                       id="phone-last"
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={phoneLast}
                       onChange={(e) => {
                         const v = e.target.value.replace(/\D/g, '').slice(0, 4);
@@ -416,6 +431,7 @@ export default function CompanyRegistrationPage() {
                   </label>
                   <input
                     type="tel"
+                    inputMode="numeric"
                     name="contactPhone"
                     value={formData.contactPhone}
                     onChange={handleContactPhoneChange}

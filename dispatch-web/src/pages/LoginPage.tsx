@@ -17,13 +17,14 @@ export default function LoginPage() {
 
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+  const isDriverDomain = window.location.hostname.startsWith('sky');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     if (!email || !password) {
-      setError('이메일과 비밀번호를 입력해주세요.');
+      setError('이메일 또는 전화번호와 비밀번호를 입력해주세요.');
       return;
     }
 
@@ -32,7 +33,7 @@ export default function LoginPage() {
       const currentUser = useAuthStore.getState().user;
       navigate(currentUser?.role === UserRole.DRIVER ? '/driver/dispatches' : '/dashboard');
     } else {
-      const msg = typeof result === 'string' ? result : '이메일 또는 비밀번호가 올바르지 않습니다.';
+      const msg = typeof result === 'string' ? result : '로그인 정보가 올바르지 않습니다.';
       setError(msg);
     }
   };
@@ -43,7 +44,10 @@ export default function LoginPage() {
       <div className="max-w-md w-full mx-4">
         <div className="bg-white rounded-lg shadow-lg p-8">
           <div className="text-center mb-8">
-            <h1 className="text-2xl font-bold text-gray-900">리프트온 배차시스템</h1>
+            {!isDriverDomain && (
+              <img src="/ADT캡스.png" alt="ADT캡스" className="h-24 mx-auto mb-3 object-contain" />
+            )}
+            <h1 className="text-2xl font-bold text-gray-900">{isDriverDomain ? '리프트온 배차시스템' : 'ADT캡스 배차시스템'}</h1>
             <p className="text-gray-500 mt-2">로그인</p>
           </div>
 
@@ -56,15 +60,15 @@ export default function LoginPage() {
 
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                이메일
+                이메일 또는 전화번호
               </label>
               <input
                 id="email"
-                type="email"
+                type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
-                placeholder="email@example.com"
+                placeholder="이메일 또는 전화번호"
                 disabled={isLoading}
               />
             </div>
@@ -110,12 +114,16 @@ export default function LoginPage() {
               회원가입이 필요하신가요?
             </p>
             <p className="flex items-center justify-center gap-3">
-              <Link to="/register/driver" className="text-blue-600 font-medium hover:underline">
-                장비 공급사 회원가입
-              </Link>
-              <span className="text-gray-300">|</span>
+              {isDriverDomain && (
+                <>
+                  <Link to="/register/driver" className="text-blue-600 font-medium hover:underline">
+                    장비 공급사 회원가입
+                  </Link>
+                  <span className="text-gray-300">|</span>
+                </>
+              )}
               <Link to="/register/company" className="text-blue-600 font-medium hover:underline">
-                발주처 회원가입
+                설치 협력사 회원가입
               </Link>
             </p>
           </div>

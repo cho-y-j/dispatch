@@ -91,20 +91,31 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        String identifier = request.getEmail(); // 이메일 또는 전화번호
+        String normalizedPhone = identifier.replaceAll("-", "");
+
+        // 전화번호 형식이면 전화번호로 사용자 조회 후 이메일로 인증
+        User user;
+        if (normalizedPhone.matches("^01[0-9]{8,9}$")) {
+            user = userRepository.findByPhone(normalizedPhone)
+                    .orElseThrow(() -> CustomException.notFound("해당 전화번호로 등록된 계정이 없습니다"));
+            identifier = normalizedPhone; // CustomUserDetailsService에서 전화번호로 조회
+        } else {
+            user = userRepository.findByEmail(identifier)
+                    .orElseThrow(() -> CustomException.notFound("해당 이메일로 등록된 계정이 없습니다"));
+        }
+
         // 인증
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
+                new UsernamePasswordAuthenticationToken(identifier, request.getPassword())
         );
 
-        // 사용자 조회
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
-
-        // 토큰 발급
+        // 토큰 발급 (JWT subject는 항상 이메일)
         String accessToken = jwtTokenProvider.createToken(user.getEmail(), user.getRole().name());
         String refreshToken = jwtTokenProvider.createRefreshToken(user.getEmail());
 
-        log.info("User logged in: {}", user.getEmail());
+        log.info("User logged in: {} (via {})", user.getEmail(),
+                normalizedPhone.matches("^01[0-9]{8,9}$") ? "phone" : "email");
 
         return AuthResponse.of(accessToken, refreshToken, user);
     }

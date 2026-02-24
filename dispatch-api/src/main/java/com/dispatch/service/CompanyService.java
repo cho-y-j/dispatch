@@ -7,10 +7,14 @@ import com.dispatch.dto.company.CompanyUpdateRequest;
 import com.dispatch.dto.verify.VerifyResponse;
 import com.dispatch.entity.Company;
 import com.dispatch.entity.Driver;
+import com.dispatch.entity.HeadOffice;
+import com.dispatch.entity.Partnership;
 import com.dispatch.entity.User;
 import com.dispatch.exception.CustomException;
 import com.dispatch.repository.CompanyRepository;
 import com.dispatch.repository.DriverRepository;
+import com.dispatch.repository.HeadOfficeRepository;
+import com.dispatch.repository.PartnershipRepository;
 import com.dispatch.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +34,8 @@ public class CompanyService {
     private final CompanyRepository companyRepository;
     private final UserRepository userRepository;
     private final DriverRepository driverRepository;
+    private final HeadOfficeRepository headOfficeRepository;
+    private final PartnershipRepository partnershipRepository;
     private final FileStorageService fileStorageService;
     private final VerifyService verifyService;
     private final PasswordEncoder passwordEncoder;
@@ -69,6 +75,13 @@ public class CompanyService {
             }
         }
 
+        // 도메인 기반 원청 매칭
+        HeadOffice headOffice = null;
+        if (request.getDomain() != null && !request.getDomain().isBlank()) {
+            headOffice = headOfficeRepository.findByDomain(request.getDomain().toLowerCase().trim())
+                    .orElse(null);
+        }
+
         // 회사 생성
         Company company = Company.builder()
                 .name(request.getName())
@@ -84,9 +97,21 @@ public class CompanyService {
                 .verificationMessage(verificationMessage)
                 .warningCount(0)
                 .approvedAt(LocalDateTime.now())
+                .headOffice(headOffice)
                 .build();
 
         companyRepository.save(company);
+
+        // 원청이 있으면 Partnership 자동 생성
+        if (headOffice != null) {
+            Partnership partnership = Partnership.builder()
+                    .headOffice(headOffice)
+                    .company(company)
+                    .status(Partnership.PartnershipStatus.ACTIVE)
+                    .build();
+            partnershipRepository.save(partnership);
+            log.info("Partnership auto-created: headOfficeId={}, companyId={}", headOffice.getId(), company.getId());
+        }
 
         // 담당자 사용자 계정 생성
         User user = User.builder()
@@ -98,12 +123,14 @@ public class CompanyService {
                 .status(User.UserStatus.APPROVED)
                 .orgRole(User.OrgRole.MASTER)
                 .company(company)
+                .headOffice(headOffice)
                 .build();
 
         userRepository.save(user);
         company.getEmployees().add(user);
 
-        log.info("Company registered: companyId={}, name={}", company.getId(), company.getName());
+        log.info("Company registered: companyId={}, name={}, headOfficeId={}", company.getId(), company.getName(),
+                headOffice != null ? headOffice.getId() : "none");
 
         return CompanyResponse.from(company);
     }
