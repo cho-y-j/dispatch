@@ -7,6 +7,7 @@ import { getCompanyMembers, getMyMembers } from '../api/team';
 import { getMyCompany } from '../api/company';
 import { createRating } from '../api/rating';
 import { lookupPrice, PriceLookupParams } from '../api/price';
+import { getSetting } from '../api/admin';
 import { lookupWorkCode } from '../api/workCode';
 import {
   Dispatch,
@@ -1186,17 +1187,28 @@ const HIGH_LIFT_TRUCK_TONNAGES = ['1톤 (12미터)', '2.5톤 (18미터)', '3.5�
 // 고소작업차 시간 옵션
 const HIGH_LIFT_TRUCK_HOURS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-// 야간 할증 (18시 이후) - 고소작업차만 적용
-function getNightSurchargePrice(tonnage: string, hours: number): number {
+// 야간 할증 설정 기본값
+const NIGHT_DEFAULTS: Record<string, number> = {
+  night_surcharge_small_base: 195000,
+  night_surcharge_small_per_hour: 60000,
+  night_surcharge_medium_base: 290000,
+  night_surcharge_medium_per_hour: 70000,
+  night_surcharge_large_base: 700000,
+  night_surcharge_large_per_hour: 150000,
+};
+
+function getNightSurchargePrice(tonnage: string, hours: number, settings: Record<string, number>): number {
   let base: number;
   let perHour: number;
   if (tonnage.includes('16') || tonnage.includes('이상')) {
-    base = 700000; perHour = 150000;
+    base = settings.night_surcharge_large_base || NIGHT_DEFAULTS.night_surcharge_large_base;
+    perHour = settings.night_surcharge_large_per_hour || NIGHT_DEFAULTS.night_surcharge_large_per_hour;
   } else if (tonnage.includes('5톤')) {
-    base = 290000; perHour = 70000;
+    base = settings.night_surcharge_medium_base || NIGHT_DEFAULTS.night_surcharge_medium_base;
+    perHour = settings.night_surcharge_medium_per_hour || NIGHT_DEFAULTS.night_surcharge_medium_per_hour;
   } else {
-    // 1톤, 2.5톤, 3.5톤
-    base = 195000; perHour = 60000;
+    base = settings.night_surcharge_small_base || NIGHT_DEFAULTS.night_surcharge_small_base;
+    perHour = settings.night_surcharge_small_per_hour || NIGHT_DEFAULTS.night_surcharge_small_per_hour;
   }
   return base + Math.max(0, hours - 1) * perHour;
 }
@@ -1218,6 +1230,7 @@ function CreateDispatchModal({
   const isAdmin = user?.role === UserRole.ADMIN;
   const isAdminLike = isAdmin || user?.role === UserRole.HEAD_OFFICE;
   const [loading, setLoading] = useState(false);
+  const [nightSettings, setNightSettings] = useState<Record<string, number>>(NIGHT_DEFAULTS);
   const [formData, setFormData] = useState<CreateDispatchRequest>({
     siteAddress: '',
     workDate: dayjs().add(1, 'day').format('YYYY-MM-DD'),
@@ -1307,6 +1320,21 @@ function CreateDispatchModal({
   const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [maxEquipmentAge, setMaxEquipmentAge] = useState<number | undefined>(undefined);
 
+  // 야간 할증 설정 로드
+  useEffect(() => {
+    const loadNightSettings = async () => {
+      const result: Record<string, number> = { ...NIGHT_DEFAULTS };
+      for (const key of Object.keys(NIGHT_DEFAULTS)) {
+        try {
+          const resp = await getSetting(key);
+          if (resp.data?.settingValue) result[key] = Number(resp.data.settingValue);
+        } catch { /* use default */ }
+      }
+      setNightSettings(result);
+    };
+    loadNightSettings();
+  }, []);
+
   // 장비 타입 변경 시 하위 옵션 초기화
   useEffect(() => {
     setSelectedMeter(null);
@@ -1339,7 +1367,7 @@ function CreateDispatchModal({
     } else if (formData.equipmentType === EquipmentType.HIGH_LIFT_TRUCK && selectedTonnage && selectedHours) {
       // 야간 할증 체크 (18시 이후)
       if (isNightTime(formData.workTime)) {
-        const nightPrice = getNightSurchargePrice(selectedTonnage, selectedHours);
+        const nightPrice = getNightSurchargePrice(selectedTonnage, selectedHours, nightSettings);
         setFormData(prev => ({ ...prev, price: nightPrice }));
       } else {
         setPriceLoading(true);
@@ -1361,7 +1389,7 @@ function CreateDispatchModal({
         }
       }
     }
-  }, [formData.equipmentType, formData.workTime, selectedMeter, selectedDays, selectedTonnage, selectedHours]);
+  }, [formData.equipmentType, formData.workTime, selectedMeter, selectedDays, selectedTonnage, selectedHours, nightSettings]);
 
   useEffect(() => {
     fetchPrice();

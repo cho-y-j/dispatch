@@ -52,7 +52,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleBadCredentialsException(BadCredentialsException e) {
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
-                .body(ApiResponse.error("이메일 또는 비밀번호가 일치하지 않습니다"));
+                .body(ApiResponse.error("비밀번호가 일치하지 않습니다"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

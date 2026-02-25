@@ -32,7 +32,14 @@ public class SystemSettingService {
             Map.entry("urgent_dispatch_exposure_minutes", "60"),
             Map.entry("chat_retention_days", "7"),
             Map.entry("default_dispatch_radius_km", "50"),
-            Map.entry("dispatch_alert_minutes", "30")
+            Map.entry("dispatch_alert_minutes", "30"),
+            // 야간 할증 (18시 이후, 고소작업차)
+            Map.entry("night_surcharge_small_base", "195000"),
+            Map.entry("night_surcharge_small_per_hour", "60000"),
+            Map.entry("night_surcharge_medium_base", "290000"),
+            Map.entry("night_surcharge_medium_per_hour", "70000"),
+            Map.entry("night_surcharge_large_base", "700000"),
+            Map.entry("night_surcharge_large_per_hour", "150000")
     );
 
     private static final Map<String, String> SETTING_DESCRIPTIONS = Map.ofEntries(
@@ -45,7 +52,13 @@ public class SystemSettingService {
             Map.entry("urgent_dispatch_exposure_minutes", "긴급 배차 노출 시간 (분)"),
             Map.entry("chat_retention_days", "채팅 메시지 보관 기간 (일)"),
             Map.entry("default_dispatch_radius_km", "기본 배차 검색 반경 (km)"),
-            Map.entry("dispatch_alert_minutes", "배차 미처리 경고 표시 시간 (분)")
+            Map.entry("dispatch_alert_minutes", "배차 미처리 경고 표시 시간 (분)"),
+            Map.entry("night_surcharge_small_base", "야간 할증 - 1~3.5톤 기본 (1시간)"),
+            Map.entry("night_surcharge_small_per_hour", "야간 할증 - 1~3.5톤 추가 시간당"),
+            Map.entry("night_surcharge_medium_base", "야간 할증 - 5톤 기본 (1시간)"),
+            Map.entry("night_surcharge_medium_per_hour", "야간 할증 - 5톤 추가 시간당"),
+            Map.entry("night_surcharge_large_base", "야간 할증 - 16톤 이상 기본 (1시간)"),
+            Map.entry("night_surcharge_large_per_hour", "야간 할증 - 16톤 이상 추가 시간당")
     );
 
     /**

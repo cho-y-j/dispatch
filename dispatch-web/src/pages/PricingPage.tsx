@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getAllPrices, createPrice, updatePrice, deletePrice } from '../api/admin';
+import { getAllPrices, createPrice, updatePrice, deletePrice, getSetting, updateSetting } from '../api/admin';
 import {
   PriceTable,
   EquipmentType,
@@ -7,7 +7,7 @@ import {
   DurationType,
   CreatePriceRequest,
 } from '../types';
-import { Plus, Edit2, Trash2, Loader2, X, Save } from 'lucide-react';
+import { Plus, Edit2, Trash2, Loader2, X, Save, Moon } from 'lucide-react';
 
 export default function PricingPage() {
   const [prices, setPrices] = useState<PriceTable[]>([]);
@@ -229,6 +229,9 @@ export default function PricingPage() {
         </div>
       )}
 
+      {/* 야간 할증 설정 */}
+      <NightSurchargeSection />
+
       {/* 생성/수정 모달 */}
       {showModal && (
         <PriceModal
@@ -240,6 +243,136 @@ export default function PricingPage() {
           onSave={fetchPrices}
         />
       )}
+    </div>
+  );
+}
+
+// 야간 할증 설정 키
+const NIGHT_KEYS = [
+  { key: 'night_surcharge_small_base', label: '1~3.5톤 기본 (1시간)', default: '195000' },
+  { key: 'night_surcharge_small_per_hour', label: '1~3.5톤 추가 시간당', default: '60000' },
+  { key: 'night_surcharge_medium_base', label: '5톤 기본 (1시간)', default: '290000' },
+  { key: 'night_surcharge_medium_per_hour', label: '5톤 추가 시간당', default: '70000' },
+  { key: 'night_surcharge_large_base', label: '16톤 이상 기본 (1시간)', default: '700000' },
+  { key: 'night_surcharge_large_per_hour', label: '16톤 이상 추가 시간당', default: '150000' },
+];
+
+function NightSurchargeSection() {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [edited, setEdited] = useState(false);
+
+  useEffect(() => {
+    const load = async () => {
+      const result: Record<string, string> = {};
+      for (const nk of NIGHT_KEYS) {
+        try {
+          const resp = await getSetting(nk.key);
+          result[nk.key] = resp.data?.settingValue || nk.default;
+        } catch {
+          result[nk.key] = nk.default;
+        }
+      }
+      setValues(result);
+      setLoading(false);
+    };
+    load();
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      for (const nk of NIGHT_KEYS) {
+        await updateSetting(nk.key, {
+          settingValue: values[nk.key] || nk.default,
+          description: `야간 할증 - ${nk.label}`,
+        });
+      }
+      alert('야간 할증 설정이 저장되었습니다.');
+      setEdited(false);
+    } catch {
+      alert('저장에 실패했습니다.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return null;
+
+  return (
+    <div className="mt-8">
+      <div className="flex items-center gap-3 mb-4">
+        <Moon size={20} className="text-orange-500" />
+        <h2 className="text-lg font-semibold">야간 할증 설정 (18시 이후, 고소작업차)</h2>
+      </div>
+      <div className="bg-white rounded-lg shadow p-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* 1~3.5톤 */}
+          <div className="space-y-3">
+            <h3 className="font-medium text-sm text-gray-700 border-b pb-2">1~3.5톤</h3>
+            {NIGHT_KEYS.filter(k => k.key.includes('small')).map(nk => (
+              <div key={nk.key}>
+                <label className="block text-xs text-gray-500 mb-1">{nk.label}</label>
+                <input
+                  type="number"
+                  value={values[nk.key] || ''}
+                  onChange={e => { setValues(v => ({ ...v, [nk.key]: e.target.value })); setEdited(true); }}
+                  className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none"
+                  min="0" step="1000"
+                />
+                {values[nk.key] && <p className="text-xs text-gray-400 mt-0.5">{Number(values[nk.key]).toLocaleString()}원</p>}
+              </div>
+            ))}
+          </div>
+          {/* 5톤 */}
+          <div className="space-y-3">
+            <h3 className="font-medium text-sm text-gray-700 border-b pb-2">5톤</h3>
+            {NIGHT_KEYS.filter(k => k.key.includes('medium')).map(nk => (
+              <div key={nk.key}>
+                <label className="block text-xs text-gray-500 mb-1">{nk.label}</label>
+                <input
+                  type="number"
+                  value={values[nk.key] || ''}
+                  onChange={e => { setValues(v => ({ ...v, [nk.key]: e.target.value })); setEdited(true); }}
+                  className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none"
+                  min="0" step="1000"
+                />
+                {values[nk.key] && <p className="text-xs text-gray-400 mt-0.5">{Number(values[nk.key]).toLocaleString()}원</p>}
+              </div>
+            ))}
+          </div>
+          {/* 16톤 이상 */}
+          <div className="space-y-3">
+            <h3 className="font-medium text-sm text-gray-700 border-b pb-2">16톤 이상</h3>
+            {NIGHT_KEYS.filter(k => k.key.includes('large')).map(nk => (
+              <div key={nk.key}>
+                <label className="block text-xs text-gray-500 mb-1">{nk.label}</label>
+                <input
+                  type="number"
+                  value={values[nk.key] || ''}
+                  onChange={e => { setValues(v => ({ ...v, [nk.key]: e.target.value })); setEdited(true); }}
+                  className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none"
+                  min="0" step="1000"
+                />
+                {values[nk.key] && <p className="text-xs text-gray-400 mt-0.5">{Number(values[nk.key]).toLocaleString()}원</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+        {edited && (
+          <div className="mt-4 flex justify-end">
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="flex items-center gap-2 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50"
+            >
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+              야간 할증 저장
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
