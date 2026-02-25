@@ -93,6 +93,23 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
     });
   }
 
+  // 야간 할증 체크 (18시 이후)
+  bool get _isNightTime => _selectedTime.hour >= 18;
+
+  // 야간 할증 가격 계산 (고소작업차만)
+  int _getNightSurchargePrice(String tonnage, int hours) {
+    int base;
+    int perHour;
+    if (tonnage.contains('16') || tonnage.contains('이상')) {
+      base = 700000; perHour = 150000;
+    } else if (tonnage.contains('5톤')) {
+      base = 290000; perHour = 70000;
+    } else {
+      base = 195000; perHour = 60000;
+    }
+    return base + (hours > 1 ? (hours - 1) * perHour : 0);
+  }
+
   // 단가 조회 및 자동 입력
   Future<void> _fetchPrice() async {
     try {
@@ -113,15 +130,23 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
       else if (_selectedEquipmentType == 'HIGH_LIFT_TRUCK' &&
           _selectedTonnage != null &&
           _selectedHours != null) {
-        final response = await _apiService.lookupPrice(
-          equipmentType: 'HIGH_LIFT_TRUCK',
-          tonnage: _selectedTonnage,
-          durationType: 'HOUR',
-          durationValue: _selectedHours!,
-        );
-        if (response.data['success'] == true && mounted) {
-          final price = response.data['data']['basePrice'];
-          setState(() => _priceController.text = price.toString());
+        // 야간 할증 (18시 이후)
+        if (_isNightTime) {
+          final nightPrice = _getNightSurchargePrice(_selectedTonnage!, _selectedHours!);
+          if (mounted) {
+            setState(() => _priceController.text = nightPrice.toString());
+          }
+        } else {
+          final response = await _apiService.lookupPrice(
+            equipmentType: 'HIGH_LIFT_TRUCK',
+            tonnage: _selectedTonnage,
+            durationType: 'HOUR',
+            durationValue: _selectedHours!,
+          );
+          if (response.data['success'] == true && mounted) {
+            final price = response.data['data']['basePrice'];
+            setState(() => _priceController.text = price.toString());
+          }
         }
       }
     } catch (e) {
@@ -210,6 +235,7 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
       setState(() {
         _selectedTime = picked;
       });
+      _fetchPrice(); // 시간 변경 시 야간 할증 재계산
     }
   }
 
@@ -640,11 +666,22 @@ class _CompanyCreateDispatchScreenState extends State<CompanyCreateDispatchScree
             TextFormField(
               controller: _priceController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: '제시 금액 (원)',
                 hintText: '협의 가능',
-                prefixIcon: Icon(Icons.payment),
-                border: OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.payment),
+                border: const OutlineInputBorder(),
+                suffixIcon: (_isNightTime && _selectedEquipmentType == 'HIGH_LIFT_TRUCK')
+                    ? Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.shade100,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text('야간 할증', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.orange.shade800)),
+                      )
+                    : null,
               ),
             ),
             const SizedBox(height: 16),

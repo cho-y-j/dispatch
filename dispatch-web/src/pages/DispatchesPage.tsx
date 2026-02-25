@@ -1186,6 +1186,27 @@ const HIGH_LIFT_TRUCK_TONNAGES = ['1톤 (12미터)', '2.5톤 (18미터)', '3.5�
 // 고소작업차 시간 옵션
 const HIGH_LIFT_TRUCK_HOURS = [1, 2, 3, 4, 5, 6, 7, 8];
 
+// 야간 할증 (18시 이후) - 고소작업차만 적용
+function getNightSurchargePrice(tonnage: string, hours: number): number {
+  let base: number;
+  let perHour: number;
+  if (tonnage.includes('16') || tonnage.includes('이상')) {
+    base = 700000; perHour = 150000;
+  } else if (tonnage.includes('5톤')) {
+    base = 290000; perHour = 70000;
+  } else {
+    // 1톤, 2.5톤, 3.5톤
+    base = 195000; perHour = 60000;
+  }
+  return base + Math.max(0, hours - 1) * perHour;
+}
+
+function isNightTime(workTime: string): boolean {
+  if (!workTime) return false;
+  const hour = parseInt(workTime.split(':')[0], 10);
+  return hour >= 18;
+}
+
 function CreateDispatchModal({
   onClose,
   onSubmit,
@@ -1316,25 +1337,31 @@ function CreateDispatchModal({
         setPriceLoading(false);
       }
     } else if (formData.equipmentType === EquipmentType.HIGH_LIFT_TRUCK && selectedTonnage && selectedHours) {
-      setPriceLoading(true);
-      try {
-        const params: PriceLookupParams = {
-          equipmentType: EquipmentType.HIGH_LIFT_TRUCK,
-          tonnage: selectedTonnage,
-          durationType: DurationType.HOUR,
-          durationValue: selectedHours,
-        };
-        const result = await lookupPrice(params);
-        if (result.success && result.data) {
-          setFormData(prev => ({ ...prev, price: result.data!.basePrice }));
+      // 야간 할증 체크 (18시 이후)
+      if (isNightTime(formData.workTime)) {
+        const nightPrice = getNightSurchargePrice(selectedTonnage, selectedHours);
+        setFormData(prev => ({ ...prev, price: nightPrice }));
+      } else {
+        setPriceLoading(true);
+        try {
+          const params: PriceLookupParams = {
+            equipmentType: EquipmentType.HIGH_LIFT_TRUCK,
+            tonnage: selectedTonnage,
+            durationType: DurationType.HOUR,
+            durationValue: selectedHours,
+          };
+          const result = await lookupPrice(params);
+          if (result.success && result.data) {
+            setFormData(prev => ({ ...prev, price: result.data!.basePrice }));
+          }
+        } catch (error) {
+          console.error('Failed to fetch price:', error);
+        } finally {
+          setPriceLoading(false);
         }
-      } catch (error) {
-        console.error('Failed to fetch price:', error);
-      } finally {
-        setPriceLoading(false);
       }
     }
-  }, [formData.equipmentType, selectedMeter, selectedDays, selectedTonnage, selectedHours]);
+  }, [formData.equipmentType, formData.workTime, selectedMeter, selectedDays, selectedTonnage, selectedHours]);
 
   useEffect(() => {
     fetchPrice();
@@ -1789,6 +1816,9 @@ function CreateDispatchModal({
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               요금 {priceLoading && <span className="text-blue-500 text-xs ml-2">조회 중...</span>}
+              {isNightTime(formData.workTime) && formData.equipmentType === EquipmentType.HIGH_LIFT_TRUCK && (
+                <span className="ml-2 px-2 py-0.5 bg-orange-100 text-orange-700 text-xs font-semibold rounded">야간 할증</span>
+              )}
             </label>
             <input
               type="number"
