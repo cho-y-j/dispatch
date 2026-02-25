@@ -59,7 +59,7 @@ export function exportDriversToCSV(drivers: ExtendedDriverStatistics[]): void {
   const rows = drivers.map((d) => [
     String(d.driverId),
     d.driverName,
-    d.phone,
+    d.phone ? `="${d.phone}"` : '',
     DriverGradeLabels[d.grade as keyof typeof DriverGradeLabels] || d.grade,
     d.averageRating?.toFixed(1) || '0',
     String(d.totalRatings || 0),
@@ -130,7 +130,7 @@ export function exportScopedDriversToCSV(drivers: ScopedDriverStatistics[]): voi
   const rows = drivers.map((d) => [
     String(d.driverId),
     d.driverName,
-    d.phone,
+    d.phone ? `="${d.phone}"` : '',
     d.grade,
     String(d.scopedTotalDispatches),
     String(d.scopedCompletedDispatches),

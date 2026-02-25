@@ -34,11 +34,16 @@ export default function LoginPage() {
         const currentUser = useAuthStore.getState().user;
         navigate(currentUser?.role === UserRole.DRIVER ? '/driver/dispatches' : '/dashboard');
       } else {
-        const msg = typeof result === 'string' ? result : '로그인 정보가 올바르지 않습니다.';
+        const msg = typeof result === 'string' ? result : '아이디 또는 비밀번호가 올바르지 않습니다.';
         setError(msg);
+        alert(msg);
+        setPassword('');
       }
     } catch {
-      setError('로그인 정보가 올바르지 않습니다.');
+      const msg = '아이디 또는 비밀번호가 올바르지 않습니다.';
+      setError(msg);
+      alert(msg);
+      setPassword('');
     }
   };
 
