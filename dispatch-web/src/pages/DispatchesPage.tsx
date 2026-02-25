@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { getMyDispatches, getAllDispatches, createDispatch, cancelDispatch, getApprovedDriversForDispatch, getEta, EtaResponse } from '../api/dispatch';
+import { getMyDispatches, getAllDispatches, createDispatch, cancelDispatch, getApprovedDriversForDispatch, getEta, EtaResponse, getAlertMinutes } from '../api/dispatch';
 import { searchCompanies, getAllCompanies } from '../api/admin';
 import { getCompanyMembers, getMyMembers } from '../api/team';
 import { getMyCompany } from '../api/company';
@@ -23,12 +23,13 @@ import {
   Driver,
   TeamMember,
 } from '../types';
-import { Plus, X, MapPin, Clock, Loader2, Search, Star, AlertCircle, MessageCircle, Phone, FileText, Building2, Truck, User, ChevronDown, ChevronUp, Filter, SlidersHorizontal, History, CalendarX, RotateCcw, Check, Navigation } from 'lucide-react';
+import { Plus, X, MapPin, Clock, Loader2, Search, Star, AlertCircle, MessageCircle, Phone, FileText, Building2, Truck, User, ChevronDown, ChevronUp, Filter, SlidersHorizontal, History, CalendarX, RotateCcw, Check, Navigation, RefreshCw } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useKakaoAddress, AddressResult } from '../hooks/useKakaoAddress';
 import ChatPanel from '../components/ChatPanel';
 import DispatchDetailModal from '../components/DispatchDetailModal';
 import MobileFilterModal, { FilterState } from '../components/MobileFilterModal';
+import { useDispatchPolling } from '../hooks/useDispatchPolling';
 
 // haversine distance calculation (km)
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -59,7 +60,7 @@ export default function DispatchesPage() {
   // Main tab: 'active' (현재~미래) vs 'past' (완료/지난)
   type MainTab = 'active' | 'past';
   const [mainTab, setMainTab] = useState<MainTab>('active');
-  const [filter, setFilter] = useState<DispatchStatus | 'ALL'>('ALL');
+  const [filter, setFilter] = useState<DispatchStatus | 'ALL' | 'SIGN_CONFIRM'>('ALL');
 
   // Mobile filter
   const [showMobileFilter, setShowMobileFilter] = useState(false);
@@ -79,6 +80,11 @@ export default function DispatchesPage() {
 
   const isAdmin = user?.role === UserRole.ADMIN;
   const isAdminLike = isAdmin || user?.role === UserRole.HEAD_OFFICE;
+  const isCompanyUser = !isAdminLike && (user?.role === UserRole.COMPANY || user?.role === UserRole.STAFF);
+  type ScopeTab = 'mine' | 'company';
+  const [scopeTab, setScopeTab] = useState<ScopeTab>('mine');
+  const [alertMinutes, setAlertMinutes] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const today = dayjs().format('YYYY-MM-DD');
 
   const fetchDispatches = async () => {
@@ -88,6 +94,12 @@ export default function DispatchesPage() {
       if (response.success && response.data) {
         setDispatches(response.data);
       }
+      try {
+        const alertRes = await getAlertMinutes();
+        if (alertRes.success && alertRes.data != null) {
+          setAlertMinutes(alertRes.data);
+        }
+      } catch (_) {}
     } catch (error) {
       console.error('Failed to fetch dispatches:', error);
     } finally {
@@ -99,18 +111,41 @@ export default function DispatchesPage() {
     fetchDispatches();
   }, [isAdminLike]);
 
-  // Split dispatches: active (현재~미래, 진행중) vs past (완료/취소/기간 경과)
-  const activeDispatches = dispatches.filter(
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await fetchDispatches();
+    setRefreshing(false);
+  }, [isAdminLike]);
+
+  // 어드민 폴링 (30초)
+  const { toast: pollingToast, overdueToast } = useDispatchPolling({
+    enabled: isAdminLike,
+    intervalMs: 30000,
+    onUpdate: fetchDispatches,
+  });
+
+  // Scope filter: 내 배차 vs 회사 배차
+  const scopedDispatches = isCompanyUser && scopeTab === 'mine'
+    ? dispatches.filter(d => d.staff?.id === user?.id)
+    : dispatches;
+
+  // Split dispatches: active (현재~미래, 진행중, 서명확인) vs past (완료/취소/기간 경과)
+  const isSignConfirm = (d: Dispatch) => d.match?.status === MatchStatus.COMPLETED && !d.match?.companyConfirmed;
+  const activeDispatches = scopedDispatches.filter(
     (d) =>
-      d.workDate >= today &&
-      d.status !== DispatchStatus.COMPLETED &&
-      d.status !== DispatchStatus.CANCELLED
+      isSignConfirm(d) || (
+        d.workDate >= today &&
+        d.status !== DispatchStatus.COMPLETED &&
+        d.status !== DispatchStatus.CANCELLED
+      )
   );
-  const pastDispatches = dispatches.filter(
+  const pastDispatches = scopedDispatches.filter(
     (d) =>
-      d.status === DispatchStatus.COMPLETED ||
-      d.status === DispatchStatus.CANCELLED ||
-      d.workDate < today
+      !isSignConfirm(d) && (
+        d.status === DispatchStatus.COMPLETED ||
+        d.status === DispatchStatus.CANCELLED ||
+        d.workDate < today
+      )
   );
 
   const baseDispatches = mainTab === 'active' ? activeDispatches : pastDispatches;
@@ -157,7 +192,11 @@ export default function DispatchesPage() {
   // Apply status filter + mobile filter + multi-check filters
   const filteredDispatches = baseDispatches.filter((d) => {
     // status filter (only in active tab)
-    if (mainTab === 'active' && filter !== 'ALL' && d.status !== filter) return false;
+    if (mainTab === 'active' && filter !== 'ALL') {
+      if (filter === 'SIGN_CONFIRM') {
+        if (!(d.match?.status === MatchStatus.COMPLETED && !d.match?.companyConfirmed)) return false;
+      } else if (d.status !== filter) return false;
+    }
 
     // mobile filter: region
     if (mobileFilter) {
@@ -316,9 +355,26 @@ export default function DispatchesPage() {
 
   return (
     <div className="space-y-6">
+      {/* Polling toast */}
+      {pollingToast && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-blue-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium animate-bounce">
+          {pollingToast}
+        </div>
+      )}
+      {/* 미처리 경고 toast */}
+      {overdueToast && (
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium">
+          {overdueToast}
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">배차 관리</h1>
         <div className="flex items-center gap-2">
+          <button onClick={handleRefresh} disabled={refreshing} className="flex items-center gap-1.5 px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg hover:bg-gray-50 min-h-[44px]">
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+            새로고침
+          </button>
           {/* Mobile filter button */}
           <button
             onClick={() => setShowMobileFilter(true)}
@@ -363,6 +419,34 @@ export default function DispatchesPage() {
             className="text-gray-400 hover:text-gray-600 min-h-[44px] min-w-[44px] flex items-center justify-center"
           >
             <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Scope Tabs (발주처 사용자만) */}
+      {isCompanyUser && (
+        <div className="flex gap-1 bg-blue-50 p-1 rounded-lg">
+          <button
+            onClick={() => setScopeTab('mine')}
+            className={`flex-1 px-4 py-2 rounded-md text-sm font-medium transition-colors min-h-[40px] ${
+              scopeTab === 'mine' ? 'bg-white text-blue-600 shadow-sm' : 'text-blue-400 hover:text-blue-600'
+            }`}
+          >
+            내 배차
+            <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs ${scopeTab === 'mine' ? 'bg-blue-100 text-blue-700' : 'bg-blue-100/50 text-blue-400'}`}>
+              {dispatches.filter(d => d.staff?.id === user?.id).length}
+            </span>
+          </button>
+          <button
+            onClick={() => setScopeTab('company')}
+            className={`flex-1 px-4 py-2 rounded-md text-sm font-medium transition-colors min-h-[40px] ${
+              scopeTab === 'company' ? 'bg-white text-blue-600 shadow-sm' : 'text-blue-400 hover:text-blue-600'
+            }`}
+          >
+            회사 배차
+            <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs ${scopeTab === 'company' ? 'bg-blue-100 text-blue-700' : 'bg-blue-100/50 text-blue-400'}`}>
+              {dispatches.length}
+            </span>
           </button>
         </div>
       )}
@@ -417,6 +501,12 @@ export default function DispatchesPage() {
               count={activeDispatches.filter((d) => d.status === status).length}
             />
           ))}
+          <FilterButton
+            active={filter === 'SIGN_CONFIRM'}
+            onClick={() => setFilter('SIGN_CONFIRM')}
+            label="서명확인"
+            count={activeDispatches.filter((d) => d.match?.status === MatchStatus.COMPLETED && !d.match?.companyConfirmed).length}
+          />
         </div>
       )}
 
@@ -558,6 +648,7 @@ export default function DispatchesPage() {
               isPastTab={mainTab === 'past'}
               isMyDispatch={!isAdminLike}
               cancelling={cancelling === dispatch.id}
+              alertMinutes={alertMinutes}
             />
           ))}
         </div>
@@ -675,6 +766,7 @@ function DispatchCard({
   isPastTab,
   isMyDispatch,
   cancelling,
+  alertMinutes = 0,
 }: {
   dispatch: Dispatch;
   onRate: () => void;
@@ -685,6 +777,7 @@ function DispatchCard({
   isPastTab?: boolean;
   isMyDispatch?: boolean;
   cancelling?: boolean;
+  alertMinutes?: number;
 }) {
   const [eta, setEta] = useState<EtaResponse | null>(null);
   const showEta = isMyDispatch && dispatch.match?.status === MatchStatus.EN_ROUTE;
@@ -712,70 +805,86 @@ function DispatchCard({
   const driverPhone = dispatch.match?.driverPhone || dispatch.match?.driver?.phone;
   const today = dayjs().format('YYYY-MM-DD');
   const isExpired = dispatch.workDate < today && dispatch.status !== DispatchStatus.COMPLETED && dispatch.status !== DispatchStatus.CANCELLED;
+  const needsSignConfirm = dispatch.match?.status === MatchStatus.COMPLETED && !dispatch.match?.companyConfirmed;
+  const isOverdue = alertMinutes > 0
+    && dispatch.status === DispatchStatus.OPEN
+    && dispatch.createdAt
+    && dayjs().diff(dayjs(dispatch.createdAt), 'minute') >= alertMinutes;
+
+  // 표시용 상태 라벨
+  const displayStatus = needsSignConfirm ? '서명확인' : (DispatchStatusLabels[dispatch.status] || dispatch.status);
+  const statusStyle = needsSignConfirm ? 'bg-purple-50 text-purple-700' :
+    dispatch.status === DispatchStatus.OPEN ? 'bg-green-50 text-green-700' :
+    dispatch.status === DispatchStatus.MATCHED ? 'bg-blue-50 text-blue-700' :
+    dispatch.status === DispatchStatus.IN_PROGRESS ? 'bg-yellow-50 text-yellow-700' :
+    dispatch.status === DispatchStatus.COMPLETED ? 'bg-gray-100 text-gray-600' :
+    dispatch.status === DispatchStatus.CANCELLED ? 'bg-red-50 text-red-600' :
+    'bg-gray-50 text-gray-600';
+
+  const borderColor = isOverdue ? 'border-l-red-500'
+    : dispatch.status === DispatchStatus.OPEN ? 'border-l-green-500'
+    : dispatch.status === DispatchStatus.MATCHED ? 'border-l-blue-500'
+    : dispatch.status === DispatchStatus.IN_PROGRESS ? 'border-l-yellow-500'
+    : dispatch.status === DispatchStatus.COMPLETED ? 'border-l-gray-400'
+    : dispatch.status === DispatchStatus.CANCELLED ? 'border-l-red-300'
+    : 'border-l-gray-300';
 
   return (
-    <div className="bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition-shadow" onClick={onClick}>
+    <div className={`bg-white rounded-lg shadow p-4 cursor-pointer hover:shadow-md transition-shadow border-l-4 ${borderColor}`} onClick={onClick}>
+      {/* 상단: 뱃지 + 등록일 오른쪽 */}
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className={`px-2 py-1 text-xs font-medium rounded ${statusStyle}`}>
+            {displayStatus}
+          </span>
+          {dispatch.isUrgent && (
+            <span className="px-2 py-1 bg-red-100 text-red-800 text-xs font-medium rounded flex items-center gap-1">
+              <AlertCircle size={12} />
+              긴급
+            </span>
+          )}
+          {dispatch.headOfficeName?.includes('SK') && (
+            <span className="text-blue-600 text-xs font-bold">ADT캡스</span>
+          )}
+          {dispatch.companyName && (
+            <span className="font-semibold text-sm text-gray-900">{dispatch.companyName}</span>
+          )}
+          {isExpired && (
+            <span className="px-2 py-1 bg-amber-100 text-amber-800 text-xs font-medium rounded flex items-center gap-1">
+              <CalendarX size={12} />
+              기간 경과
+            </span>
+          )}
+          {dispatch.equipmentType && (
+            <span className="px-2 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded flex items-center gap-1">
+              <Truck size={12} />
+              {EquipmentTypeLabels[dispatch.equipmentType] || dispatch.equipmentType}
+            </span>
+          )}
+          {dispatch.minHeight && (
+            <span className="px-2 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded">{dispatch.minHeight}m</span>
+          )}
+          {dispatch.tonnage && (
+            <span className="px-2 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded">{dispatch.tonnage}</span>
+          )}
+        </div>
+        {dispatch.createdAt && (
+          <span className="text-xs text-gray-400 flex-shrink-0 ml-2">
+            {dayjs(dispatch.createdAt).format('MM/DD HH:mm')} 등록
+          </span>
+        )}
+      </div>
+
       <div className="flex items-start justify-between">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2 flex-wrap">
-            {dispatch.isUrgent && (
-              <span className="px-2 py-1 bg-red-100 text-red-800 text-xs font-medium rounded flex items-center gap-1">
-                <AlertCircle size={12} />
-                긴급
-              </span>
-            )}
-            {dispatch.codeNumber && (
-              <span className="px-2 py-1 bg-gray-100 text-gray-700 text-xs font-medium rounded">
-                #{dispatch.codeNumber}
-              </span>
-            )}
-            <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded">
-              {EquipmentTypeLabels[dispatch.equipmentType]}
-            </span>
-            {dispatch.equipmentType === EquipmentType.AERIAL_PLATFORM && dispatch.minHeight && (
-              <span className="px-2 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded">
-                {dispatch.minHeight}m
-              </span>
-            )}
-            {dispatch.equipmentType === EquipmentType.HIGH_LIFT_TRUCK && dispatch.tonnage && (
-              <span className="px-2 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded">
-                {dispatch.tonnage}
-              </span>
-            )}
-            <span
-              className={`px-2 py-1 text-xs font-medium rounded ${getStatusStyle(
-                dispatch.status
-              )}`}
-            >
-              {DispatchStatusLabels[dispatch.status]}
-            </span>
-            {isExpired && (
-              <span className="px-2 py-1 bg-amber-100 text-amber-800 text-xs font-medium rounded flex items-center gap-1">
-                <CalendarX size={12} />
-                기간 경과
-              </span>
-            )}
-            {dispatch.match?.status === MatchStatus.COMPLETED && !dispatch.match?.companyConfirmed && (
-              <span className="px-2 py-1 bg-emerald-100 text-emerald-800 text-xs font-semibold rounded flex items-center gap-1 animate-pulse">
-                <FileText size={12} />
-                서명 필요
-              </span>
-            )}
-          </div>
 
           <div className="flex items-start gap-2 text-gray-700 mb-2">
             <MapPin size={16} className="mt-0.5 flex-shrink-0" />
             <span>{dispatch.siteAddress}</span>
           </div>
 
-          {/* 설치 협력사명 + 담당자 + 전화번호 (같은 색·크기) */}
+          {/* 담당자 + 전화번호 */}
           <div className="flex items-center gap-2 mb-2 text-sm text-gray-700 flex-wrap min-w-0">
-            {dispatch.companyName && (
-              <span className="inline-flex items-center gap-1 min-w-0 max-w-[45%]">
-                <Building2 size={14} className="text-gray-500 flex-shrink-0" />
-                <span className="truncate">{dispatch.companyName}</span>
-              </span>
-            )}
             {dispatch.contactName && (
               <span className="inline-flex items-center gap-1 min-w-0 max-w-[40%]">
                 <User size={14} className="text-gray-500 flex-shrink-0" />
@@ -814,12 +923,6 @@ function DispatchCard({
           {dispatch.workDescription && (
             <div className="text-xs text-gray-500 mt-1 truncate">
               {dispatch.workDescription}
-            </div>
-          )}
-          {/* 등록시간 */}
-          {dispatch.createdAt && (
-            <div className="text-[11px] text-gray-400 mt-1">
-              등록 {dayjs(dispatch.createdAt).format('MM/DD HH:mm')}
             </div>
           )}
 
@@ -920,6 +1023,7 @@ function DispatchCard({
           )}
         </div>
       </div>
+
     </div>
   );
 }
@@ -1128,10 +1232,14 @@ function CreateDispatchModal({
   const [driverLoading, setDriverLoading] = useState(false);
 
   // 작업 코드 자동 채움
-  const [workCodeInput, setWorkCodeInput] = useState('');
+  const [codePrefix, setCodePrefix] = useState('');
+  const [codeSuffix, setCodeSuffix] = useState('');
   const [workCodeLoading, setWorkCodeLoading] = useState(false);
   const [workCodeError, setWorkCodeError] = useState('');
   const [workCodeApplied, setWorkCodeApplied] = useState(false);
+  const codeSuffixRef = useRef<HTMLInputElement>(null);
+
+  const workCodeInput = codePrefix + codeSuffix;
 
   const handleWorkCodeLookup = async () => {
     const code = workCodeInput.trim().toUpperCase();
@@ -1174,6 +1282,7 @@ function CreateDispatchModal({
 
   // 고급필터
   const [showAdvancedFilter, setShowAdvancedFilter] = useState(false);
+  const [showOptionalFields, setShowOptionalFields] = useState(false);
   const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [maxEquipmentAge, setMaxEquipmentAge] = useState<number | undefined>(undefined);
 
@@ -1408,18 +1517,45 @@ function CreateDispatchModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* 공사 관리 번호 (선택) */}
+          {/* 공사 관리 번호 (선택) - 영문2자리 + 숫자7자리 */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               공사 관리 번호 <span className="text-gray-400 font-normal">(선택)</span>
             </label>
-            <input
-              type="text"
-              value={workCodeInput}
-              onChange={(e) => setWorkCodeInput(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-              placeholder="관리 번호를 입력하세요"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={codePrefix}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2);
+                  setCodePrefix(v);
+                  if (v.length === 2) codeSuffixRef.current?.focus();
+                }}
+                maxLength={2}
+                className="w-20 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] text-center font-mono text-lg uppercase tracking-widest"
+                placeholder="AB"
+              />
+              <span className="text-gray-400 font-bold text-lg">-</span>
+              <input
+                ref={codeSuffixRef}
+                type="text"
+                inputMode="numeric"
+                value={codeSuffix}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 7);
+                  setCodeSuffix(v);
+                }}
+                maxLength={7}
+                className="flex-1 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] font-mono text-lg tracking-widest"
+                placeholder="0000000"
+              />
+            </div>
+            {(codePrefix || codeSuffix) && codePrefix.length < 2 && (
+              <p className="text-xs text-orange-500 mt-1">영문 2자리를 입력해주세요</p>
+            )}
+            {(codePrefix || codeSuffix) && codeSuffix.length > 0 && codeSuffix.length < 7 && (
+              <p className="text-xs text-orange-500 mt-1">숫자 7자리를 입력해주세요</p>
+            )}
           </div>
 
           {/* Admin/HeadOffice: 설치 협력사 선택 */}
@@ -1669,32 +1805,7 @@ function CreateDispatchModal({
             />
           </div>
 
-          {/* 담당자 선택 */}
-          {companyMembers.length > 0 && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                담당자 선택
-              </label>
-              <select
-                onChange={(e) => {
-                  const id = Number(e.target.value);
-                  if (id === 0) {
-                    setFormData(prev => ({ ...prev, contactName: '', contactPhone: '' }));
-                  } else {
-                    const m = companyMembers.find(m => m.id === id);
-                    if (m) handleSelectMember(m);
-                  }
-                }}
-                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
-              >
-                <option value="0">직접 입력</option>
-                {companyMembers.map(m => (
-                  <option key={m.id} value={m.id}>{m.name}{m.teamName ? ` (${m.teamName})` : ''}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
+          {/* 담당자 이름 & 연락처 (항상 표시) */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1722,6 +1833,48 @@ function CreateDispatchModal({
             </div>
           </div>
 
+          {/* 선택 옵션 토글 */}
+          <div className="border rounded-lg">
+            <button
+              type="button"
+              onClick={() => setShowOptionalFields(!showOptionalFields)}
+              className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 min-h-[44px]"
+            >
+              <span className="flex items-center gap-2">
+                <SlidersHorizontal size={16} />
+                선택 옵션
+              </span>
+              {showOptionalFields ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+            {showOptionalFields && (
+              <div className="px-4 pb-4 space-y-4 border-t pt-4">
+
+          {/* 담당자 선택 */}
+          {companyMembers.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                담당자 선택
+              </label>
+              <select
+                onChange={(e) => {
+                  const id = Number(e.target.value);
+                  if (id === 0) {
+                    setFormData(prev => ({ ...prev, contactName: '', contactPhone: '' }));
+                  } else {
+                    const m = companyMembers.find(m => m.id === id);
+                    if (m) handleSelectMember(m);
+                  }
+                }}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px]"
+              >
+                <option value="0">직접 입력</option>
+                {companyMembers.map(m => (
+                  <option key={m.id} value={m.id}>{m.name}{m.teamName ? ` (${m.teamName})` : ''}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               작업 내용(안전 옵션 및 서류 요청사항)
@@ -1735,98 +1888,81 @@ function CreateDispatchModal({
             />
           </div>
 
-          {/* 고급 필터 토글 */}
+          {/* 고급 필터 */}
           {(isAdmin || user?.role === UserRole.COMPANY || user?.role === UserRole.STAFF) && (
-            <div className="border rounded-lg">
-              <button
-                type="button"
-                onClick={() => setShowAdvancedFilter(!showAdvancedFilter)}
-                className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 min-h-[44px]"
-              >
-                <span className="flex items-center gap-2">
-                  <SlidersHorizontal size={16} />
-                  고급 필터 (별점/장비)
-                </span>
-                {showAdvancedFilter ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </button>
-              {showAdvancedFilter && (
-                <div className="px-4 pb-4 space-y-4 border-t pt-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      최소 장비 공급사 별점
-                    </label>
-                    <div className="flex gap-2">
-                      {[0, 3, 3.5, 4, 4.5].map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => setMinRating(r === 0 ? undefined : r)}
-                          className={`flex-1 py-2 rounded-lg text-sm font-medium min-h-[44px] transition-colors ${
-                            (r === 0 && !minRating) || minRating === r
-                              ? 'bg-yellow-500 text-white'
-                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                          }`}
-                        >
-                          {r === 0 ? '무관' : (
-                            <span className="flex items-center justify-center gap-1">
-                              <Star size={12} fill="currentColor" />
-                              {r}+
-                            </span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      장비 연식 제한 (년 이내)
-                    </label>
-                    <div className="flex gap-2">
-                      {[0, 3, 5, 10].map((y) => (
-                        <button
-                          key={y}
-                          type="button"
-                          onClick={() => setMaxEquipmentAge(y === 0 ? undefined : y)}
-                          className={`flex-1 py-2 rounded-lg text-sm font-medium min-h-[44px] transition-colors ${
-                            (y === 0 && !maxEquipmentAge) || maxEquipmentAge === y
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                          }`}
-                        >
-                          {y === 0 ? '무관' : `${y}년`}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+            <>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">최소 장비 공급사 별점</label>
+                <div className="flex gap-2">
+                  {[0, 3, 3.5, 4, 4.5].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setMinRating(r === 0 ? undefined : r)}
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium min-h-[44px] transition-colors ${
+                        (r === 0 && !minRating) || minRating === r
+                          ? 'bg-yellow-500 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {r === 0 ? '무관' : (
+                        <span className="flex items-center justify-center gap-1">
+                          <Star size={12} fill="currentColor" />
+                          {r}+
+                        </span>
+                      )}
+                    </button>
+                  ))}
                 </div>
-              )}
-            </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">장비 연식 제한 (년 이내)</label>
+                <div className="flex gap-2">
+                  {[0, 3, 5, 10].map((y) => (
+                    <button
+                      key={y}
+                      type="button"
+                      onClick={() => setMaxEquipmentAge(y === 0 ? undefined : y)}
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium min-h-[44px] transition-colors ${
+                        (y === 0 && !maxEquipmentAge) || maxEquipmentAge === y
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {y === 0 ? '무관' : `${y}년`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
           )}
 
-          {/* 지정배차 토글 */}
+          {/* 지정배차 */}
           {(isAdmin || user?.role === UserRole.COMPANY || user?.role === UserRole.STAFF) && (
-            <div className="border rounded-lg">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDesignatedDriver(!showDesignatedDriver);
-                  if (!showDesignatedDriver) loadDrivers();
-                }}
-                className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 min-h-[44px]"
-              >
-                <span className="flex items-center gap-2">
-                  <User size={16} />
-                  지정배차 (장비 공급사 직접 선택)
-                  {selectedDriver && (
-                    <span className="px-2 py-0.5 bg-green-100 text-green-700 rounded text-xs">
-                      {selectedDriver.name}
-                    </span>
-                  )}
-                </span>
-                {showDesignatedDriver ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </button>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-medium text-gray-700">지정배차 (장비 공급사 직접 선택)</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDesignatedDriver(!showDesignatedDriver);
+                    if (!showDesignatedDriver) loadDrivers();
+                  }}
+                  className="text-sm text-blue-600 hover:text-blue-800"
+                >
+                  {showDesignatedDriver ? '닫기' : '선택'}
+                </button>
+              </div>
+              {selectedDriver && !showDesignatedDriver && (
+                <div className="flex items-center gap-2 p-2 bg-green-50 rounded-lg text-sm">
+                  <User size={14} className="text-green-600" />
+                  <span className="text-green-800 font-medium">{selectedDriver.name}</span>
+                  <span className="text-green-600">#{selectedDriver.id}</span>
+                  <button type="button" onClick={() => setSelectedDriver(null)} className="ml-auto text-green-600 hover:text-green-800"><X size={14} /></button>
+                </div>
+              )}
               {showDesignatedDriver && (
-                <div className="px-4 pb-4 border-t pt-4 space-y-3">
+                <div className="space-y-3">
                   <div className="relative">
                     <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input
@@ -1837,7 +1973,6 @@ function CreateDispatchModal({
                       placeholder="장비 공급사명, 전화번호, ID로 검색..."
                     />
                   </div>
-
                   {driverLoading ? (
                     <div className="flex items-center justify-center py-4">
                       <Loader2 size={20} className="animate-spin text-blue-600" />
@@ -1892,7 +2027,6 @@ function CreateDispatchModal({
                       )}
                     </div>
                   )}
-
                   {selectedDriver && (
                     <div className="flex items-center gap-2 p-2 bg-green-50 rounded-lg text-sm">
                       <User size={14} className="text-green-600" />
@@ -1901,11 +2035,7 @@ function CreateDispatchModal({
                         <span className="text-green-600 text-xs">({shortAddress(selectedDriver.driverGroupAddress)})</span>
                       )}
                       <span className="text-green-600">#{selectedDriver.id}</span>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDriver(null)}
-                        className="ml-auto text-green-600 hover:text-green-800"
-                      >
+                      <button type="button" onClick={() => setSelectedDriver(null)} className="ml-auto text-green-600 hover:text-green-800">
                         <X size={14} />
                       </button>
                     </div>
@@ -1914,6 +2044,10 @@ function CreateDispatchModal({
               )}
             </div>
           )}
+
+              </div>
+            )}
+          </div>
 
           <div className="flex gap-3 pt-4">
             <button

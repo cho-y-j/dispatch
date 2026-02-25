@@ -73,3 +73,20 @@ export const requestEta = async (dispatchId: number): Promise<ApiResponse<void>>
   const response = await client.post(`/dispatches/${dispatchId}/eta/request`);
   return response.data;
 };
+
+// 배차 미처리 경고 시간 조회
+export const getAlertMinutes = async (): Promise<ApiResponse<number>> => {
+  const response = await client.get('/dispatches/alert-minutes');
+  return response.data;
+};
+
+export const getLastChanged = async (): Promise<ApiResponse<{ lastUpdated: string; totalCount: number; overdueCount: number }>> => {
+  const response = await client.get('/dispatches/last-changed');
+  return response.data;
+};
+
+// 공사 관리 번호 수정
+export const updateCodeNumber = async (dispatchId: number, codeNumber: string): Promise<ApiResponse<Dispatch>> => {
+  const response = await client.patch(`/dispatches/${dispatchId}/code-number`, { codeNumber });
+  return response.data;
+};

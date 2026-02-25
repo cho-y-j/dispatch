@@ -19,6 +19,7 @@ public class TeamResponse {
 
     private Long id;
     private String name;
+    private String code;
     private String description;
     private int memberCount;
     private List<TeamMemberResponse> members;
@@ -28,6 +29,7 @@ public class TeamResponse {
         return TeamResponse.builder()
                 .id(team.getId())
                 .name(team.getName())
+                .code(team.getCode())
                 .description(team.getDescription())
                 .memberCount(team.getMembers() != null ? team.getMembers().size() : 0)
                 .createdAt(team.getCreatedAt())
@@ -38,6 +40,7 @@ public class TeamResponse {
         return TeamResponse.builder()
                 .id(team.getId())
                 .name(team.getName())
+                .code(team.getCode())
                 .description(team.getDescription())
                 .memberCount(team.getMembers() != null ? team.getMembers().size() : 0)
                 .members(team.getMembers() != null

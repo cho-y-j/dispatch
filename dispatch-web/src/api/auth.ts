@@ -12,6 +12,7 @@ export const register = async (data: {
   name: string;
   phone: string;
   role: string;
+  accountType?: string;
   termsConsent?: boolean;
   privacyConsent?: boolean;
   locationConsent?: boolean;

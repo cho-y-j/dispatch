@@ -25,6 +25,9 @@ public class Team {
     @Column(nullable = false)
     private String name;
 
+    // 공사팀 코드
+    private String code;
+
     private String description;
 
     // 소속 회사

@@ -248,3 +248,44 @@ export const acceptDispatchAsSupplier = async (dispatchId: number, data: {
   const response = await client.post(`/dispatches/${dispatchId}/accept-as-supplier`, data);
   return response.data;
 };
+
+// MASTER 팀원 계정 생성
+export const createTeamMember = async (data: {
+  name: string;
+  phone: string;
+  email?: string;
+  password?: string;
+}) => {
+  const response = await client.post('/drivers/my-team/create', data);
+  return response.data;
+};
+
+// MASTER 팀원 서류 대리 업로드
+export const uploadTeamMemberDocument = async (userId: number, type: string, file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await client.post(`/drivers/my-team/${userId}/documents/${type}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
+// MASTER 장비 서류 업로드
+export const uploadEquipmentDocumentAsMaster = async (equipmentId: number, type: string, file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await client.post(`/drivers/equipment/${equipmentId}/documents/${type}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
+// 장비 서류 업로드 (본인 - MASTER 아니어도 가능)
+export const uploadEquipmentDocument = async (equipmentId: number, type: string, file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await client.post(`/drivers/verifications/equipment/${equipmentId}/${type}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};

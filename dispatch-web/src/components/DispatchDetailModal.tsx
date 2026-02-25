@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Dispatch, DispatchStatusLabels, EquipmentTypeLabels, MatchStatus, DispatchStatus, UserRole } from '../types';
-import { X, FileText, Building2, Truck, User, ChevronRight, Search, UserPlus, Camera, Pen, ExternalLink, Trash2, Navigation, RefreshCw, AlertTriangle, Phone } from 'lucide-react';
+import { X, FileText, Building2, Truck, User, ChevronRight, Search, UserPlus, Camera, Pen, ExternalLink, Trash2, Navigation, RefreshCw, AlertTriangle, Phone, Edit3, Check, Plus } from 'lucide-react';
 import { adminDepartForSite, adminArriveAtSite, adminStartWork, adminCompleteWork, adminAssignDriver, adminForceSign, adminCancelDispatch } from '../api/admin';
-import { getApprovedDriversForDispatch, getEta, requestEta, EtaResponse } from '../api/dispatch';
+import { getApprovedDriversForDispatch, getEta, requestEta, EtaResponse, updateCodeNumber } from '../api/dispatch';
 import { uploadWorkPhoto, deleteWorkPhoto, signByCompany } from '../api/workReport';
 import dayjs from 'dayjs';
 
@@ -185,6 +185,36 @@ export default function DispatchDetailModal({
   const [signWorkNotes, setSignWorkNotes] = useState<string>(dispatch.match?.workNotes || '');
   const [signActualStart, setSignActualStart] = useState<string>(dispatch.match?.workStartedAt ? dayjs(dispatch.match.workStartedAt).format('HH:mm') : dispatch.workTime?.slice(0, 5) || '');
   const [signActualEnd, setSignActualEnd] = useState<string>(dispatch.match?.completedAt ? dayjs(dispatch.match.completedAt).format('HH:mm') : '');
+
+  // 공사 관리 번호 수정
+  const [editingCode, setEditingCode] = useState(false);
+  const [editCodePrefix, setEditCodePrefix] = useState(() => (dispatch.codeNumber || '').slice(0, 2));
+  const [editCodeSuffix, setEditCodeSuffix] = useState(() => (dispatch.codeNumber || '').slice(2));
+  const [codeLoading, setCodeLoading] = useState(false);
+  const editCodeSuffixRef = useRef<HTMLInputElement>(null);
+
+  const handleSaveCodeNumber = async () => {
+    const code = editCodePrefix + editCodeSuffix;
+    if (code && (editCodePrefix.length < 2 || editCodeSuffix.length < 7)) {
+      alert('영문 2자리 + 숫자 7자리를 입력해주세요.');
+      return;
+    }
+    setCodeLoading(true);
+    try {
+      const res = await updateCodeNumber(dispatch.id, code);
+      if (res.success) {
+        setEditingCode(false);
+        onStatusChange?.();
+      } else {
+        alert(res.message || '수정에 실패했습니다.');
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || '수정에 실패했습니다.';
+      alert(msg);
+    } finally {
+      setCodeLoading(false);
+    }
+  };
 
   // 취소 확인
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
@@ -503,12 +533,61 @@ export default function DispatchDetailModal({
               <FileText size={18} /> 배차 정보
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {dispatch.codeNumber && (
-                <div>
-                  <label className="text-sm text-gray-500">코드 번호</label>
-                  <p className="font-medium">#{dispatch.codeNumber}</p>
-                </div>
-              )}
+              <div>
+                <label className="text-sm text-gray-500">공사 관리 번호</label>
+                {editingCode ? (
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <input
+                      type="text"
+                      value={editCodePrefix}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2);
+                        setEditCodePrefix(v);
+                        if (v.length === 2) editCodeSuffixRef.current?.focus();
+                      }}
+                      maxLength={2}
+                      className="w-12 px-1.5 py-1 border rounded text-center font-mono text-sm uppercase"
+                      placeholder="AB"
+                    />
+                    <span className="text-gray-400">-</span>
+                    <input
+                      ref={editCodeSuffixRef}
+                      type="text"
+                      inputMode="numeric"
+                      value={editCodeSuffix}
+                      onChange={(e) => setEditCodeSuffix(e.target.value.replace(/[^0-9]/g, '').slice(0, 7))}
+                      maxLength={7}
+                      className="w-24 px-1.5 py-1 border rounded font-mono text-sm"
+                      placeholder="0000000"
+                    />
+                    <button onClick={handleSaveCodeNumber} disabled={codeLoading} className="p-1 text-green-600 hover:bg-green-50 rounded disabled:opacity-50">
+                      <Check size={16} />
+                    </button>
+                    <button onClick={() => { setEditingCode(false); setEditCodePrefix((dispatch.codeNumber || '').slice(0, 2)); setEditCodeSuffix((dispatch.codeNumber || '').slice(2)); }} className="p-1 text-gray-400 hover:bg-gray-50 rounded">
+                      <X size={16} />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    {dispatch.codeNumber ? (
+                      <>
+                        <p className="font-medium font-mono">{dispatch.codeNumber.slice(0, 2)}-{dispatch.codeNumber.slice(2)}</p>
+                        {dispatch.status !== 'CANCELLED' && (
+                          <button onClick={() => setEditingCode(true)} className="p-1 text-gray-400 hover:text-blue-600 rounded" title="수정">
+                            <Edit3 size={14} />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      dispatch.status !== 'CANCELLED' && (
+                        <button onClick={() => setEditingCode(true)} className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800">
+                          <Plus size={14} /> 추가
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
               <div>
                 <label className="text-sm text-gray-500">장비 종류</label>
                 <p className="font-medium">{EquipmentTypeLabels[dispatch.equipmentType]}</p>
@@ -547,25 +626,8 @@ export default function DispatchDetailModal({
             </div>
           </div>
 
-          {/* 요청자 & 설치 협력사 */}
+          {/* 현장/설치 협력사 & 담당자 정보 */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-blue-50 rounded-lg p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <User className="text-blue-600" size={18} />
-                <h3 className="font-semibold text-blue-900">요청자 정보</h3>
-              </div>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between gap-2">
-                  <span className="text-blue-700 flex-shrink-0">이름</span>
-                  <span className="font-medium text-blue-900 truncate">{dispatch.staff?.name || '-'}</span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-blue-700 flex-shrink-0">연락처</span>
-                  <span className="font-medium text-blue-900 truncate">{dispatch.staff?.phone || '-'}</span>
-                </div>
-              </div>
-            </div>
-
             {(dispatch.contactName || dispatch.companyName) && (
               <div className="bg-purple-50 rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-3">
@@ -596,6 +658,23 @@ export default function DispatchDetailModal({
                 </div>
               </div>
             )}
+
+            <div className="bg-blue-50 rounded-lg p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <User className="text-blue-600" size={18} />
+                <h3 className="font-semibold text-blue-900">담당자 정보</h3>
+              </div>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between gap-2">
+                  <span className="text-blue-700 flex-shrink-0">이름</span>
+                  <span className="font-medium text-blue-900 truncate">{dispatch.staff?.name || '-'}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-blue-700 flex-shrink-0">연락처</span>
+                  <span className="font-medium text-blue-900 truncate">{dispatch.staff?.phone || '-'}</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* ETA 카드 */}

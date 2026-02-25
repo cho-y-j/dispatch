@@ -47,6 +47,7 @@ public class TeamService {
 
         Team team = Team.builder()
                 .name(request.getName())
+                .code(request.getCode())
                 .description(request.getDescription())
                 .company(company)
                 .createdBy(currentUser.getId())
@@ -101,6 +102,7 @@ public class TeamService {
         }
 
         team.setName(request.getName());
+        team.setCode(request.getCode());
         team.setDescription(request.getDescription());
 
         log.info("팀 수정: {} (id={}, by={})", team.getName(), team.getId(), currentUser.getEmail());
@@ -242,6 +244,7 @@ public class TeamService {
 
         List<BulkMemberCreateResponse.BulkResultItem> results = new ArrayList<>();
         int successCount = 0;
+        int skippedCount = 0;
         int failCount = 0;
 
         for (BulkMemberCreateRequest.BulkMemberItem item : request.getMembers()) {
@@ -250,26 +253,40 @@ public class TeamService {
                 String email = resolved[0];
                 String phone = resolved[1];
 
+                // 중복 체크 → 스킵 (같은 엑셀 재사용 지원)
                 if (userRepository.existsByEmail(email)) {
-                    throw new RuntimeException("이미 등록된 이메일/전화번호: " + item.getIdentifier());
+                    skippedCount++;
+                    results.add(BulkMemberCreateResponse.BulkResultItem.builder()
+                            .name(item.getName()).identifier(item.getIdentifier())
+                            .success(true).error("이미 등록됨 (스킵)").build());
+                    continue;
                 }
                 if (phone != null && !phone.isEmpty() && userRepository.existsByPhone(phone)) {
-                    throw new RuntimeException("이미 등록된 전화번호: " + item.getIdentifier());
+                    skippedCount++;
+                    results.add(BulkMemberCreateResponse.BulkResultItem.builder()
+                            .name(item.getName()).identifier(item.getIdentifier())
+                            .success(true).error("이미 등록됨 (스킵)").build());
+                    continue;
                 }
 
-                // 팀 매칭 (이름으로)
+                // 팀 매칭 (코드 우선, 없으면 이름으로)
                 Team team = null;
-                if (item.getTeamName() != null && !item.getTeamName().isBlank()) {
+                if (item.getTeamCode() != null && !item.getTeamCode().isBlank()) {
+                    team = teamRepository.findByCodeAndCompanyId(item.getTeamCode(), company.getId())
+                            .orElse(null);
+                }
+                if (team == null && item.getTeamName() != null && !item.getTeamName().isBlank()) {
+                    final String teamCode = item.getTeamCode();
                     team = teamRepository.findByNameAndCompanyId(item.getTeamName(), company.getId())
                             .orElseGet(() -> {
-                                // 팀 자동 생성
                                 Team newTeam = Team.builder()
                                         .name(item.getTeamName())
+                                        .code(teamCode != null && !teamCode.isBlank() ? teamCode : null)
                                         .company(company)
                                         .createdBy(currentUser.getId())
                                         .build();
                                 teamRepository.save(newTeam);
-                                log.info("일괄 등록 중 팀 자동 생성: {} (company={})", item.getTeamName(), company.getId());
+                                log.info("일괄 등록 중 팀 자동 생성: {} (code={}, company={})", item.getTeamName(), teamCode, company.getId());
                                 return newTeam;
                             });
                 }
@@ -310,12 +327,13 @@ public class TeamService {
             }
         }
 
-        log.info("일괄 멤버 생성 완료: 성공 {}, 실패 {} (company={}, by={})",
-                successCount, failCount, company.getName(), currentUser.getEmail());
+        log.info("일괄 멤버 생성 완료: 성공 {}, 스킵 {}, 실패 {} (company={}, by={})",
+                successCount, skippedCount, failCount, company.getName(), currentUser.getEmail());
 
         return BulkMemberCreateResponse.builder()
                 .totalCount(request.getMembers().size())
                 .successCount(successCount)
+                .skippedCount(skippedCount)
                 .failCount(failCount)
                 .results(results)
                 .build();

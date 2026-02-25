@@ -73,6 +73,15 @@ public class DriverGroup {
     @Column(name = "approved_by")
     private Long approvedBy;
 
+    // 계정 타입 (고소작업차/고소작업대)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_type")
+    private AccountType accountType;
+
+    // 어드민이 설정한 허용 지역 (CSV: "서울>강남구,서울>강서구,경기>수원시")
+    @Column(name = "allowed_regions", columnDefinition = "TEXT")
+    private String allowedRegions;
+
     // 소속 멤버 (DRIVER role 유저들)
     @OneToMany(mappedBy = "driverGroup", cascade = CascadeType.ALL)
     @Builder.Default
@@ -95,6 +104,24 @@ public class DriverGroup {
         APPROVED,       // 승인됨
         SUSPENDED,      // 정지됨
         BANNED          // 퇴장 (영구 정지)
+    }
+
+    public enum AccountType {
+        SKY,            // 고소작업차 (스카이)
+        RENTAL          // 고소작업대 (렌탈)
+    }
+
+    public List<String> getAllowedRegionsList() {
+        if (allowedRegions == null || allowedRegions.isEmpty()) return new ArrayList<>();
+        return new ArrayList<>(List.of(allowedRegions.split(",")));
+    }
+
+    public void setAllowedRegionsList(List<String> regions) {
+        if (regions == null || regions.isEmpty()) {
+            this.allowedRegions = null;
+        } else {
+            this.allowedRegions = String.join(",", regions);
+        }
     }
 
     public enum VerificationStatus {

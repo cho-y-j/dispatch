@@ -294,14 +294,27 @@ export default function DriverMyDispatchesPage() {
                 <div className="p-4 cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : dispatch.id)}>
                   <div className="flex items-start justify-between">
                     <div className="flex-1 min-w-0">
-                      {/* 상태 + 장비 배지 */}
-                      <div className="flex items-center gap-2 mb-2 flex-wrap">
-                        <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.label}</span>
-                        <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
-                          {EQUIPMENT_LABELS[dispatch.equipmentType] || dispatch.equipmentType}
-                        </span>
-                        {dispatch.codeNumber && (
-                          <span className="text-xs text-gray-400">#{dispatch.codeNumber}</span>
+                      {/* 상단: ADT캡스/뱃지 + 등록일 오른쪽 */}
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {dispatch.headOfficeName?.includes('SK') && (
+                            <span className="text-blue-600 text-xs font-bold">ADT캡스</span>
+                          )}
+                          <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.label}</span>
+                          <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
+                            {EQUIPMENT_LABELS[dispatch.equipmentType] || dispatch.equipmentType}
+                          </span>
+                          {dispatch.minHeight && (
+                            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs font-medium rounded-full">{dispatch.minHeight}m</span>
+                          )}
+                          {dispatch.tonnage && (
+                            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs font-medium rounded-full">{dispatch.tonnage}</span>
+                          )}
+                        </div>
+                        {dispatch.createdAt && (
+                          <span className="text-[11px] text-gray-400 shrink-0 ml-2">
+                            {new Date(dispatch.createdAt).getMonth() + 1}/{new Date(dispatch.createdAt).getDate()} {new Date(dispatch.createdAt).getHours().toString().padStart(2,'0')}:{new Date(dispatch.createdAt).getMinutes().toString().padStart(2,'0')} 등록
+                          </span>
                         )}
                       </div>
 
@@ -309,31 +322,6 @@ export default function DriverMyDispatchesPage() {
                       <div className="flex items-start gap-1.5 text-sm text-gray-700 mb-1.5">
                         <MapPin size={15} className="mt-0.5 shrink-0 text-gray-400" />
                         <span>{dispatch.siteAddress}</span>
-                      </div>
-
-                      {/* 설치 협력사 정보 */}
-                      <div className="flex items-center gap-2 mb-1.5 text-sm text-gray-700 flex-wrap min-w-0">
-                        {dispatch.companyName && (
-                          <span className="inline-flex items-center gap-1 min-w-0 max-w-[45%]">
-                            <Building2 size={14} className="text-gray-500 flex-shrink-0" />
-                            <span className="truncate">{dispatch.companyName}</span>
-                          </span>
-                        )}
-                        {dispatch.contactName && (
-                          <span className="inline-flex items-center gap-1 min-w-0 max-w-[40%]">
-                            <User size={14} className="text-gray-500 flex-shrink-0" />
-                            <span className="truncate">{dispatch.contactName}</span>
-                          </span>
-                        )}
-                        {dispatch.contactPhone && (
-                          <a
-                            href={`tel:${dispatch.contactPhone}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-sm text-gray-700 hover:underline whitespace-nowrap"
-                          >
-                            {formatPhone(dispatch.contactPhone)}
-                          </a>
-                        )}
                       </div>
 
                       {/* 시간 */}
@@ -349,13 +337,6 @@ export default function DriverMyDispatchesPage() {
                       {dispatch.workDescription && (
                         <div className="text-xs text-gray-500 mt-1 truncate">
                           {dispatch.workDescription}
-                        </div>
-                      )}
-
-                      {/* 등록일시 */}
-                      {dispatch.createdAt && (
-                        <div className="text-[11px] text-gray-400 mt-1">
-                          등록 {new Date(dispatch.createdAt).getMonth() + 1}/{new Date(dispatch.createdAt).getDate()} {new Date(dispatch.createdAt).getHours().toString().padStart(2,'0')}:{new Date(dispatch.createdAt).getMinutes().toString().padStart(2,'0')}
                         </div>
                       )}
                     </div>

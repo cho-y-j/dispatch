@@ -15,6 +15,7 @@ public class BulkMemberCreateResponse {
 
     private int totalCount;
     private int successCount;
+    private int skippedCount;
     private int failCount;
     private List<BulkResultItem> results;
 

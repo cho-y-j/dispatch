@@ -68,7 +68,7 @@ export default function DriverAvailableDispatchesPage() {
   const [selectedDispatch, setSelectedDispatch] = useState<Dispatch | null>(null);
   const [hasEquipment, setHasEquipment] = useState<boolean | null>(null);
 
-  // MASTER 대리 수락 모달
+  // MASTER 배차 수락 모달
   const [showSupplierModal, setShowSupplierModal] = useState(false);
   const [supplierDispatch, setSupplierDispatch] = useState<Dispatch | null>(null);
   const [groupEquipments, setGroupEquipments] = useState<Equipment[]>([]);
@@ -109,19 +109,45 @@ export default function DriverAvailableDispatchesPage() {
 
   const handleAccept = async (dispatch: Dispatch) => {
     if (isMaster) {
-      // MASTER: 대리 수락 모달 열기
-      setSupplierDispatch(dispatch);
-      setSelectedEquipmentId(null);
-      setSelectedExecutorId(null);
-      setShowSupplierModal(true);
+      // MASTER: 장비/기사 데이터 먼저 조회
       try {
         const [eqRes, teamRes] = await Promise.all([getGroupEquipments(), getMyTeamMembers()]);
-        if (eqRes.success && eqRes.data) {
-          setGroupEquipments(Array.isArray(eqRes.data) ? eqRes.data : []);
+        const eqList: Equipment[] = eqRes.success && Array.isArray(eqRes.data) ? eqRes.data : [];
+        const members: GroupMember[] = teamRes.success && teamRes.data ? (teamRes.data as TeamResponse).members || [] : [];
+
+        // 매칭되는 장비 필터 (해당 타입 + 활성 + 사용중 아닌)
+        const matchingEq = eqList.filter(e => e.type === dispatch.equipmentType && e.status === 'ACTIVE' && !e.inUse);
+
+        // 장비 1개 + 기사 1명이면 자동 수락
+        if (matchingEq.length === 1 && members.length === 1) {
+          if (!confirm('이 배차를 수락하시겠습니까?')) return;
+          setAccepting(dispatch.id);
+          try {
+            const res = await acceptDispatchAsSupplier(dispatch.id, {
+              equipmentId: matchingEq[0].id,
+              executorId: members[0].id,
+            });
+            if (res.success) {
+              alert('배차를 수락했습니다.');
+              fetchDispatches();
+            } else {
+              alert(res.message || '수락에 실패했습니다.');
+            }
+          } catch (error: any) {
+            alert(error?.response?.data?.message || '수락에 실패했습니다.');
+          } finally {
+            setAccepting(null);
+          }
+          return;
         }
-        if (teamRes.success && teamRes.data) {
-          setTeamMembers((teamRes.data as TeamResponse).members || []);
-        }
+
+        // 그 외: 모달 열기
+        setGroupEquipments(eqList);
+        setTeamMembers(members);
+        setSupplierDispatch(dispatch);
+        setSelectedEquipmentId(null);
+        setSelectedExecutorId(null);
+        setShowSupplierModal(true);
       } catch {
         console.error('Failed to load supplier data');
       }
@@ -197,6 +223,28 @@ export default function DriverAvailableDispatchesPage() {
     }
     return true;
   });
+
+  // 접수 대기 / 접수 종료 분리
+  const openDispatches = filtered.filter(d => d.status === 'OPEN');
+  const closedDispatches = filtered.filter(d => d.status !== 'OPEN');
+
+  // 접수 대기: 최신 등록순
+  openDispatches.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  // 날짜별 그룹핑
+  type DateGroup = { date: string; open: Dispatch[]; closed: Dispatch[] };
+  const dateGroupMap = new Map<string, DateGroup>();
+  openDispatches.forEach(d => {
+    if (!dateGroupMap.has(d.workDate)) dateGroupMap.set(d.workDate, { date: d.workDate, open: [], closed: [] });
+    dateGroupMap.get(d.workDate)!.open.push(d);
+  });
+  closedDispatches.forEach(d => {
+    if (!dateGroupMap.has(d.workDate)) dateGroupMap.set(d.workDate, { date: d.workDate, open: [], closed: [] });
+    dateGroupMap.get(d.workDate)!.closed.push(d);
+  });
+  const dateGroups = Array.from(dateGroupMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+  const totalOpen = openDispatches.length;
+  const totalClosed = closedDispatches.length;
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -319,32 +367,32 @@ export default function DriverAvailableDispatchesPage() {
                   onClick={() => navigate('/driver/my-dispatches')}
                   className="bg-white rounded-lg border border-blue-200 p-3 cursor-pointer hover:bg-blue-50 transition-colors"
                 >
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.label}</span>
-                    <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">
-                      {EQUIPMENT_LABELS[d.equipmentType] || d.equipmentType}
-                    </span>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-2">
+                      {d.headOfficeName?.includes('SK') && (
+                        <span className="text-blue-600 text-[10px] font-bold">ADT캡스</span>
+                      )}
+                      <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.label}</span>
+                      <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">
+                        {EQUIPMENT_LABELS[d.equipmentType] || d.equipmentType}
+                      </span>
+                      {d.minHeight && <span className="text-[10px] text-blue-600">{d.minHeight}m</span>}
+                      {d.tonnage && <span className="text-[10px] text-blue-600">{d.tonnage}</span>}
+                    </div>
+                    {d.createdAt && (
+                      <span className="text-[10px] text-gray-400 shrink-0 ml-1">
+                        {new Date(d.createdAt).getMonth() + 1}/{new Date(d.createdAt).getDate()} {new Date(d.createdAt).getHours().toString().padStart(2,'0')}:{new Date(d.createdAt).getMinutes().toString().padStart(2,'0')}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-start gap-1.5 text-sm text-gray-700">
                     <MapPin size={14} className="mt-0.5 shrink-0 text-gray-400" />
                     <span className="line-clamp-1">{d.siteAddress}</span>
                   </div>
-                  {/* 설치 협력사 정보 */}
-                  {d.companyName && (
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-1 min-w-0">
-                      <Building2 size={13} className="shrink-0 text-gray-400" />
-                      <span className="truncate">{d.companyName}{d.contactName && ` · ${d.contactName}`}</span>
-                    </div>
-                  )}
                   <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-1">
                     <Clock size={13} className="shrink-0 text-gray-400" />
                     <span>{formatDate(d.workDate)} {d.workTime}</span>
                   </div>
-                  {d.createdAt && (
-                    <div className="text-[10px] text-gray-400 mt-1">
-                      등록 {new Date(d.createdAt).getMonth() + 1}/{new Date(d.createdAt).getDate()} {new Date(d.createdAt).getHours().toString().padStart(2,'0')}:{new Date(d.createdAt).getMinutes().toString().padStart(2,'0')}
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -353,142 +401,182 @@ export default function DriverAvailableDispatchesPage() {
       )}
 
       {/* Count */}
-      <p className="text-sm text-gray-500 mb-3">{filtered.length}건의 배차</p>
+      <p className="text-sm text-gray-500 mb-3">접수 대기 {totalOpen}건 / 접수 종료 {totalClosed}건</p>
 
       {/* Dispatch List */}
       {loading ? (
         <div className="flex justify-center py-16">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
         </div>
-      ) : filtered.length === 0 ? (
+      ) : dateGroups.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <Wrench size={40} className="mx-auto mb-3 opacity-50" />
           <p>수락 가능한 배차가 없습니다</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filtered.map(dispatch => (
-            <div key={dispatch.id} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-              <div
-                className="p-4 cursor-pointer hover:bg-gray-50"
-                onClick={() => setSelectedDispatch(selectedDispatch?.id === dispatch.id ? null : dispatch)}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1 min-w-0">
-                    {/* 배지 */}
-                    <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      {dispatch.isUrgent && <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs font-medium rounded-full">긴급</span>}
-                      <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
-                        {EQUIPMENT_LABELS[dispatch.equipmentType] || dispatch.equipmentType}
-                      </span>
-                      {dispatch.codeNumber && <span className="text-xs text-gray-400">#{dispatch.codeNumber}</span>}
-                    </div>
-
-                    {/* 주소 */}
-                    <div className="flex items-start gap-1.5 text-sm text-gray-700 mb-1.5">
-                      <MapPin size={15} className="mt-0.5 shrink-0 text-gray-400" />
-                      <span>{dispatch.siteAddress}</span>
-                    </div>
-
-                    {/* 설치 협력사 정보 */}
-                    <div className="flex items-center gap-2 mb-1.5 text-sm text-gray-700 flex-wrap min-w-0">
-                      {dispatch.companyName && (
-                        <span className="inline-flex items-center gap-1 min-w-0 max-w-[45%]">
-                          <Building2 size={14} className="text-gray-500 flex-shrink-0" />
-                          <span className="truncate">{dispatch.companyName}</span>
-                        </span>
-                      )}
-                      {dispatch.contactName && (
-                        <span className="inline-flex items-center gap-1 min-w-0 max-w-[40%]">
-                          <User size={14} className="text-gray-500 flex-shrink-0" />
-                          <span className="truncate">{dispatch.contactName}</span>
-                        </span>
-                      )}
-                      {dispatch.contactPhone && (
-                        <a
-                          href={`tel:${dispatch.contactPhone}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-sm text-gray-700 hover:underline whitespace-nowrap"
-                        >
-                          {formatPhone(dispatch.contactPhone)}
-                        </a>
-                      )}
-                    </div>
-
-                    {/* 시간 */}
-                    <div className="flex items-center gap-1.5 text-sm text-gray-500">
-                      <Clock size={15} className="shrink-0 text-gray-400" />
-                      <span>{formatDate(dispatch.workDate)} {dispatch.workTime}</span>
-                      {dispatch.estimatedHours && <span className="text-xs text-gray-400">({dispatch.estimatedHours}시간)</span>}
-                    </div>
-
-                    {/* 작업내용 */}
-                    {dispatch.workDescription && (
-                      <div className="text-xs text-gray-500 mt-1 truncate">
-                        {dispatch.workDescription}
-                      </div>
-                    )}
-
-                    {/* 등록일시 */}
-                    {dispatch.createdAt && (
-                      <div className="text-[11px] text-gray-400 mt-1">
-                        등록 {new Date(dispatch.createdAt).getMonth() + 1}/{new Date(dispatch.createdAt).getDate()} {new Date(dispatch.createdAt).getHours().toString().padStart(2,'0')}:{new Date(dispatch.createdAt).getMinutes().toString().padStart(2,'0')}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 오른쪽: 전화/지도 버튼 */}
-                  <div className="flex flex-col gap-2 ml-3 shrink-0" onClick={(e) => e.stopPropagation()}>
-                    {dispatch.latitude && dispatch.longitude && (
-                      <button
-                        onClick={() => navigate(`/dispatch-map?lat=${dispatch.latitude}&lng=${dispatch.longitude}&id=${dispatch.id}`)}
-                        className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-200 flex items-center gap-1 min-h-[36px] justify-center"
-                      >
-                        <MapPin size={14} />
-                        지도
-                      </button>
-                    )}
-                    {dispatch.contactPhone && (
-                      <a
-                        href={`tel:${dispatch.contactPhone}`}
-                        className="px-3 py-2 bg-green-100 text-green-800 rounded-lg text-xs font-medium hover:bg-green-200 flex items-center gap-1 min-h-[36px] justify-center"
-                      >
-                        <Phone size={14} />
-                        전화
-                      </a>
-                    )}
-                  </div>
-                </div>
+        <div className="space-y-6">
+          {dateGroups.map(group => (
+            <div key={group.date}>
+              {/* 날짜 헤더 */}
+              <div className="flex items-center gap-2 mb-3">
+                <div className="h-px flex-1 bg-gray-200" />
+                <span className="text-sm font-bold text-gray-700 px-2">{formatDate(group.date)}</span>
+                <div className="h-px flex-1 bg-gray-200" />
               </div>
 
-              {/* Expanded Detail */}
-              {selectedDispatch?.id === dispatch.id && (
-                <div className="px-4 pb-4 border-t border-gray-100 pt-3 space-y-2">
-                  {dispatch.minHeight && (
-                    <div>
-                      <p className="text-xs text-gray-500 mb-0.5">작업 높이</p>
-                      <p className="text-sm text-gray-700">{dispatch.minHeight}m</p>
-                    </div>
-                  )}
-                  <button
-                    onClick={(e) => { e.stopPropagation(); handleAccept(dispatch); }}
-                    disabled={accepting === dispatch.id}
-                    className="w-full mt-2 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
-                  >
-                    {accepting === dispatch.id ? '수락 중...' : isMaster ? '대리 수락' : '배차 수락'}
-                  </button>
-                </div>
-              )}
+              <div className="space-y-3">
+                {/* 접수 대기 카드 */}
+                {group.open.length > 0 && (
+                  <>
+                    <p className="text-xs font-medium text-blue-600 mb-1">접수 대기 ({group.open.length}건)</p>
+                    {group.open.map(dispatch => (
+                      <div key={dispatch.id} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                        <div
+                          className="p-4 cursor-pointer hover:bg-gray-50"
+                          onClick={() => setSelectedDispatch(selectedDispatch?.id === dispatch.id ? null : dispatch)}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {dispatch.headOfficeName?.includes('SK') && (
+                                    <span className="text-blue-600 text-xs font-bold">ADT캡스</span>
+                                  )}
+                                  {dispatch.isUrgent && <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs font-medium rounded-full">긴급</span>}
+                                  <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
+                                    {EQUIPMENT_LABELS[dispatch.equipmentType] || dispatch.equipmentType}
+                                  </span>
+                                  {dispatch.minHeight && (
+                                    <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs font-medium rounded-full">{dispatch.minHeight}m</span>
+                                  )}
+                                  {dispatch.tonnage && (
+                                    <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs font-medium rounded-full">{dispatch.tonnage}</span>
+                                  )}
+                                </div>
+                                {dispatch.createdAt && (
+                                  <span className="text-[11px] text-gray-400 shrink-0 ml-2">
+                                    {new Date(dispatch.createdAt).getMonth() + 1}/{new Date(dispatch.createdAt).getDate()} {new Date(dispatch.createdAt).getHours().toString().padStart(2,'0')}:{new Date(dispatch.createdAt).getMinutes().toString().padStart(2,'0')} 등록
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-start gap-1.5 text-sm text-gray-700 mb-1.5">
+                                <MapPin size={15} className="mt-0.5 shrink-0 text-gray-400" />
+                                <span>{dispatch.siteAddress}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-sm text-gray-500">
+                                <Clock size={15} className="shrink-0 text-gray-400" />
+                                <span>{dispatch.workTime}</span>
+                                {dispatch.estimatedHours && <span className="text-xs text-gray-400">({dispatch.estimatedHours}시간)</span>}
+                              </div>
+                              {dispatch.workDescription && (
+                                <div className="text-xs text-gray-500 mt-1 truncate">{dispatch.workDescription}</div>
+                              )}
+                            </div>
+                            <div className="flex flex-col gap-2 ml-3 shrink-0" onClick={(e) => e.stopPropagation()}>
+                              {dispatch.latitude && dispatch.longitude && (
+                                <button
+                                  onClick={() => navigate(`/dispatch-map?lat=${dispatch.latitude}&lng=${dispatch.longitude}&id=${dispatch.id}`)}
+                                  className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-medium hover:bg-gray-200 flex items-center gap-1 min-h-[36px] justify-center"
+                                >
+                                  <MapPin size={14} />
+                                  지도
+                                </button>
+                              )}
+                              {dispatch.contactPhone && (
+                                <a
+                                  href={`tel:${dispatch.contactPhone}`}
+                                  className="px-3 py-2 bg-green-100 text-green-800 rounded-lg text-xs font-medium hover:bg-green-200 flex items-center gap-1 min-h-[36px] justify-center"
+                                >
+                                  <Phone size={14} />
+                                  전화
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        {selectedDispatch?.id === dispatch.id && (
+                          <div className="px-4 pb-4 border-t border-gray-100 pt-3 space-y-2">
+                            {dispatch.minHeight && (
+                              <div>
+                                <p className="text-xs text-gray-500 mb-0.5">작업 높이</p>
+                                <p className="text-sm text-gray-700">{dispatch.minHeight}m</p>
+                              </div>
+                            )}
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleAccept(dispatch); }}
+                              disabled={accepting === dispatch.id}
+                              className="w-full mt-2 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                            >
+                              {accepting === dispatch.id ? '수락 중...' : '배차 수락'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </>
+                )}
+
+                {/* 접수 종료 카드 */}
+                {group.closed.length > 0 && (
+                  <>
+                    <p className="text-xs font-medium text-gray-400 mb-1 mt-2">접수 종료 ({group.closed.length}건)</p>
+                    {group.closed.map(dispatch => (
+                      <div key={dispatch.id} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden opacity-50">
+                        <div className="p-4">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {dispatch.headOfficeName?.includes('SK') && (
+                                    <span className="text-blue-600 text-xs font-bold">ADT캡스</span>
+                                  )}
+                                  <span className="px-2 py-0.5 bg-gray-200 text-gray-600 text-xs font-medium rounded-full">접수 종료</span>
+                                  <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
+                                    {EQUIPMENT_LABELS[dispatch.equipmentType] || dispatch.equipmentType}
+                                  </span>
+                                  {dispatch.minHeight && (
+                                    <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs font-medium rounded-full">{dispatch.minHeight}m</span>
+                                  )}
+                                  {dispatch.tonnage && (
+                                    <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs font-medium rounded-full">{dispatch.tonnage}</span>
+                                  )}
+                                </div>
+                                {dispatch.createdAt && (
+                                  <span className="text-[11px] text-gray-400 shrink-0 ml-2">
+                                    {new Date(dispatch.createdAt).getMonth() + 1}/{new Date(dispatch.createdAt).getDate()} {new Date(dispatch.createdAt).getHours().toString().padStart(2,'0')}:{new Date(dispatch.createdAt).getMinutes().toString().padStart(2,'0')} 등록
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-start gap-1.5 text-sm text-gray-700 mb-1.5">
+                                <MapPin size={15} className="mt-0.5 shrink-0 text-gray-400" />
+                                <span>{dispatch.siteAddress}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-sm text-gray-500">
+                                <Clock size={15} className="shrink-0 text-gray-400" />
+                                <span>{dispatch.workTime}</span>
+                                {dispatch.estimatedHours && <span className="text-xs text-gray-400">({dispatch.estimatedHours}시간)</span>}
+                              </div>
+                              {dispatch.workDescription && (
+                                <div className="text-xs text-gray-500 mt-1 truncate">{dispatch.workDescription}</div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
             </div>
           ))}
         </div>
       )}
-      {/* ===== MASTER 대리 수락 모달 ===== */}
+      {/* ===== MASTER 배차 수락 모달 ===== */}
       {showSupplierModal && supplierDispatch && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={() => setShowSupplierModal(false)}>
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 sticky top-0 bg-white z-10">
-              <h2 className="text-lg font-bold text-gray-900">대리 수락</h2>
+              <h2 className="text-lg font-bold text-gray-900">배차 수락</h2>
               <button onClick={() => setShowSupplierModal(false)} className="p-1 text-gray-400 hover:text-gray-600">
                 <X size={20} />
               </button>

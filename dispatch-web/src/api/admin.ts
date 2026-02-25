@@ -37,8 +37,13 @@ export const getPendingDrivers = async (): Promise<ApiResponse<Driver[]>> => {
   return response.data;
 };
 
-export const approveDriver = async (id: number): Promise<ApiResponse<Driver>> => {
-  const response = await client.post(`/admin/drivers/${id}/approve`);
+export const approveDriver = async (id: number, allowedRegions?: string[]): Promise<ApiResponse<Driver>> => {
+  const response = await client.post(`/admin/drivers/${id}/approve`, allowedRegions ? { allowedRegions } : {});
+  return response.data;
+};
+
+export const updateDriverRegions = async (id: number, allowedRegions: string[]): Promise<ApiResponse<Driver>> => {
+  const response = await client.put(`/admin/drivers/${id}/regions`, { allowedRegions });
   return response.data;
 };
 
@@ -308,6 +313,26 @@ export const manualApproveVerification = async (driverId: number, type: string, 
 export const manualRejectVerification = async (driverId: number, type: string, message?: string): Promise<ApiResponse<void>> => {
   const response = await client.post(`/admin/verifications/drivers/${driverId}/reject/${type}`, null, {
     params: { message },
+  });
+  return response.data;
+};
+
+// Admin 기사 서류 직접 업로드 (자동 승인)
+export const adminUploadDriverDocument = async (driverId: number, type: string, file: File): Promise<ApiResponse<DriverVerificationHistory>> => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await client.post(`/admin/verifications/drivers/${driverId}/upload/${type}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
+// Admin 장비 서류 직접 업로드 (자동 승인)
+export const adminUploadEquipmentDocument = async (driverId: number, equipmentId: number, type: string, file: File): Promise<ApiResponse<DriverVerificationHistory>> => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await client.post(`/admin/verifications/drivers/${driverId}/equipment/${equipmentId}/upload/${type}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
   return response.data;
 };

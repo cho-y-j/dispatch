@@ -56,6 +56,11 @@ import {
   getCompanyDispatches,
   type DispatchHistoryItem,
 } from '../api/admin';
+import {
+  exportDriversToCSV,
+  exportCompaniesToCSV,
+  exportDashboardToCSV,
+} from '../features/statistics/utils/exportUtils';
 
 type TabType = 'overview' | 'drivers' | 'companies';
 type DateRangeType = 'today' | '7days' | '30days' | '90days' | 'custom';
@@ -264,9 +269,26 @@ export default function StatisticsPage() {
             )}
           </div>
 
-          <button className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">
+          <button
+            onClick={() => {
+              if (activeTab === 'overview' && dashboardStats) {
+                exportDashboardToCSV(dashboardStats);
+              } else if (activeTab === 'drivers' && driverStats.length > 0) {
+                exportDriversToCSV(driverStats.map(d => ({
+                  ...d,
+                  completionRate: d.totalDispatches > 0 ? (d.completedDispatches / d.totalDispatches) * 100 : 0,
+                })));
+              } else if (activeTab === 'companies' && companyStats.length > 0) {
+                exportCompaniesToCSV(companyStats.map(c => ({
+                  ...c,
+                  completionRate: c.totalDispatches > 0 ? (c.completedDispatches / c.totalDispatches) * 100 : 0,
+                })));
+              }
+            }}
+            className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+          >
             <Download className="w-4 h-4" />
-            <span>리포트 다운로드</span>
+            <span>CSV 다운로드</span>
           </button>
         </div>
       </div>

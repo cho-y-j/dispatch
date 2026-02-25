@@ -124,6 +124,37 @@ public class VerificationController {
         return ResponseEntity.ok(ApiResponse.success("거절 완료", null));
     }
 
+    // ===== Admin 서류 직접 업로드 =====
+
+    @PostMapping(value = "/drivers/{driverId}/upload/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OFFICE')")
+    @Operation(summary = "기사 서류 직접 업로드", description = "관리자가 기사 서류를 직접 업로드하고 자동 승인합니다")
+    public ResponseEntity<ApiResponse<DriverVerificationResponse>> adminUploadDriverDocument(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long driverId,
+            @PathVariable String type,
+            @RequestParam("file") MultipartFile file) {
+
+        DriverVerificationResponse response = verifyService.adminUploadDocument(
+                driverId, type, file, userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("서류가 등록되었습니다 (자동 승인)", response));
+    }
+
+    @PostMapping(value = "/drivers/{driverId}/equipment/{equipmentId}/upload/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OFFICE')")
+    @Operation(summary = "장비 서류 직접 업로드", description = "관리자가 장비 서류를 직접 업로드하고 자동 승인합니다")
+    public ResponseEntity<ApiResponse<DriverVerificationResponse>> adminUploadEquipmentDocument(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long driverId,
+            @PathVariable Long equipmentId,
+            @PathVariable String type,
+            @RequestParam("file") MultipartFile file) {
+
+        DriverVerificationResponse response = verifyService.adminUploadEquipmentDocument(
+                driverId, equipmentId, type, file, userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("장비 서류가 등록되었습니다 (자동 승인)", response));
+    }
+
     private void validateAccess(CustomUserDetails userDetails, Long driverId) {
         // ADMIN/HEAD_OFFICE는 모든 장비 공급사에 접근 가능
         if (userDetails.getRole() == User.UserRole.ADMIN || userDetails.getRole() == User.UserRole.HEAD_OFFICE) {

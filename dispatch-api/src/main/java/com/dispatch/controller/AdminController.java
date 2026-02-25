@@ -81,13 +81,32 @@ public class AdminController {
     }
 
     @PostMapping("/drivers/{driverId}/approve")
-    @Operation(summary = "장비 공급사 승인", description = "장비 공급사 등록을 승인합니다")
+    @Operation(summary = "장비 공급사 승인", description = "장비 공급사 등록을 승인합니다 (지역 필터 설정 가능)")
     public ResponseEntity<ApiResponse<DriverResponse>> approveDriver(
             @PathVariable Long driverId,
+            @RequestBody(required = false) java.util.Map<String, Object> request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
 
-        DriverResponse response = driverService.approveDriver(driverId, userDetails.getUserId());
+        java.util.List<String> allowedRegions = null;
+        if (request != null && request.containsKey("allowedRegions")) {
+            @SuppressWarnings("unchecked")
+            java.util.List<String> regions = (java.util.List<String>) request.get("allowedRegions");
+            allowedRegions = regions;
+        }
+        DriverResponse response = driverService.approveDriver(driverId, userDetails.getUserId(), allowedRegions);
         return ResponseEntity.ok(ApiResponse.success("장비 공급사가 승인되었습니다", response));
+    }
+
+    @PutMapping("/drivers/{driverId}/regions")
+    @Operation(summary = "장비 공급사 허용 지역 설정", description = "장비 공급사의 배차 노출 지역을 설정합니다")
+    public ResponseEntity<ApiResponse<DriverResponse>> updateDriverRegions(
+            @PathVariable Long driverId,
+            @RequestBody java.util.Map<String, Object> request) {
+
+        @SuppressWarnings("unchecked")
+        java.util.List<String> allowedRegions = (java.util.List<String>) request.get("allowedRegions");
+        DriverResponse response = driverService.updateAllowedRegions(driverId, allowedRegions);
+        return ResponseEntity.ok(ApiResponse.success("지역 설정이 변경되었습니다", response));
     }
 
     @PostMapping("/drivers/{driverId}/reject")

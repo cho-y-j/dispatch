@@ -1,6 +1,7 @@
 package com.dispatch.controller;
 
 import com.dispatch.dto.ApiResponse;
+import com.dispatch.dto.driver.CreateTeamMemberRequest;
 import com.dispatch.dto.driver.DriverRegisterRequest;
 import com.dispatch.dto.driver.DriverResponse;
 import com.dispatch.dto.driver.LocationUpdateRequest;
@@ -200,6 +201,37 @@ public class DriverController {
         return ResponseEntity.ok(ApiResponse.success("검증이 완료되었습니다", response));
     }
 
+    @PostMapping(value = "/verifications/equipment/{equipmentId}/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "장비 서류 업로드 (본인)", description = "소속 장비의 서류를 업로드합니다")
+    public ResponseEntity<ApiResponse<DriverVerificationResponse>> uploadMyEquipmentDocument(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long equipmentId,
+            @PathVariable String type,
+            @RequestParam("file") MultipartFile file) {
+
+        User user = userRepository.findById(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        com.dispatch.entity.DriverGroup group = user.getDriverGroup();
+        if (group == null) {
+            throw CustomException.badRequest("소속 운송사/팀이 없습니다");
+        }
+
+        Equipment equipment = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> CustomException.notFound("장비를 찾을 수 없습니다"));
+        if (!equipment.getDriverGroup().getId().equals(group.getId())) {
+            throw CustomException.forbidden("같은 조직의 장비만 서류를 업로드할 수 있습니다");
+        }
+
+        Driver driver = driverRepository.findByUserId(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
+
+        DriverVerificationResponse response = verifyService.uploadDocumentForEquipment(
+                driver.getId(), equipmentId, type, file, userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("장비 서류가 업로드되었습니다", response));
+    }
+
     @GetMapping("/verifications/summary")
     @PreAuthorize("hasRole('DRIVER')")
     @Operation(summary = "내 검증 요약", description = "장비 공급사 본인의 검증 상태 요약을 조회합니다")
@@ -293,6 +325,18 @@ public class DriverController {
         )));
     }
 
+    @PostMapping("/my-team/create")
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "팀원 계정 생성", description = "MASTER가 새 장비 공급사 계정을 생성하여 그룹에 추가합니다")
+    public ResponseEntity<ApiResponse<?>> createTeamMember(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @Valid @RequestBody CreateTeamMemberRequest request) {
+
+        var response = driverService.createTeamMember(userDetails.getUserId(), request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("팀원 계정이 생성되었습니다", response));
+    }
+
     @PostMapping("/my-team/add")
     @PreAuthorize("hasRole('DRIVER')")
     @org.springframework.transaction.annotation.Transactional
@@ -342,6 +386,79 @@ public class DriverController {
                 "phone", target.getPhone(),
                 "orgRole", "SUB"
         )));
+    }
+
+    // ===== MASTER 서류 대리 업로드 =====
+
+    @PostMapping(value = "/my-team/{userId}/documents/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "팀원 서류 대리 업로드", description = "MASTER가 소속 팀원의 기사 서류를 대리 업로드합니다")
+    public ResponseEntity<ApiResponse<DriverVerificationResponse>> uploadTeamMemberDocument(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long userId,
+            @PathVariable String type,
+            @RequestParam("file") MultipartFile file) {
+
+        User master = userRepository.findById(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+        if (master.getOrgRole() != User.OrgRole.MASTER) {
+            throw CustomException.forbidden("조직 관리자(MASTER)만 서류를 대리 업로드할 수 있습니다");
+        }
+
+        com.dispatch.entity.DriverGroup group = master.getDriverGroup();
+        if (group == null) {
+            throw CustomException.badRequest("소속 운송사/팀이 없습니다");
+        }
+
+        // 대상 사용자가 같은 그룹인지 확인
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("대상 사용자를 찾을 수 없습니다"));
+        if (target.getDriverGroup() == null || !target.getDriverGroup().getId().equals(group.getId())) {
+            throw CustomException.forbidden("같은 조직의 팀원만 서류를 대리 업로드할 수 있습니다");
+        }
+
+        Driver driver = driverRepository.findByUserId(userId)
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
+
+        DriverVerificationResponse response = verifyService.uploadDocumentForDriver(
+                driver.getId(), type, file, userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("서류가 업로드되었습니다", response));
+    }
+
+    @PostMapping(value = "/equipment/{equipmentId}/documents/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "장비 서류 업로드", description = "MASTER가 소속 장비의 서류를 업로드합니다")
+    public ResponseEntity<ApiResponse<DriverVerificationResponse>> uploadEquipmentDocument(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long equipmentId,
+            @PathVariable String type,
+            @RequestParam("file") MultipartFile file) {
+
+        User master = userRepository.findById(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+        if (master.getOrgRole() != User.OrgRole.MASTER) {
+            throw CustomException.forbidden("조직 관리자(MASTER)만 장비 서류를 업로드할 수 있습니다");
+        }
+
+        com.dispatch.entity.DriverGroup group = master.getDriverGroup();
+        if (group == null) {
+            throw CustomException.badRequest("소속 운송사/팀이 없습니다");
+        }
+
+        // 장비가 같은 그룹 소유인지 확인
+        Equipment equipment = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> CustomException.notFound("장비를 찾을 수 없습니다"));
+        if (!equipment.getDriverGroup().getId().equals(group.getId())) {
+            throw CustomException.forbidden("같은 조직의 장비만 서류를 업로드할 수 있습니다");
+        }
+
+        // MASTER의 Driver 정보로 연결
+        Driver driver = driverRepository.findByUserId(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
+
+        DriverVerificationResponse response = verifyService.uploadDocumentForEquipment(
+                driver.getId(), equipmentId, type, file, userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("장비 서류가 업로드되었습니다", response));
     }
 
     @DeleteMapping("/my-team/{userId}")

@@ -17,7 +17,7 @@ const SETTING_GROUPS = {
   general: {
     title: '일반 설정',
     icon: <Settings className="w-5 h-5" />,
-    settings: ['urgent_dispatch_exposure_minutes', 'chat_retention_days', 'default_dispatch_radius_km'],
+    settings: ['urgent_dispatch_exposure_minutes', 'chat_retention_days', 'default_dispatch_radius_km', 'dispatch_alert_minutes'],
   },
 };
 

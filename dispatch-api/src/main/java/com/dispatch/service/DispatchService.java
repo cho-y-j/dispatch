@@ -5,6 +5,7 @@ import com.dispatch.dto.dispatch.DispatchResponse;
 import com.dispatch.dto.dispatch.EtaResponse;
 import com.dispatch.dto.dispatch.EtaUpdateRequest;
 import com.dispatch.dto.dispatch.SignatureRequest;
+import com.dispatch.dto.dispatch.CodeNumberUpdateRequest;
 import com.dispatch.dto.dispatch.WorkDetailsUpdateRequest;
 import com.dispatch.dto.dispatch.WorkReportResponse;
 import com.dispatch.entity.*;
@@ -259,6 +260,14 @@ public class DispatchService {
 
     @Transactional(readOnly = true)
     public List<DispatchResponse> getAvailableDispatches(Long userId, Double latitude, Double longitude, Double radiusKm) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        // 계정 승인 상태 확인
+        if (user.getStatus() != User.UserStatus.APPROVED) {
+            throw CustomException.forbidden("계정 승인이 완료되지 않아 배차 목록을 조회할 수 없습니다");
+        }
+
         Driver driver = driverRepository.findByUserId(userId)
                 .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
 
@@ -268,18 +277,52 @@ public class DispatchService {
 
         List<DispatchRequest> dispatches;
 
+        List<DispatchRequest.DispatchStatus> statuses = List.of(
+                DispatchRequest.DispatchStatus.OPEN,
+                DispatchRequest.DispatchStatus.MATCHED,
+                DispatchRequest.DispatchStatus.DEPARTED,
+                DispatchRequest.DispatchStatus.IN_PROGRESS
+        );
+
         if (latitude != null && longitude != null && radiusKm != null) {
-            // 위치 기반 검색
-            dispatches = dispatchRequestRepository.findNearbyAvailableDispatches(
+            dispatches = dispatchRequestRepository.findNearbyByStatusesAndWorkDateAfter(
                     latitude, longitude, radiusKm, LocalDate.now());
         } else {
-            // 전체 조회
-            dispatches = dispatchRequestRepository.findAvailableDispatches(LocalDate.now());
+            dispatches = dispatchRequestRepository.findByStatusesAndWorkDateAfter(statuses, LocalDate.now());
+        }
+
+        // 어드민 지역 필터 적용 (장비공급사는 모름)
+        DriverGroup driverGroup = user.getDriverGroup();
+        if (driverGroup != null && driverGroup.getAllowedRegions() != null
+                && !driverGroup.getAllowedRegions().isEmpty()) {
+            List<String> allowedRegions = driverGroup.getAllowedRegionsList();
+            dispatches = dispatches.stream()
+                    .filter(d -> matchesAllowedRegion(d.getSiteAddress(), allowedRegions))
+                    .toList();
         }
 
         return dispatches.stream()
-                .map(DispatchResponse::from)
+                .map(request -> {
+                    if (request.getStatus() != DispatchRequest.DispatchStatus.OPEN) {
+                        DispatchMatch match = dispatchMatchRepository.findByRequest(request).orElse(null);
+                        return DispatchResponse.from(request, match);
+                    }
+                    return DispatchResponse.from(request);
+                })
                 .toList();
+    }
+
+    private boolean matchesAllowedRegion(String address, List<String> allowedRegions) {
+        if (address == null) return false;
+        for (String region : allowedRegions) {
+            if (region.contains(">")) {
+                String[] parts = region.split(">");
+                if (address.contains(parts[0].trim()) && address.contains(parts[1].trim())) return true;
+            } else {
+                if (address.contains(region.trim())) return true;
+            }
+        }
+        return false;
     }
 
     @Transactional
@@ -793,6 +836,38 @@ public class DispatchService {
     }
 
     /**
+     * 공사 관리 번호 수정 (모든 상태에서 가능, CANCELLED 제외)
+     */
+    @Transactional
+    public DispatchResponse updateCodeNumber(Long userId, Long dispatchId, CodeNumberUpdateRequest request) {
+        DispatchRequest dispatch = dispatchRequestRepository.findById(dispatchId)
+                .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
+
+        if (dispatch.getStatus() == DispatchRequest.DispatchStatus.CANCELLED) {
+            throw CustomException.badRequest("취소된 배차는 수정할 수 없습니다");
+        }
+
+        // 권한 확인: 요청자, 설치 협력사 소속, 관리자
+        User currentUser = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+        boolean isRequester = dispatch.getRequester().getId().equals(userId);
+        boolean isCompanyStaff = dispatch.getCompany() != null &&
+                dispatch.getCompany().getEmployees().stream()
+                        .anyMatch(e -> e.getId().equals(userId));
+        boolean isAdmin = currentUser.getRole() == User.UserRole.ADMIN || currentUser.getRole() == User.UserRole.HEAD_OFFICE;
+
+        if (!isRequester && !isCompanyStaff && !isAdmin) {
+            throw CustomException.forbidden("수정 권한이 없습니다");
+        }
+
+        dispatch.setCodeNumber(request.getCodeNumber());
+        log.info("Code number updated: dispatchId={}, codeNumber={}, updatedBy={}", dispatchId, request.getCodeNumber(), userId);
+
+        DispatchMatch match = dispatchMatchRepository.findByRequest(dispatch).orElse(null);
+        return DispatchResponse.from(dispatch, match);
+    }
+
+    /**
      * 작업 확인서 조회
      */
     @Transactional(readOnly = true)
@@ -848,6 +923,21 @@ public class DispatchService {
         return dispatchMatchRepository.findByExecutorId(driver.getUser().getId()).stream()
                 .map(match -> DispatchResponse.from(match.getRequest(), match))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public LocalDateTime getLastUpdated() {
+        return dispatchRequestRepository.findLastUpdated();
+    }
+
+    public long getTotalCount() {
+        return dispatchRequestRepository.count();
+    }
+
+    @Transactional(readOnly = true)
+    public long getOverdueCount(int alertMinutes) {
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(alertMinutes);
+        return dispatchRequestRepository.countOverdueDispatches(cutoff);
     }
 
     @Transactional(readOnly = true)

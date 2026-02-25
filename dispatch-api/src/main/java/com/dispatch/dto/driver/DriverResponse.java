@@ -62,6 +62,11 @@ public class DriverResponse {
     // 해당 회사와의 작업 횟수 (지정배차용)
     private Integer workCountWithCompany;
 
+    // 계정 타입 (SKY/RENTAL)
+    private String accountType;
+    // 어드민 지역 필터
+    private List<String> allowedRegions;
+
     // 관리자가 생성 시에만 반환 (초기 비밀번호)
     private String initialPassword;
 
@@ -138,6 +143,8 @@ public class DriverResponse {
                 .totalCompletedDispatches(driver.getTotalCompletedDispatches())
                 .warningCount(driver.getWarningCount())
                 .equipments(equipmentInfos)
+                .accountType(driverGroup != null && driverGroup.getAccountType() != null ? driverGroup.getAccountType().name() : null)
+                .allowedRegions(driverGroup != null ? driverGroup.getAllowedRegionsList() : null)
                 .createdAt(driver.getCreatedAt())
                 .approvedAt(driver.getApprovedAt())
                 .build();

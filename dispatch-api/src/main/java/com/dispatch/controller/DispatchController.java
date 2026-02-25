@@ -6,12 +6,14 @@ import com.dispatch.dto.dispatch.DispatchResponse;
 import com.dispatch.dto.dispatch.EtaResponse;
 import com.dispatch.dto.dispatch.EtaUpdateRequest;
 import com.dispatch.dto.dispatch.SignatureRequest;
+import com.dispatch.dto.dispatch.CodeNumberUpdateRequest;
 import com.dispatch.dto.dispatch.WorkDetailsUpdateRequest;
 import com.dispatch.dto.dispatch.WorkReportResponse;
 import com.dispatch.dto.driver.DriverResponse;
 import com.dispatch.security.CustomUserDetails;
 import com.dispatch.service.DispatchService;
 import com.dispatch.service.DriverService;
+import com.dispatch.service.SystemSettingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -34,6 +36,7 @@ public class DispatchController {
 
     private final DispatchService dispatchService;
     private final DriverService driverService;
+    private final SystemSettingService systemSettingService;
 
     // ========== 직원용 API ==========
 
@@ -291,6 +294,40 @@ public class DispatchController {
 
         DispatchResponse response = dispatchService.updateWorkDetails(userDetails.getUserId(), id, request);
         return ResponseEntity.ok(ApiResponse.success("작업 내용이 수정되었습니다", response));
+    }
+
+    @PatchMapping("/{id}/code-number")
+    @PreAuthorize("hasAnyRole('STAFF', 'COMPANY', 'ADMIN', 'HEAD_OFFICE')")
+    @Operation(summary = "공사 관리 번호 수정", description = "배차의 공사 관리 번호를 추가/수정합니다")
+    public ResponseEntity<ApiResponse<DispatchResponse>> updateCodeNumber(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long id,
+            @RequestBody CodeNumberUpdateRequest request) {
+
+        DispatchResponse response = dispatchService.updateCodeNumber(userDetails.getUserId(), id, request);
+        return ResponseEntity.ok(ApiResponse.success("공사 관리 번호가 수정되었습니다", response));
+    }
+
+    @GetMapping("/alert-minutes")
+    @Operation(summary = "배차 미처리 경고 시간 조회", description = "배차 미처리 경고 표시 기준 시간(분)을 조회합니다")
+    public ResponseEntity<ApiResponse<Integer>> getAlertMinutes() {
+        int minutes = systemSettingService.getSettingIntValue("dispatch_alert_minutes", 30);
+        return ResponseEntity.ok(ApiResponse.success(minutes));
+    }
+
+    @GetMapping("/last-changed")
+    @Operation(summary = "배차 최종 변경 시각 조회", description = "경량 폴링용 - 최종 수정 시각, 총 건수, 미처리 건수를 반환합니다")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> getLastChanged() {
+        java.time.LocalDateTime lastUpdated = dispatchService.getLastUpdated();
+        long totalCount = dispatchService.getTotalCount();
+        int alertMinutes = systemSettingService.getSettingIntValue("dispatch_alert_minutes", 30);
+        long overdueCount = dispatchService.getOverdueCount(alertMinutes);
+        java.util.Map<String, Object> result = java.util.Map.of(
+                "lastUpdated", lastUpdated != null ? lastUpdated.toString() : "",
+                "totalCount", totalCount,
+                "overdueCount", overdueCount
+        );
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     // ========== 장비 공급사 목록 (지정배차용) ==========

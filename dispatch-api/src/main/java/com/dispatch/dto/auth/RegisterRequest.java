@@ -34,6 +34,9 @@ public class RegisterRequest {
 
     private User.UserRole role;
 
+    // 장비공급사 계정 타입 (SKY / RENTAL)
+    private String accountType;
+
     // 개인정보보호법 동의 항목
     private Boolean termsConsent;
     private Boolean privacyConsent;

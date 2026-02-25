@@ -81,6 +81,10 @@ public class CompanyService {
             headOffice = headOfficeRepository.findByDomain(request.getDomain().toLowerCase().trim())
                     .orElse(null);
         }
+        // 기본 원청 연결 (SK쉴더스, id=1) - 원청 미매칭 시
+        if (headOffice == null) {
+            headOffice = headOfficeRepository.findById(1L).orElse(null);
+        }
 
         // 회사 생성
         Company company = Company.builder()

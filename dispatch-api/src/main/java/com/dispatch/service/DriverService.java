@@ -1,6 +1,7 @@
 package com.dispatch.service;
 
 import com.dispatch.dto.admin.GradeUpdateRequest;
+import com.dispatch.dto.driver.CreateTeamMemberRequest;
 import com.dispatch.dto.driver.DriverCreateRequest;
 import com.dispatch.dto.driver.DriverRegisterRequest;
 import com.dispatch.dto.driver.DriverResponse;
@@ -306,6 +307,11 @@ public class DriverService {
 
     @Transactional
     public DriverResponse approveDriver(Long driverId, Long adminId) {
+        return approveDriver(driverId, adminId, null);
+    }
+
+    @Transactional
+    public DriverResponse approveDriver(Long driverId, Long adminId, List<String> allowedRegions) {
         Driver driver = driverRepository.findById(driverId)
                 .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
 
@@ -321,16 +327,19 @@ public class DriverService {
         // 사용자 상태도 APPROVED로 변경
         driver.getUser().setStatus(User.UserStatus.APPROVED);
 
-        // DriverGroup도 함께 승인
+        // DriverGroup도 함께 승인 + 지역 필터 설정
         DriverGroup driverGroup = driver.getUser().getDriverGroup();
         if (driverGroup != null) {
             driverGroup.setVerificationStatus(DriverGroup.VerificationStatus.VERIFIED);
             driverGroup.setStatus(DriverGroup.DriverGroupStatus.APPROVED);
             driverGroup.setApprovedAt(LocalDateTime.now());
             driverGroup.setApprovedBy(adminId);
+            if (allowedRegions != null && !allowedRegions.isEmpty()) {
+                driverGroup.setAllowedRegionsList(allowedRegions);
+            }
         }
 
-        log.info("Driver approved: driverId={}, adminId={}", driverId, adminId);
+        log.info("Driver approved: driverId={}, adminId={}, regions={}", driverId, adminId, allowedRegions);
 
         // 알림은 실패해도 승인 처리에 영향 없도록
         try {
@@ -339,6 +348,18 @@ public class DriverService {
             log.error("Failed to send approval notification: driverId={}", driverId, e);
         }
 
+        return DriverResponse.from(driver);
+    }
+
+    @Transactional
+    public DriverResponse updateAllowedRegions(Long driverId, List<String> allowedRegions) {
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
+        DriverGroup driverGroup = driver.getUser().getDriverGroup();
+        if (driverGroup != null) {
+            driverGroup.setAllowedRegionsList(allowedRegions);
+        }
+        log.info("Driver regions updated: driverId={}, regions={}", driverId, allowedRegions);
         return DriverResponse.from(driver);
     }
 
@@ -407,6 +428,83 @@ public class DriverService {
                 driverId, previousGrade, newGrade, adminId);
 
         return DriverResponse.from(driver);
+    }
+
+    /**
+     * MASTER가 소속 팀원 계정 생성
+     */
+    @Transactional
+    public Map<String, Object> createTeamMember(Long masterId, CreateTeamMemberRequest request) {
+        User master = userRepository.findById(masterId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        if (master.getOrgRole() != User.OrgRole.MASTER) {
+            throw CustomException.forbidden("조직 관리자(MASTER)만 팀원을 생성할 수 있습니다");
+        }
+
+        DriverGroup group = master.getDriverGroup();
+        if (group == null) {
+            throw CustomException.badRequest("소속 운송사/팀이 없습니다");
+        }
+
+        // 전화번호 정규화
+        String phone = request.getPhone().replaceAll("[^0-9]", "");
+
+        // 전화번호 중복 체크
+        if (userRepository.findByPhone(phone).isPresent()) {
+            throw CustomException.conflict("이미 등록된 전화번호입니다");
+        }
+
+        // 이메일 자동 생성 (없으면)
+        String email = request.getEmail();
+        if (email == null || email.isBlank()) {
+            email = phone + "@driver.local";
+        }
+
+        // 이메일 중복 체크
+        if (userRepository.existsByEmail(email)) {
+            throw CustomException.conflict("이미 등록된 이메일입니다");
+        }
+
+        String password = request.getPassword() != null && !request.getPassword().isEmpty()
+                ? request.getPassword() : "11112222";
+
+        // User 생성
+        User user = User.builder()
+                .email(email)
+                .password(passwordEncoder.encode(password))
+                .name(request.getName())
+                .phone(phone)
+                .role(User.UserRole.DRIVER)
+                .status(User.UserStatus.APPROVED)
+                .orgRole(User.OrgRole.SUB)
+                .driverGroup(group)
+                .isPasswordChangeRequired(true)
+                .build();
+        userRepository.save(user);
+
+        // Driver 생성
+        Driver driver = Driver.builder()
+                .user(user)
+                .verificationStatus(Driver.VerificationStatus.VERIFIED)
+                .isActive(true)
+                .grade(Driver.DriverGrade.GRADE_3)
+                .approvedAt(LocalDateTime.now())
+                .approvedBy(masterId)
+                .build();
+        driverRepository.save(driver);
+
+        log.info("Team member created by MASTER: userId={}, driverId={}, masterId={}, groupId={}",
+                user.getId(), driver.getId(), masterId, group.getId());
+
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("id", user.getId());
+        result.put("name", user.getName());
+        result.put("phone", user.getPhone());
+        result.put("email", email);
+        result.put("password", password);
+        result.put("orgRole", "SUB");
+        return result;
     }
 
     /**

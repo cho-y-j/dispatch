@@ -342,13 +342,13 @@ export default function TeamManagementPage() {
             <div className="relative w-56">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input type="text" value={teamSearch} onChange={(e) => setTeamSearch(e.target.value)}
-                placeholder="팀 이름 검색..."
+                placeholder="팀 이름 또는 코드 검색..."
                 className="w-full pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-3 pb-4">
-            {teams.filter(t => !teamSearch.trim() || t.name.toLowerCase().includes(teamSearch.toLowerCase())).map(team => (
+            {teams.filter(t => !teamSearch.trim() || t.name.toLowerCase().includes(teamSearch.toLowerCase()) || (t.code && t.code.toLowerCase().includes(teamSearch.toLowerCase()))).map(team => (
               <TeamAccordion
                 key={team.id}
                 team={team}
@@ -583,6 +583,7 @@ function TeamAccordion({
           </div>
           <Users className="w-5 h-5 text-blue-600" />
           <h3 className="font-semibold text-gray-900">{team.name}</h3>
+          {team.code && <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">{team.code}</span>}
           <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
             {team.members?.length || 0}명
           </span>
@@ -665,12 +666,13 @@ function TeamFormModal({ team, onClose, onSubmit }: {
 }) {
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState(team.name);
+  const [code, setCode] = useState(team.code || '');
   const [description, setDescription] = useState(team.description || '');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await onSubmit({ name, description });
+    await onSubmit({ name, code: code || undefined, description });
     setLoading(false);
   };
 
@@ -683,6 +685,11 @@ function TeamFormModal({ team, onClose, onSubmit }: {
             <label className="block text-sm font-medium text-gray-700 mb-1">팀 이름 *</label>
             <input type="text" required value={name} onChange={(e) => setName(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="팀 이름" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">공사팀 코드</label>
+            <input type="text" value={code} onChange={(e) => setCode(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="공사팀 코드 (선택)" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">설명</label>
@@ -967,9 +974,9 @@ function ExcelUploadModal({ onClose, teams }: {
   const downloadTemplate = () => {
     // CSV 예시 파일 생성 (xlsx 라이브러리 없이도 동작)
     const BOM = '\uFEFF';
-    const header = '소속팀,이름,ID(이메일 또는 전화번호),초기비밀번호,역할';
-    const row1 = 'A팀,홍길동,01012345678,11112222,팀원';
-    const row2 = 'B팀,김철수,kim@email.com,11112222,관리자';
+    const header = '공사팀코드,소속팀,이름,ID(이메일 또는 전화번호),초기비밀번호,역할';
+    const row1 = 'A001,A팀,홍길동,01012345678,11112222,팀원';
+    const row2 = 'B002,B팀,김철수,kim@email.com,11112222,관리자';
     const csv = BOM + [header, row1, row2].join('\n');
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1001,13 +1008,14 @@ function ExcelUploadModal({ onClose, teams }: {
         const rows = lines.slice(1); // skip header
         const items: BulkMemberItem[] = rows.map(line => {
           const cols = line.split(',').map(c => c.trim());
-          const roleStr = (cols[4] || '팀원').trim();
+          const roleStr = (cols[5] || '팀원').trim();
           const orgRole: 'MASTER' | 'SUB' = (roleStr === '관리자' || roleStr === 'MASTER') ? 'MASTER' : 'SUB';
           return {
-            teamName: cols[0] || '',
-            name: cols[1] || '',
-            identifier: cols[2] || '',
-            password: cols[3] || '11112222',
+            teamCode: cols[0] || '',
+            teamName: cols[1] || '',
+            name: cols[2] || '',
+            identifier: cols[3] || '',
+            password: cols[4] || '11112222',
             orgRole,
           };
         }).filter(item => item.name && item.identifier);
@@ -1035,15 +1043,16 @@ function ExcelUploadModal({ onClose, teams }: {
 
           const rows = json.slice(1); // skip header
           const items: BulkMemberItem[] = rows
-            .filter((r: any[]) => r.length >= 3 && r[1] && r[2])
+            .filter((r: any[]) => r.length >= 4 && r[2] && r[3])
             .map((r: any[]) => {
-              const roleStr = String(r[4] || '팀원').trim();
+              const roleStr = String(r[5] || '팀원').trim();
               const orgRole: 'MASTER' | 'SUB' = (roleStr === '관리자' || roleStr === 'MASTER') ? 'MASTER' : 'SUB';
               return {
-                teamName: String(r[0] || ''),
-                name: String(r[1] || ''),
-                identifier: String(r[2] || ''),
-                password: String(r[3] || '11112222'),
+                teamCode: String(r[0] || ''),
+                teamName: String(r[1] || ''),
+                name: String(r[2] || ''),
+                identifier: String(r[3] || ''),
+                password: String(r[4] || '11112222'),
                 orgRole,
               };
             });
@@ -1112,9 +1121,9 @@ function ExcelUploadModal({ onClose, teams }: {
             </button>
 
             <div className="text-xs text-gray-400 space-y-1">
-              <p>컬럼: 소속팀 | 이름 | ID(이메일 또는 전화번호) | 초기비밀번호 | 역할</p>
+              <p>컬럼: 공사팀코드 | 소속팀 | 이름 | ID(이메일 또는 전화번호) | 초기비밀번호 | 역할</p>
               <p>역할: "팀원" 또는 "관리자" (기본값: 팀원)</p>
-              <p>소속팀이 없으면 자동 생성됩니다.</p>
+              <p>소속팀이 없으면 자동 생성됩니다. 이미 등록된 인원은 자동 스킵됩니다.</p>
             </div>
 
             {/* File upload area */}
@@ -1152,6 +1161,7 @@ function ExcelUploadModal({ onClose, teams }: {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 sticky top-0">
                   <tr>
+                    <th className="px-3 py-2 text-left text-gray-600">팀코드</th>
                     <th className="px-3 py-2 text-left text-gray-600">소속팀</th>
                     <th className="px-3 py-2 text-left text-gray-600">이름</th>
                     <th className="px-3 py-2 text-left text-gray-600">ID</th>
@@ -1162,6 +1172,7 @@ function ExcelUploadModal({ onClose, teams }: {
                 <tbody className="divide-y divide-gray-100">
                   {parsedData.map((item, i) => (
                     <tr key={i} className="hover:bg-gray-50">
+                      <td className="px-3 py-2 font-mono text-xs">{item.teamCode || '-'}</td>
                       <td className="px-3 py-2">{item.teamName || '-'}</td>
                       <td className="px-3 py-2">{item.name}</td>
                       <td className="px-3 py-2 font-mono text-xs">{item.identifier}</td>
@@ -1194,10 +1205,11 @@ function ExcelUploadModal({ onClose, teams }: {
           <div className="space-y-4">
             <div className={`p-4 rounded-lg border ${result.failCount === 0 ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'}`}>
               <p className="font-medium mb-1">
-                {result.failCount === 0 ? '모든 팀원이 등록되었습니다!' : '일부 등록에 실패했습니다.'}
+                {result.failCount === 0 ? '등록이 완료되었습니다!' : '일부 등록에 실패했습니다.'}
               </p>
               <p className="text-sm">
-                성공: <span className="font-medium text-green-700">{result.successCount}명</span>
+                신규 등록: <span className="font-medium text-green-700">{result.successCount}명</span>
+                {(result.skippedCount || 0) > 0 && <> / 기존 인원 스킵: <span className="font-medium text-blue-700">{result.skippedCount}명</span></>}
                 {result.failCount > 0 && <> / 실패: <span className="font-medium text-red-700">{result.failCount}명</span></>}
               </p>
             </div>

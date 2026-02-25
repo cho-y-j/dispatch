@@ -12,4 +12,8 @@ public interface DriverVerificationRepository extends JpaRepository<DriverVerifi
 
     Optional<DriverVerification> findTopByDriverIdAndVerificationTypeOrderByCreatedAtDesc(
             Long driverId, DriverVerification.VerificationType verificationType);
+
+    List<DriverVerification> findByDriverIdAndEquipmentIdOrderByCreatedAtDesc(Long driverId, Long equipmentId);
+
+    List<DriverVerification> findByEquipmentIdOrderByCreatedAtDesc(Long equipmentId);
 }

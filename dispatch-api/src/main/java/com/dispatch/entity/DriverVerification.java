@@ -23,6 +23,10 @@ public class DriverVerification {
     @JoinColumn(name = "driver_id", nullable = false)
     private Driver driver;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "equipment_id")
+    private Equipment equipment;  // nullable - 장비 서류일 때만 연결
+
     @Enumerated(EnumType.STRING)
     @Column(name = "verification_type", nullable = false)
     private VerificationType verificationType;

@@ -4,8 +4,10 @@ import com.dispatch.dto.auth.AuthResponse;
 import com.dispatch.dto.auth.LoginRequest;
 import com.dispatch.dto.auth.RegisterRequest;
 import com.dispatch.entity.Driver;
+import com.dispatch.entity.DriverGroup;
 import com.dispatch.entity.User;
 import com.dispatch.exception.CustomException;
+import com.dispatch.repository.DriverGroupRepository;
 import com.dispatch.repository.DriverRepository;
 import com.dispatch.repository.UserRepository;
 import com.dispatch.security.JwtTokenProvider;
@@ -26,6 +28,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final DriverRepository driverRepository;
+    private final DriverGroupRepository driverGroupRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationManager authenticationManager;
@@ -46,8 +49,10 @@ public class AuthService {
         // 역할 기본값 설정
         User.UserRole role = request.getRole() != null ? request.getRole() : User.UserRole.DRIVER;
 
-        // 사용자 상태 설정 (모두 바로 승인)
-        User.UserStatus status = User.UserStatus.APPROVED;
+        // 사용자 상태 설정 (DRIVER는 승인 대기, 나머지는 바로 승인)
+        User.UserStatus status = (role == User.UserRole.DRIVER)
+                ? User.UserStatus.PENDING
+                : User.UserStatus.APPROVED;
 
         // 동의 일시 설정
         LocalDateTime now = LocalDateTime.now();
@@ -69,16 +74,37 @@ public class AuthService {
 
         userRepository.save(user);
 
-        // DRIVER 역할인 경우 Driver 엔티티도 생성
+        // DRIVER 역할인 경우 Driver + DriverGroup 엔티티도 생성
         if (role == User.UserRole.DRIVER) {
+            // DriverGroup 생성 (accountType 포함)
+            DriverGroup.AccountType acType = null;
+            if (request.getAccountType() != null && !request.getAccountType().isEmpty()) {
+                try {
+                    acType = DriverGroup.AccountType.valueOf(request.getAccountType());
+                } catch (IllegalArgumentException e) {
+                    log.warn("Invalid accountType: {}", request.getAccountType());
+                }
+            }
+            DriverGroup driverGroup = DriverGroup.builder()
+                    .name(request.getName())
+                    .accountType(acType)
+                    .status(DriverGroup.DriverGroupStatus.PENDING)
+                    .verificationStatus(DriverGroup.VerificationStatus.PENDING)
+                    .build();
+            driverGroupRepository.save(driverGroup);
+
+            user.setDriverGroup(driverGroup);
+            user.setOrgRole(User.OrgRole.MASTER);
+            userRepository.save(user);
+
             Driver driver = Driver.builder()
                     .user(user)
-                    .verificationStatus(Driver.VerificationStatus.VERIFIED)
+                    .verificationStatus(Driver.VerificationStatus.PENDING)
                     .grade(Driver.DriverGrade.GRADE_3)
                     .isActive(true)
                     .build();
             driverRepository.save(driver);
-            log.info("Driver entity created for user: {}", user.getEmail());
+            log.info("Driver + DriverGroup created for user: {} (accountType: {})", user.getEmail(), acType);
         }
 
         log.info("New user registered: {} ({})", user.getEmail(), user.getRole());

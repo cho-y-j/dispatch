@@ -26,6 +26,7 @@ public class BulkMemberCreateRequest {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class BulkMemberItem {
+        private String teamCode;
         private String teamName;
 
         @NotBlank(message = "이름은 필수입니다")

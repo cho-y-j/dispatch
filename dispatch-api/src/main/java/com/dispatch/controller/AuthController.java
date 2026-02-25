@@ -16,6 +16,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import com.dispatch.entity.User;
+import com.dispatch.repository.UserRepository;
+
 import java.util.Map;
 
 @RestController
@@ -25,6 +28,7 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final UserRepository userRepository;
 
     @PostMapping("/register")
     @Operation(summary = "회원가입", description = "새로운 사용자를 등록합니다")
@@ -90,5 +94,56 @@ public class AuthController {
         String newPassword = request.get("newPassword");
         authService.resetPassword(token, newPassword);
         return ResponseEntity.ok(ApiResponse.success("비밀번호가 재설정되었습니다", null));
+    }
+
+    @GetMapping("/me")
+    @Operation(summary = "내 정보 조회", description = "현재 로그인한 사용자 정보를 조회합니다")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getMe(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        User user = userDetails.getUser();
+        String phone = user.getPhone();
+        if (phone != null && phone.startsWith("tmp_")) {
+            phone = null;
+        }
+        Map<String, Object> profile = Map.of(
+                "id", user.getId(),
+                "email", user.getEmail(),
+                "name", user.getName(),
+                "phone", phone != null ? phone : "",
+                "role", user.getRole().name(),
+                "status", user.getStatus().name()
+        );
+        return ResponseEntity.ok(ApiResponse.success(profile));
+    }
+
+    @PutMapping("/profile")
+    @Operation(summary = "내 정보 수정", description = "이름과 전화번호를 수정합니다")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateProfile(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody Map<String, String> request) {
+        User user = userRepository.findById(userDetails.getUserId())
+                .orElseThrow(() -> com.dispatch.exception.CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        String name = request.get("name");
+        String phone = request.get("phone");
+
+        if (name != null && !name.isBlank()) {
+            user.setName(name.trim());
+        }
+        if (phone != null && !phone.isBlank()) {
+            String normalized = phone.replaceAll("-", "").trim();
+            user.setPhone(normalized);
+        }
+        userRepository.save(user);
+
+        Map<String, Object> profile = Map.of(
+                "id", user.getId(),
+                "email", user.getEmail(),
+                "name", user.getName(),
+                "phone", user.getPhone() != null ? user.getPhone() : "",
+                "role", user.getRole().name(),
+                "status", user.getStatus().name()
+        );
+        return ResponseEntity.ok(ApiResponse.success("저장되었습니다", profile));
     }
 }

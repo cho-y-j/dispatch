@@ -28,13 +28,17 @@ export default function LoginPage() {
       return;
     }
 
-    const result = await login(email, password);
-    if (result === true) {
-      const currentUser = useAuthStore.getState().user;
-      navigate(currentUser?.role === UserRole.DRIVER ? '/driver/dispatches' : '/dashboard');
-    } else {
-      const msg = typeof result === 'string' ? result : '로그인 정보가 올바르지 않습니다.';
-      setError(msg);
+    try {
+      const result = await login(email, password);
+      if (result === true) {
+        const currentUser = useAuthStore.getState().user;
+        navigate(currentUser?.role === UserRole.DRIVER ? '/driver/dispatches' : '/dashboard');
+      } else {
+        const msg = typeof result === 'string' ? result : '로그인 정보가 올바르지 않습니다.';
+        setError(msg);
+      }
+    } catch {
+      setError('로그인 정보가 올바르지 않습니다.');
     }
   };
 
@@ -44,7 +48,9 @@ export default function LoginPage() {
       <div className="max-w-md w-full mx-4">
         <div className="bg-white rounded-lg shadow-lg p-8">
           <div className="text-center mb-8">
-            {!isDriverDomain && (
+            {isDriverDomain ? (
+              <img src="/LiftOn.png" alt="리프트온" className="h-24 mx-auto mb-3 object-contain" />
+            ) : (
               <img src="/ADT캡스.png" alt="ADT캡스" className="h-24 mx-auto mb-3 object-contain" />
             )}
             <h1 className="text-2xl font-bold text-gray-900">{isDriverDomain ? '리프트온 배차시스템' : 'ADT캡스 배차시스템'}</h1>

@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +33,11 @@ public interface DispatchRequestRepository extends JpaRepository<DispatchRequest
     @Query("SELECT d FROM DispatchRequest d WHERE d.status = 'OPEN' AND d.workDate >= :today ORDER BY d.workDate, d.workTime")
     List<DispatchRequest> findAvailableDispatches(@Param("today") LocalDate today);
 
+    @Query("SELECT d FROM DispatchRequest d WHERE d.status IN :statuses AND d.workDate >= :today ORDER BY d.workDate, d.createdAt DESC")
+    List<DispatchRequest> findByStatusesAndWorkDateAfter(
+            @Param("statuses") List<DispatchRequest.DispatchStatus> statuses,
+            @Param("today") LocalDate today);
+
     @Query(value = """
         SELECT dr.* FROM dispatch_requests dr
         WHERE dr.status = 'OPEN'
@@ -42,6 +48,21 @@ public interface DispatchRequestRepository extends JpaRepository<DispatchRequest
         ORDER BY dr.work_date, dr.work_time
         """, nativeQuery = true)
     List<DispatchRequest> findNearbyAvailableDispatches(
+            @Param("lat") Double latitude,
+            @Param("lng") Double longitude,
+            @Param("radius") Double radiusKm,
+            @Param("today") LocalDate today);
+
+    @Query(value = """
+        SELECT dr.* FROM dispatch_requests dr
+        WHERE dr.status IN ('OPEN','MATCHED','DEPARTED','IN_PROGRESS')
+        AND dr.work_date >= :today
+        AND (6371 * acos(cos(radians(:lat)) * cos(radians(dr.latitude))
+        * cos(radians(dr.longitude) - radians(:lng)) + sin(radians(:lat))
+        * sin(radians(dr.latitude)))) <= :radius
+        ORDER BY dr.work_date, dr.created_at DESC
+        """, nativeQuery = true)
+    List<DispatchRequest> findNearbyByStatusesAndWorkDateAfter(
             @Param("lat") Double latitude,
             @Param("lng") Double longitude,
             @Param("radius") Double radiusKm,
@@ -60,4 +81,10 @@ public interface DispatchRequestRepository extends JpaRepository<DispatchRequest
     List<DispatchRequest> findExpiredDispatches(@Param("today") LocalDate today);
 
     List<DispatchRequest> findByLatitudeIsNull();
+
+    @Query("SELECT MAX(d.updatedAt) FROM DispatchRequest d")
+    LocalDateTime findLastUpdated();
+
+    @Query("SELECT COUNT(d) FROM DispatchRequest d WHERE d.status = 'OPEN' AND d.createdAt <= :cutoff")
+    long countOverdueDispatches(@Param("cutoff") LocalDateTime cutoff);
 }

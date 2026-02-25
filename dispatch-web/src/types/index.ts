@@ -22,6 +22,7 @@ export interface User {
   role: UserRole;
   status: UserStatus;
   orgRole?: 'MASTER' | 'SUB';
+  accountType?: 'SKY' | 'RENTAL';
   createdAt: string;
 }
 
@@ -75,6 +76,10 @@ export interface Driver {
   driverGroupAddress?: string;
   driverGroupPhone?: string;
   workCountWithCompany?: number;
+  // 계정 타입 (SKY/RENTAL)
+  accountType?: 'SKY' | 'RENTAL';
+  // 어드민 지역 필터
+  allowedRegions?: string[];
 }
 
 // 장비 타입
@@ -153,7 +158,7 @@ export const DispatchStatusLabels: Record<DispatchStatus, string> = {
   [DispatchStatus.OPEN]: '대기 중',
   [DispatchStatus.MATCHED]: '매칭됨',
   [DispatchStatus.DEPARTED]: '출발함',
-  [DispatchStatus.IN_PROGRESS]: '진행 중',
+  [DispatchStatus.IN_PROGRESS]: '작업중',
   [DispatchStatus.COMPLETED]: '완료',
   [DispatchStatus.CANCELLED]: '취소됨',
 };
@@ -217,6 +222,7 @@ export interface Dispatch {
   match?: DispatchMatch;
   rating?: DriverRating;
   isUrgent?: boolean;
+  headOfficeName?: string;
   createdAt: string;
 }
 
@@ -594,6 +600,7 @@ export interface CreateWorkCodeRequest {
 export interface Team {
   id: number;
   name: string;
+  code?: string;
   description?: string;
   memberCount: number;
   members?: TeamMember[];
@@ -611,6 +618,7 @@ export interface TeamMember {
 
 export interface TeamCreateRequest {
   name: string;
+  code?: string;
   description?: string;
   companyId?: number;
 }
@@ -623,6 +631,7 @@ export interface TeamMemberCreateRequest {
 }
 
 export interface BulkMemberItem {
+  teamCode?: string;
   teamName: string;
   name: string;
   identifier: string;
@@ -633,6 +642,7 @@ export interface BulkMemberItem {
 export interface BulkMemberCreateResponse {
   totalCount: number;
   successCount: number;
+  skippedCount: number;
   failCount: number;
   results: {
     name: string;
@@ -682,12 +692,14 @@ export enum VerificationType {
 export enum VerificationResult {
   VALID = 'VALID',
   INVALID = 'INVALID',
+  PENDING = 'PENDING',
   UNKNOWN = 'UNKNOWN',
 }
 
 export const VerificationResultLabels: Record<VerificationResult, string> = {
   [VerificationResult.VALID]: '유효',
   [VerificationResult.INVALID]: '무효',
+  [VerificationResult.PENDING]: '검토 대기',
   [VerificationResult.UNKNOWN]: '미확인',
 };
 
@@ -698,6 +710,14 @@ export interface VerificationTypeStatus {
   verifiedAt?: string;
 }
 
+export interface EquipmentVerificationGroup {
+  equipmentId: number;
+  vehicleNumber?: string;
+  equipmentType: string;
+  equipmentDisplayName: string;
+  verifications: Record<string, VerificationTypeStatus>;
+}
+
 export interface DriverVerificationSummary {
   driverId: number;
   driverName: string;
@@ -706,11 +726,13 @@ export interface DriverVerificationSummary {
   driverLicenseNumber?: string;
   businessRegistrationNumber?: string;
   verifications: Record<string, VerificationTypeStatus>;
+  equipmentVerifications?: EquipmentVerificationGroup[];
 }
 
 export interface DriverVerificationHistory {
   id: number;
   driverId: number;
+  equipmentId?: number;
   verificationType: VerificationType;
   result: VerifyResult | VerificationResult | string;
   reasonCode?: string;

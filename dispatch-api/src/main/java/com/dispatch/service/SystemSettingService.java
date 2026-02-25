@@ -31,7 +31,8 @@ public class SystemSettingService {
             Map.entry("suspension_days_2", "7"),
             Map.entry("urgent_dispatch_exposure_minutes", "60"),
             Map.entry("chat_retention_days", "7"),
-            Map.entry("default_dispatch_radius_km", "50")
+            Map.entry("default_dispatch_radius_km", "50"),
+            Map.entry("dispatch_alert_minutes", "30")
     );
 
     private static final Map<String, String> SETTING_DESCRIPTIONS = Map.ofEntries(
@@ -43,7 +44,8 @@ public class SystemSettingService {
             Map.entry("suspension_days_2", "2차 자동 정지 기간 (일)"),
             Map.entry("urgent_dispatch_exposure_minutes", "긴급 배차 노출 시간 (분)"),
             Map.entry("chat_retention_days", "채팅 메시지 보관 기간 (일)"),
-            Map.entry("default_dispatch_radius_km", "기본 배차 검색 반경 (km)")
+            Map.entry("default_dispatch_radius_km", "기본 배차 검색 반경 (km)"),
+            Map.entry("dispatch_alert_minutes", "배차 미처리 경고 표시 시간 (분)")
     );
 
     /**

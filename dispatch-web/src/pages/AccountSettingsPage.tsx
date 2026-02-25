@@ -14,7 +14,9 @@ export default function AccountSettingsPage() {
 
   // 개인 정보
   const [name, setName] = useState(user?.name || '');
-  const [phone, setPhone] = useState(user?.phone || '');
+  const [phone, setPhone] = useState(
+    user?.phone && !user.phone.startsWith('tmp_') ? user.phone : ''
+  );
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileMsg, setProfileMsg] = useState('');
 

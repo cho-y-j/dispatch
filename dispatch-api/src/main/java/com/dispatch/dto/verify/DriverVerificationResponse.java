@@ -18,6 +18,7 @@ public class DriverVerificationResponse {
 
     private Long id;
     private Long driverId;
+    private Long equipmentId;
     private DriverVerification.VerificationType verificationType;
     private DriverVerification.VerificationResult result;
     private String reasonCode;
@@ -30,6 +31,7 @@ public class DriverVerificationResponse {
         return DriverVerificationResponse.builder()
                 .id(v.getId())
                 .driverId(v.getDriver().getId())
+                .equipmentId(v.getEquipment() != null ? v.getEquipment().getId() : null)
                 .verificationType(v.getVerificationType())
                 .result(v.getResult())
                 .reasonCode(v.getReasonCode())

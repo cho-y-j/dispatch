@@ -34,6 +34,7 @@ public class VerifyService {
     private final DriverVerificationRepository driverVerificationRepository;
     private final UserRepository userRepository;
     private final LocalStorageService localStorageService;
+    private final com.dispatch.repository.EquipmentRepository equipmentRepository;
 
     @Value("${verify.api.url:http://localhost:8080}")
     private String verifyApiUrl;
@@ -44,12 +45,14 @@ public class VerifyService {
     public VerifyService(DriverRepository driverRepository,
                          DriverVerificationRepository driverVerificationRepository,
                          UserRepository userRepository,
-                         LocalStorageService localStorageService) {
+                         LocalStorageService localStorageService,
+                         com.dispatch.repository.EquipmentRepository equipmentRepository) {
         this.restTemplate = new RestTemplate();
         this.driverRepository = driverRepository;
         this.driverVerificationRepository = driverVerificationRepository;
         this.userRepository = userRepository;
         this.localStorageService = localStorageService;
+        this.equipmentRepository = equipmentRepository;
     }
 
     // ===== Methods used by VerificationController =====
@@ -371,23 +374,240 @@ public class VerifyService {
         log.info("Manual rejection saved: driverId={}, type={}", driverId, type);
     }
 
+    // ===== 서류 대리 업로드 =====
+
+    /**
+     * 기사 서류 업로드 (MASTER 대리 또는 본인)
+     * 파일 저장 → PENDING 상태로 DriverVerification 생성
+     */
+    @Transactional
+    public DriverVerificationResponse uploadDocumentForDriver(Long driverId, String type,
+                                                               MultipartFile file, Long uploadedByUserId) {
+        log.info("Document upload for driver: driverId={}, type={}, uploadedBy={}", driverId, type, uploadedByUserId);
+
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
+
+        DriverVerification.VerificationType verificationType = parseVerificationType(type);
+
+        // 파일 저장
+        String subDir = "verifications/" + type.toLowerCase();
+        String relativePath = localStorageService.storeFile(file, subDir);
+        String fileUrl = localStorageService.getFileUrl(relativePath);
+
+        DriverVerification verification = DriverVerification.builder()
+                .driver(driver)
+                .verificationType(verificationType)
+                .result(DriverVerification.VerificationResult.PENDING)
+                .reasonCode("FILE_SUBMITTED")
+                .message("서류 제출 완료 (관리자 검토 대기)")
+                .documentFilePath(fileUrl)
+                .verifiedBy(uploadedByUserId)
+                .build();
+
+        DriverVerification saved = driverVerificationRepository.save(verification);
+        log.info("Document uploaded: id={}, driverId={}, type={}", saved.getId(), driverId, type);
+
+        return DriverVerificationResponse.from(saved, saved.getDocumentFilePath());
+    }
+
+    /**
+     * 장비 서류 업로드 (MASTER 대리)
+     * 파일 저장 → PENDING 상태로 DriverVerification 생성 (equipment_id 포함)
+     */
+    @Transactional
+    public DriverVerificationResponse uploadDocumentForEquipment(Long driverId, Long equipmentId, String type,
+                                                                  MultipartFile file, Long uploadedByUserId) {
+        log.info("Equipment document upload: driverId={}, equipmentId={}, type={}, uploadedBy={}",
+                driverId, equipmentId, type, uploadedByUserId);
+
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
+
+        com.dispatch.entity.Equipment equipment = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> CustomException.notFound("장비를 찾을 수 없습니다"));
+
+        DriverVerification.VerificationType verificationType = parseVerificationType(type);
+
+        // 파일 저장
+        String subDir = "verifications/equipment/" + type.toLowerCase();
+        String relativePath = localStorageService.storeFile(file, subDir);
+        String fileUrl = localStorageService.getFileUrl(relativePath);
+
+        DriverVerification verification = DriverVerification.builder()
+                .driver(driver)
+                .equipment(equipment)
+                .verificationType(verificationType)
+                .result(DriverVerification.VerificationResult.PENDING)
+                .reasonCode("FILE_SUBMITTED")
+                .message("장비 서류 제출 완료 (관리자 검토 대기)")
+                .documentFilePath(fileUrl)
+                .verifiedBy(uploadedByUserId)
+                .build();
+
+        DriverVerification saved = driverVerificationRepository.save(verification);
+        log.info("Equipment document uploaded: id={}, driverId={}, equipmentId={}, type={}",
+                saved.getId(), driverId, equipmentId, type);
+
+        return DriverVerificationResponse.from(saved, saved.getDocumentFilePath());
+    }
+
+    /**
+     * Admin 기사 서류 직접 업로드 (바로 VALID 처리)
+     */
+    @Transactional
+    public DriverVerificationResponse adminUploadDocument(Long driverId, String type,
+                                                           MultipartFile file, Long adminId) {
+        log.info("Admin document upload: driverId={}, type={}, adminId={}", driverId, type, adminId);
+
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
+
+        DriverVerification.VerificationType verificationType = parseVerificationType(type);
+
+        // 파일 저장
+        String subDir = "verifications/" + type.toLowerCase();
+        String relativePath = localStorageService.storeFile(file, subDir);
+        String fileUrl = localStorageService.getFileUrl(relativePath);
+
+        DriverVerification verification = DriverVerification.builder()
+                .driver(driver)
+                .verificationType(verificationType)
+                .result(DriverVerification.VerificationResult.VALID)
+                .reasonCode("ADMIN_UPLOAD")
+                .message("관리자 직접 등록 승인")
+                .documentFilePath(fileUrl)
+                .verifiedBy(adminId)
+                .build();
+
+        DriverVerification saved = driverVerificationRepository.save(verification);
+        log.info("Admin document uploaded (VALID): id={}, driverId={}, type={}", saved.getId(), driverId, type);
+
+        return DriverVerificationResponse.from(saved, saved.getDocumentFilePath());
+    }
+
+    /**
+     * Admin 장비 서류 직접 업로드 (바로 VALID 처리)
+     */
+    @Transactional
+    public DriverVerificationResponse adminUploadEquipmentDocument(Long driverId, Long equipmentId, String type,
+                                                                     MultipartFile file, Long adminId) {
+        log.info("Admin equipment document upload: driverId={}, equipmentId={}, type={}, adminId={}",
+                driverId, equipmentId, type, adminId);
+
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> CustomException.notFound("장비 공급사를 찾을 수 없습니다"));
+
+        com.dispatch.entity.Equipment equipment = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> CustomException.notFound("장비를 찾을 수 없습니다"));
+
+        DriverVerification.VerificationType verificationType = parseVerificationType(type);
+
+        // 파일 저장
+        String subDir = "verifications/equipment/" + type.toLowerCase();
+        String relativePath = localStorageService.storeFile(file, subDir);
+        String fileUrl = localStorageService.getFileUrl(relativePath);
+
+        DriverVerification verification = DriverVerification.builder()
+                .driver(driver)
+                .equipment(equipment)
+                .verificationType(verificationType)
+                .result(DriverVerification.VerificationResult.VALID)
+                .reasonCode("ADMIN_UPLOAD")
+                .message("관리자 직접 등록 승인")
+                .documentFilePath(fileUrl)
+                .verifiedBy(adminId)
+                .build();
+
+        DriverVerification saved = driverVerificationRepository.save(verification);
+        log.info("Admin equipment document uploaded (VALID): id={}, driverId={}, equipmentId={}, type={}",
+                saved.getId(), driverId, equipmentId, type);
+
+        return DriverVerificationResponse.from(saved, saved.getDocumentFilePath());
+    }
+
+    private DriverVerification.VerificationType parseVerificationType(String type) {
+        try {
+            return DriverVerification.VerificationType.valueOf(type.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw CustomException.badRequest("잘못된 검증 유형: " + type);
+        }
+    }
+
     // ===== Helper methods =====
+
+    private static final Set<DriverVerification.VerificationType> EQUIPMENT_DOC_TYPES = EnumSet.of(
+            DriverVerification.VerificationType.EQUIPMENT_REGISTRATION,
+            DriverVerification.VerificationType.EQUIPMENT_INSURANCE,
+            DriverVerification.VerificationType.EQUIPMENT_NDT,
+            DriverVerification.VerificationType.EQUIPMENT_SAFETY
+    );
 
     private DriverVerificationSummary buildVerificationSummary(Driver driver) {
         List<DriverVerification> verifications = driverVerificationRepository
                 .findByDriverIdOrderByCreatedAtDesc(driver.getId());
 
-        Map<DriverVerification.VerificationType, DriverVerificationSummary.TypeStatus> statusMap = new EnumMap<>(DriverVerification.VerificationType.class);
+        // 기사 서류 (equipment_id가 null인 것들)
+        Map<DriverVerification.VerificationType, DriverVerificationSummary.TypeStatus> driverStatusMap = new EnumMap<>(DriverVerification.VerificationType.class);
 
-        // Get latest verification per type
+        // 장비별 서류 그룹핑 (equipmentId → (type → status))
+        Map<Long, Map<DriverVerification.VerificationType, DriverVerificationSummary.TypeStatus>> equipmentStatusMap = new LinkedHashMap<>();
+
         for (DriverVerification v : verifications) {
-            if (!statusMap.containsKey(v.getVerificationType())) {
-                statusMap.put(v.getVerificationType(), DriverVerificationSummary.TypeStatus.builder()
-                        .result(v.getResult())
-                        .message(v.getMessage())
-                        .documentFileUrl(v.getDocumentFilePath())
-                        .verifiedAt(v.getCreatedAt())
+            DriverVerificationSummary.TypeStatus status = DriverVerificationSummary.TypeStatus.builder()
+                    .result(v.getResult())
+                    .message(v.getMessage())
+                    .documentFileUrl(v.getDocumentFilePath())
+                    .verifiedAt(v.getCreatedAt())
+                    .build();
+
+            if (v.getEquipment() != null) {
+                // 장비 서류
+                Long eqId = v.getEquipment().getId();
+                equipmentStatusMap.computeIfAbsent(eqId, k -> new EnumMap<>(DriverVerification.VerificationType.class));
+                equipmentStatusMap.get(eqId).putIfAbsent(v.getVerificationType(), status);
+            } else if (!EQUIPMENT_DOC_TYPES.contains(v.getVerificationType())) {
+                // 기사 서류 (장비 타입이 아닌 것만)
+                driverStatusMap.putIfAbsent(v.getVerificationType(), status);
+            } else {
+                // 이전 데이터: 장비 타입인데 equipment 연결이 없는 경우 → 기사 서류에 포함
+                driverStatusMap.putIfAbsent(v.getVerificationType(), status);
+            }
+        }
+
+        // 장비별 서류 그룹 리스트 생성
+        List<DriverVerificationSummary.EquipmentVerificationGroup> equipmentGroups = new ArrayList<>();
+        for (Map.Entry<Long, Map<DriverVerification.VerificationType, DriverVerificationSummary.TypeStatus>> entry : equipmentStatusMap.entrySet()) {
+            com.dispatch.entity.Equipment eq = equipmentRepository.findById(entry.getKey()).orElse(null);
+            if (eq != null) {
+                equipmentGroups.add(DriverVerificationSummary.EquipmentVerificationGroup.builder()
+                        .equipmentId(eq.getId())
+                        .vehicleNumber(eq.getVehicleNumber())
+                        .equipmentType(eq.getType().name())
+                        .equipmentDisplayName(eq.getType().getDisplayName()
+                                + (eq.getTonnage() != null ? " " + eq.getTonnage() : "")
+                                + (eq.getMaxHeight() != null ? " " + eq.getMaxHeight() + "m" : ""))
+                        .verifications(entry.getValue())
                         .build());
+            }
+        }
+
+        // MASTER의 DriverGroup에 속한 장비 중 서류가 아직 없는 장비도 포함
+        if (driver.getUser() != null && driver.getUser().getDriverGroup() != null) {
+            List<com.dispatch.entity.Equipment> groupEquipments = equipmentRepository
+                    .findByDriverGroupId(driver.getUser().getDriverGroup().getId());
+            for (com.dispatch.entity.Equipment eq : groupEquipments) {
+                if (!equipmentStatusMap.containsKey(eq.getId())) {
+                    equipmentGroups.add(DriverVerificationSummary.EquipmentVerificationGroup.builder()
+                            .equipmentId(eq.getId())
+                            .vehicleNumber(eq.getVehicleNumber())
+                            .equipmentType(eq.getType().name())
+                            .equipmentDisplayName(eq.getType().getDisplayName()
+                                    + (eq.getTonnage() != null ? " " + eq.getTonnage() : "")
+                                    + (eq.getMaxHeight() != null ? " " + eq.getMaxHeight() + "m" : ""))
+                            .verifications(new EnumMap<>(DriverVerification.VerificationType.class))
+                            .build());
+                }
             }
         }
 
@@ -395,7 +615,8 @@ public class VerifyService {
                 .driverId(driver.getId())
                 .driverName(driver.getUser() != null ? driver.getUser().getName() : null)
                 .driverEmail(driver.getUser() != null ? driver.getUser().getEmail() : null)
-                .verifications(statusMap)
+                .verifications(driverStatusMap)
+                .equipmentVerifications(equipmentGroups.isEmpty() ? null : equipmentGroups)
                 .build();
     }
 
