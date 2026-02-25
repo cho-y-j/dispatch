@@ -482,7 +482,7 @@ export default function DispatchDetailModal({
     const t = dispatch.tonnage;
     if (!t) return 100000; // 기본값
     if (t.includes('16') || t.includes('이상')) return 200000;
-    if (t === '5톤') return 150000;
+    if (t.includes('5톤')) return 150000;
     return 100000; // 1~3.5톤
   };
 
