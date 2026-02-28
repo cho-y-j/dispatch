@@ -133,6 +133,16 @@ export const submitVerification = async (type: string, data: Record<string, unkn
   return response.data;
 };
 
+// 서류 직접 업로드 (OCR 실패 시 fallback)
+export const uploadDriverDocument = async (type: string, file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await client.post(`/drivers/verifications/upload/${type}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
+};
+
 // 활동 상태 토글
 export const setDriverActive = async (active: boolean) => {
   const response = await client.put('/drivers/active', null, { params: { active } });

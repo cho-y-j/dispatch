@@ -12,6 +12,7 @@ import 'my_vehicle_screen.dart';
 import 'my_documents_screen.dart';
 import 'notification_settings_screen.dart';
 import 'my_ratings_screen.dart';
+import 'password_change_screen.dart';
 import 'my_team_screen.dart';
 import '../main.dart';
 
@@ -194,8 +195,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 ListTile(
                   leading: const Icon(Icons.groups),
-                  title: const Text('내 팀'),
-                  subtitle: const Text('소속 운송사 팀원 목록'),
+                  title: const Text('소속 장비 공급사'),
+                  subtitle: const Text('소속 팀원 목록 관리'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
                     Navigator.of(context).push(
@@ -275,7 +276,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.local_shipping),
-                  title: const Text('내 차량'),
+                  title: const Text('내 장비 관리'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
                     Navigator.of(context).push(
@@ -294,6 +295,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => const NotificationSettingsScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.lock),
+                  title: const Text('비밀번호 변경'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PasswordChangeScreen(),
                       ),
                     );
                   },

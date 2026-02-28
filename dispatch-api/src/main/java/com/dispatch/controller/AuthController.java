@@ -105,14 +105,15 @@ public class AuthController {
         if (phone != null && phone.startsWith("tmp_")) {
             phone = null;
         }
-        Map<String, Object> profile = Map.of(
-                "id", user.getId(),
-                "email", user.getEmail(),
-                "name", user.getName(),
-                "phone", phone != null ? phone : "",
-                "role", user.getRole().name(),
-                "status", user.getStatus().name()
-        );
+        Map<String, Object> profile = new java.util.HashMap<>();
+        profile.put("id", user.getId());
+        profile.put("email", user.getEmail());
+        profile.put("name", user.getName());
+        profile.put("phone", phone != null ? phone : "");
+        profile.put("role", user.getRole().name());
+        profile.put("status", user.getStatus().name());
+        profile.put("orgRole", user.getOrgRole() != null ? user.getOrgRole().name() : null);
+        profile.put("memberCode", user.getMemberCode());
         return ResponseEntity.ok(ApiResponse.success(profile));
     }
 
@@ -134,16 +135,21 @@ public class AuthController {
             String normalized = phone.replaceAll("-", "").trim();
             user.setPhone(normalized);
         }
+        String memberCode = request.get("memberCode");
+        if (memberCode != null) {
+            user.setMemberCode(memberCode.isBlank() ? null : memberCode.trim());
+        }
         userRepository.save(user);
 
-        Map<String, Object> profile = Map.of(
-                "id", user.getId(),
-                "email", user.getEmail(),
-                "name", user.getName(),
-                "phone", user.getPhone() != null ? user.getPhone() : "",
-                "role", user.getRole().name(),
-                "status", user.getStatus().name()
-        );
-        return ResponseEntity.ok(ApiResponse.success("저장되었습니다", profile));
+        Map<String, Object> updatedProfile = new java.util.HashMap<>();
+        updatedProfile.put("id", user.getId());
+        updatedProfile.put("email", user.getEmail());
+        updatedProfile.put("name", user.getName());
+        updatedProfile.put("phone", user.getPhone() != null ? user.getPhone() : "");
+        updatedProfile.put("role", user.getRole().name());
+        updatedProfile.put("status", user.getStatus().name());
+        updatedProfile.put("orgRole", user.getOrgRole() != null ? user.getOrgRole().name() : null);
+        updatedProfile.put("memberCode", user.getMemberCode());
+        return ResponseEntity.ok(ApiResponse.success("저장되었습니다", updatedProfile));
     }
 }

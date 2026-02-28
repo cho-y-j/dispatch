@@ -18,6 +18,7 @@ public class TeamMemberResponse {
     private String name;
     private String email;
     private String phone;
+    private String memberCode;
     private User.OrgRole orgRole;
     private String teamName;
     private Long teamId;
@@ -29,6 +30,7 @@ public class TeamMemberResponse {
                 .name(user.getName())
                 .email(user.getEmail())
                 .phone(user.getPhone())
+                .memberCode(user.getMemberCode())
                 .orgRole(user.getOrgRole())
                 .teamName(user.getTeam() != null ? user.getTeam().getName() : null)
                 .teamId(user.getTeam() != null ? user.getTeam().getId() : null)

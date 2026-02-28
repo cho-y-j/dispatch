@@ -212,6 +212,17 @@ public class CompanyService {
     }
 
     /**
+     * 원청 소속 설치 협력사 목록 조회
+     */
+    @Transactional(readOnly = true)
+    public List<CompanyResponse> getCompaniesByHeadOffice(Long headOfficeId) {
+        return companyRepository.findByHeadOfficeId(headOfficeId)
+                .stream()
+                .map(this::enrichWithPreferredDriver)
+                .toList();
+    }
+
+    /**
      * 승인 대기 설치 협력사 목록
      */
     @Transactional(readOnly = true)

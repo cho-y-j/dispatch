@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Loader2, ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { User, Loader2, ChevronRight, Eye, EyeOff, Truck, Box } from 'lucide-react';
 import { register } from '../api/auth';
 import { useAuthStore } from '../store/authStore';
+
+type AccountType = 'SKY' | 'RENTAL';
 
 export default function DriverRegistrationPage() {
   const navigate = useNavigate();
@@ -10,6 +12,7 @@ export default function DriverRegistrationPage() {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [accountType, setAccountType] = useState<AccountType | null>(null);
 
   const [formData, setFormData] = useState({
     email: '',
@@ -44,6 +47,10 @@ export default function DriverRegistrationPage() {
   };
 
   const validate = () => {
+    if (!accountType) {
+      setError('계정 유형을 선택해주세요.');
+      return false;
+    }
     if (!formData.email) {
       setError('이메일을 입력해주세요.');
       return false;
@@ -87,6 +94,7 @@ export default function DriverRegistrationPage() {
       const response = await register({
         ...formData,
         role: 'DRIVER',
+        accountType: accountType!,
         termsConsent,
         privacyConsent,
         locationConsent,
@@ -131,6 +139,41 @@ export default function DriverRegistrationPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* 계정 유형 선택 */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                계정 유형 <span className="text-red-500">*</span>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => { setAccountType('SKY'); setError(''); }}
+                  className={`p-4 rounded-lg border-2 text-center transition-all ${
+                    accountType === 'SKY'
+                      ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                >
+                  <Truck size={28} className={`mx-auto mb-2 ${accountType === 'SKY' ? 'text-blue-600' : 'text-gray-400'}`} />
+                  <p className={`text-sm font-semibold ${accountType === 'SKY' ? 'text-blue-700' : 'text-gray-700'}`}>고소작업차</p>
+                  <p className="text-xs text-gray-400 mt-1">스카이</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAccountType('RENTAL'); setError(''); }}
+                  className={`p-4 rounded-lg border-2 text-center transition-all ${
+                    accountType === 'RENTAL'
+                      ? 'border-green-500 bg-green-50 ring-2 ring-green-200'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                >
+                  <Box size={28} className={`mx-auto mb-2 ${accountType === 'RENTAL' ? 'text-green-600' : 'text-gray-400'}`} />
+                  <p className={`text-sm font-semibold ${accountType === 'RENTAL' ? 'text-green-700' : 'text-gray-700'}`}>고소작업대</p>
+                  <p className="text-xs text-gray-400 mt-1">렌탈</p>
+                </button>
+              </div>
+            </div>
+
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 이메일 <span className="text-red-500">*</span>

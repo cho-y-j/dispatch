@@ -32,6 +32,10 @@ import {
   RefreshCw,
   Upload,
   Truck,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  MapPin,
 } from 'lucide-react';
 
 const VerificationTypeLabels: Record<string, string> = {
@@ -62,6 +66,7 @@ export default function DriverVerificationPage() {
   const [uploadingType, setUploadingType] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pendingUpload, setPendingUpload] = useState<{ type: string; equipmentId?: number } | null>(null);
+  const [showApproveModal, setShowApproveModal] = useState(false);
 
   const fetchData = async () => {
     if (!driverId) return;
@@ -93,15 +98,19 @@ export default function DriverVerificationPage() {
     fetchData();
   }, [driverId]);
 
-  const handleApproveDriver = async () => {
+  const handleApproveDriver = () => {
     if (!driverId) return;
-    if (!confirm('이 장비 공급사를 승인하시겠습니까?')) return;
+    setShowApproveModal(true);
+  };
 
+  const handleApproveSubmit = async (regions: string[]) => {
+    if (!driverId) return;
     setActionLoading('approve');
     try {
-      const res = await approveDriver(Number(driverId));
+      const res = await approveDriver(Number(driverId), regions.length > 0 ? regions : undefined);
       if (res.success) {
         alert('승인이 완료되었습니다.');
+        setShowApproveModal(false);
         fetchData();
       } else {
         alert('승인 실패: ' + (res.message || '알 수 없는 오류'));
@@ -540,6 +549,146 @@ export default function DriverVerificationPage() {
           />
         </div>
       )}
+
+      {/* Approve Region Modal */}
+      {showApproveModal && (
+        <ApproveRegionModal
+          driverName={summary?.driverName || ''}
+          driverId={Number(driverId)}
+          accountType={summary?.accountType}
+          processing={actionLoading === 'approve'}
+          onClose={() => setShowApproveModal(false)}
+          onSubmit={handleApproveSubmit}
+        />
+      )}
+    </div>
+  );
+}
+
+const REGION_TREE: Record<string, string[]> = {
+  '서울': ['강남구','강동구','강북구','강서구','관악구','광진구','구로구','금천구','노원구','도봉구','동대문구','동작구','마포구','서대문구','서초구','성동구','성북구','송파구','양천구','영등포구','용산구','은평구','종로구','중구','중랑구'],
+  '경기': ['고양시','과천시','광명시','광주시','구리시','군포시','김포시','남양주시','동두천시','부천시','성남시','수원시','시흥시','안산시','안성시','안양시','양주시','여주시','오산시','용인시','의왕시','의정부시','이천시','파주시','평택시','포천시','하남시','화성시'],
+  '인천': ['계양구','남동구','동구','미추홀구','부평구','서구','연수구','중구','강화군','옹진군'],
+  '부산': ['강서구','금정구','기장군','남구','동구','동래구','부산진구','북구','사상구','사하구','서구','수영구','연제구','영도구','중구','해운대구'],
+  '대구': ['남구','달서구','달성군','동구','북구','서구','수성구','중구'],
+  '대전': ['대덕구','동구','서구','유성구','중구'],
+  '광주': ['광산구','남구','동구','북구','서구'],
+  '울산': ['남구','동구','북구','울주군','중구'],
+  '세종': ['세종시'],
+  '강원': ['강릉시','동해시','삼척시','속초시','원주시','춘천시','태백시','홍천군','횡성군','영월군','평창군','정선군','철원군','화천군','양구군','인제군','고성군','양양군'],
+  '충북': ['청주시','충주시','제천시','보은군','옥천군','영동군','증평군','진천군','괴산군','음성군','단양군'],
+  '충남': ['천안시','공주시','보령시','아산시','서산시','논산시','계룡시','당진시','금산군','부여군','서천군','청양군','홍성군','예산군','태안군'],
+  '전북': ['전주시','군산시','익산시','정읍시','남원시','김제시','완주군','진안군','무주군','장수군','임실군','순창군','고창군','부안군'],
+  '전남': ['목포시','여수시','순천시','나주시','광양시','담양군','곡성군','구례군','고흥군','보성군','화순군','장흥군','강진군','해남군','영암군','무안군','함평군','영광군','장성군','완도군','진도군','신안군'],
+  '경북': ['포항시','경주시','김천시','안동시','구미시','영주시','영천시','상주시','문경시','경산시','군위군','의성군','청송군','영양군','영덕군','청도군','고령군','성주군','칠곡군','예천군','봉화군','울진군','울릉군'],
+  '경남': ['창원시','진주시','통영시','사천시','김해시','밀양시','거제시','양산시','의령군','함안군','창녕군','고성군','남해군','하동군','산청군','함양군','거창군','합천군'],
+  '제주': ['제주시','서귀포시'],
+};
+
+function ApproveRegionModal({
+  driverName,
+  driverId,
+  accountType,
+  processing,
+  onClose,
+  onSubmit,
+}: {
+  driverName: string;
+  driverId: number;
+  accountType?: string;
+  processing: boolean;
+  onClose: () => void;
+  onSubmit: (regions: string[]) => void;
+}) {
+  const [allRegions, setAllRegions] = useState(false);
+  const [selectedRegions, setSelectedRegions] = useState<string[]>([]);
+  const [expandedSido, setExpandedSido] = useState<string | null>(null);
+
+  const toggleSido = (sido: string) => {
+    const guList = REGION_TREE[sido] || [];
+    const sidoRegions = guList.map(gu => `${sido}>${gu}`);
+    const allSelected = sidoRegions.every(r => selectedRegions.includes(r));
+    if (allSelected) {
+      setSelectedRegions(prev => prev.filter(r => !r.startsWith(`${sido}>`)));
+    } else {
+      setSelectedRegions(prev => [...new Set([...prev, ...sidoRegions])]);
+    }
+  };
+
+  const toggleGu = (sido: string, gu: string) => {
+    const key = `${sido}>${gu}`;
+    setSelectedRegions(prev =>
+      prev.includes(key) ? prev.filter(r => r !== key) : [...prev, key]
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="p-5 border-b">
+          <h3 className="text-lg font-bold">장비 공급사 승인</h3>
+          <p className="text-sm text-gray-500 mt-1">
+            <span className="font-medium text-gray-900">{driverName}</span> (#{driverId})
+            {accountType && (
+              <span className={`ml-2 px-2 py-0.5 text-xs rounded-full ${
+                accountType === 'SKY' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'
+              }`}>
+                {accountType === 'SKY' ? '고소작업차' : '고소작업대'}
+              </span>
+            )}
+          </p>
+        </div>
+
+        <div className="p-5 overflow-y-auto flex-1">
+          <label className="block text-sm font-medium text-gray-700 mb-3">배차 노출 지역 설정</label>
+          <label className="flex items-center gap-3 mb-4 cursor-pointer">
+            <input type="checkbox" checked={allRegions} onChange={() => setAllRegions(!allRegions)} className="w-5 h-5 text-blue-600 rounded" />
+            <span className="text-sm font-medium">전체 지역 (제한 없음)</span>
+          </label>
+
+          {!allRegions && (
+            <div className="border rounded-lg max-h-64 overflow-y-auto">
+              {Object.entries(REGION_TREE).map(([sido, guList]) => {
+                const sidoRegions = guList.map(gu => `${sido}>${gu}`);
+                const selectedCount = sidoRegions.filter(r => selectedRegions.includes(r)).length;
+                const allSelected = selectedCount === guList.length;
+                return (
+                  <div key={sido} className="border-b last:border-b-0">
+                    <div className="flex items-center px-3 py-2 hover:bg-gray-50">
+                      <input type="checkbox" checked={allSelected} onChange={() => toggleSido(sido)} className="w-4 h-4 text-blue-600 rounded mr-2" />
+                      <button onClick={() => setExpandedSido(expandedSido === sido ? null : sido)} className="flex-1 text-left text-sm font-medium flex items-center justify-between">
+                        <span>{sido} {selectedCount > 0 && <span className="text-blue-600 text-xs">({selectedCount})</span>}</span>
+                        {expandedSido === sido ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      </button>
+                    </div>
+                    {expandedSido === sido && (
+                      <div className="px-6 pb-2 grid grid-cols-3 gap-1">
+                        {guList.map(gu => (
+                          <label key={gu} className="flex items-center gap-1.5 cursor-pointer py-0.5">
+                            <input type="checkbox" checked={selectedRegions.includes(`${sido}>${gu}`)} onChange={() => toggleGu(sido, gu)} className="w-3.5 h-3.5 text-blue-600 rounded" />
+                            <span className="text-xs text-gray-700">{gu}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {!allRegions && selectedRegions.length > 0 && (
+            <p className="text-xs text-blue-600 mt-2">{selectedRegions.length}개 지역 선택됨</p>
+          )}
+        </div>
+
+        <div className="p-5 border-t flex gap-3">
+          <button onClick={onClose} className="flex-1 px-4 py-2.5 border rounded-lg text-gray-700 hover:bg-gray-50">취소</button>
+          <button onClick={() => onSubmit(allRegions ? [] : selectedRegions)} disabled={processing || (!allRegions && selectedRegions.length === 0)} className="flex-1 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center justify-center gap-2">
+            {processing ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
+            승인
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../config/app_config.dart';
 import '../../providers/auth_provider.dart';
 import 'company_dispatch_list_screen.dart';
 import 'company_create_dispatch_screen.dart';
@@ -22,19 +21,13 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
     setState(() => _currentIndex = 0);
   }
 
-  late final List<Widget> _screens = AppConfig.isSk
-      ? [
-          const CompanyDispatchListScreen(),
-          CompanyCreateDispatchScreen(onCreated: _onDispatchCreated),
-          const CompanyProfileScreen(),
-        ]
-      : [
-          const CompanyDispatchListScreen(),
-          CompanyCreateDispatchScreen(onCreated: _onDispatchCreated),
-          const CompanyWorkReportsScreen(),
-          const CompanyTeamScreen(),
-          const CompanyProfileScreen(),
-        ];
+  late final List<Widget> _screens = [
+    const CompanyDispatchListScreen(),
+    CompanyCreateDispatchScreen(onCreated: _onDispatchCreated),
+    const CompanyWorkReportsScreen(),
+    const CompanyTeamScreen(),
+    const CompanyProfileScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -88,43 +81,28 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
         },
         selectedItemColor: Colors.orange[600],
         unselectedItemColor: Colors.grey,
-        items: AppConfig.isSk
-            ? const [
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.list_alt),
-                  label: '내 배차',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.add_circle_outline),
-                  label: '배차 등록',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.person),
-                  label: '프로필',
-                ),
-              ]
-            : const [
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.list_alt),
-                  label: '내 배차',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.add_circle_outline),
-                  label: '배차 등록',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.assignment_turned_in),
-                  label: '작업 확인서',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.group),
-                  label: '팀 관리',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.person),
-                  label: '프로필',
-                ),
-              ],
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.list_alt),
+            label: '내 배차',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.add_circle_outline),
+            label: '배차 등록',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.assignment_turned_in),
+            label: '작업 확인서',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.group),
+            label: '팀 관리',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person),
+            label: '프로필',
+          ),
+        ],
       ),
     );
   }

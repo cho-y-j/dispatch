@@ -76,6 +76,11 @@ export const changePassword = async (currentPassword: string, newPassword: strin
   return response.data;
 };
 
+export const updateMember = async (userId: number, data: { name?: string; memberCode?: string; orgRole?: string }): Promise<ApiResponse<TeamMember>> => {
+  const response = await client.put(`/teams/members/${userId}`, data);
+  return response.data;
+};
+
 export const resetMemberPassword = async (userId: number, newPassword: string): Promise<ApiResponse<void>> => {
   const response = await client.put(`/teams/members/${userId}/reset-password`, { newPassword });
   return response.data;

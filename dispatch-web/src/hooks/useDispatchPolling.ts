@@ -12,6 +12,14 @@ export function useDispatchPolling({ enabled, intervalMs = 30000, onUpdate }: Us
   const [overdueToast, setOverdueToast] = useState('');
   const prevRef = useRef<{ lastUpdated: string; totalCount: number; overdueCount: number } | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // 미처리 토스트를 사용자가 dismiss한 시점의 건수 기억
+  const dismissedOverdueRef = useRef<number | null>(null);
+
+  const dismissOverdue = useCallback(() => {
+    const current = prevRef.current?.overdueCount ?? 0;
+    dismissedOverdueRef.current = current;
+    setOverdueToast('');
+  }, []);
 
   const poll = useCallback(async () => {
     if (document.hidden) return;
@@ -32,16 +40,16 @@ export function useDispatchPolling({ enabled, intervalMs = 30000, onUpdate }: Us
         setTimeout(() => setToast(''), 3000);
       }
 
-      // 미처리 배차 경고
+      // 미처리 배차 경고: 건수가 변했을 때만 다시 표시
       if (overdueCount > 0) {
-        const prevOverdue = prev?.overdueCount ?? 0;
-        if (overdueCount > prevOverdue || (!prev)) {
-          // 새로운 미처리 발생 또는 첫 로드 시
+        const dismissed = dismissedOverdueRef.current;
+        // dismiss한 적 없거나, 건수가 변했으면 다시 표시
+        if (dismissed === null || overdueCount !== dismissed) {
+          dismissedOverdueRef.current = null; // reset dismiss
+          setOverdueToast(`미처리 배차 ${overdueCount}건이 30분 이상 경과했습니다`);
         }
-        // 미처리 건이 있으면 항상 경고 표시
-        setOverdueToast(`미처리 배차 ${overdueCount}건이 30분 이상 경과했습니다`);
-        setTimeout(() => setOverdueToast(''), 5000);
-      } else if (prev && prev.overdueCount > 0 && overdueCount === 0) {
+      } else {
+        dismissedOverdueRef.current = null;
         setOverdueToast('');
       }
 
@@ -60,7 +68,6 @@ export function useDispatchPolling({ enabled, intervalMs = 30000, onUpdate }: Us
         prevRef.current = res.data;
         if (res.data.overdueCount > 0) {
           setOverdueToast(`미처리 배차 ${res.data.overdueCount}건이 30분 이상 경과했습니다`);
-          setTimeout(() => setOverdueToast(''), 5000);
         }
       }
     }).catch(() => {});
@@ -80,5 +87,5 @@ export function useDispatchPolling({ enabled, intervalMs = 30000, onUpdate }: Us
     };
   }, [enabled, intervalMs, poll]);
 
-  return { toast, overdueToast };
+  return { toast, overdueToast, dismissOverdue };
 }

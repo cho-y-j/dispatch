@@ -407,7 +407,7 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
   }
 
   Future<void> _pickWithDocumentCamera(String docType, Function(File) onPicked) async {
-    final label = docType == 'LICENSE' ? '운전면허증' : '화물운송자격증';
+    final label = docType == 'LICENSE' ? '운전면허' : '화물운송자격';
     final File? result = await Navigator.push<File>(
       context,
       MaterialPageRoute(
@@ -1360,12 +1360,12 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
         // --- 운전면허 ---
         _buildDocSection(
           icon: Icons.credit_card,
-          title: '운전면허증',
+          title: '운전면허',
           verified: _licenseVerified,
           child: Column(
             children: [
               _buildDocumentUploader(
-                title: '운전면허증 사진/파일',
+                title: '운전면허 사진/파일',
                 file: _driverLicenseFile,
                 isLoading: _isLicenseOcrLoading,
                 verified: _licenseVerified,
@@ -1430,15 +1430,15 @@ class _DriverRegistrationScreenState extends State<DriverRegistrationScreen> {
 
         const SizedBox(height: 16),
 
-        // --- 화물운송자격증 ---
+        // --- 화물운송자격 ---
         _buildDocSection(
           icon: Icons.local_shipping,
-          title: '화물운송자격증',
+          title: '화물운송자격',
           verified: _cargoVerified,
           child: Column(
             children: [
               _buildDocumentUploader(
-                title: '화물운송자격증 사진/파일',
+                title: '화물운송자격 사진/파일',
                 file: _cargoFile,
                 isLoading: _isCargoOcrLoading,
                 verified: _cargoVerified,

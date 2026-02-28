@@ -78,7 +78,7 @@ public class EquipmentService {
             return List.of();
         }
 
-        return equipmentRepository.findByDriverGroup(driverGroup).stream()
+        return equipmentRepository.findByDriverGroupAndStatus(driverGroup, Equipment.EquipmentStatus.ACTIVE).stream()
                 .map(this::toEquipmentInfo)
                 .toList();
     }
@@ -225,8 +225,19 @@ public class EquipmentService {
             throw CustomException.forbidden("소속 조직의 장비만 삭제할 수 있습니다");
         }
 
-        equipmentRepository.delete(equipment);
-        log.info("Equipment deleted: equipmentId={}, driverGroupId={}", equipmentId, driverGroup.getId());
+        // 진행 중인 배차가 있으면 삭제 불가
+        if (dispatchMatchRepository.findActiveByEquipmentId(equipmentId, ACTIVE_STATUSES).isPresent()) {
+            throw CustomException.badRequest("현재 진행 중인 배차가 있어 삭제할 수 없습니다");
+        }
+
+        // 배차 이력이 있으면 INACTIVE 처리, 없으면 실제 삭제
+        if (dispatchMatchRepository.existsByEquipmentId(equipmentId)) {
+            equipment.setStatus(Equipment.EquipmentStatus.INACTIVE);
+            log.info("Equipment deactivated (has dispatch history): equipmentId={}, driverGroupId={}", equipmentId, driverGroup.getId());
+        } else {
+            equipmentRepository.delete(equipment);
+            log.info("Equipment deleted: equipmentId={}, driverGroupId={}", equipmentId, driverGroup.getId());
+        }
     }
 
     @Transactional

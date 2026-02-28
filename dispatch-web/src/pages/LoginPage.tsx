@@ -32,7 +32,13 @@ export default function LoginPage() {
       const result = await login(email, password);
       if (result === true) {
         const currentUser = useAuthStore.getState().user;
-        navigate(currentUser?.role === UserRole.DRIVER ? '/driver/dispatches' : '/dashboard');
+        if (currentUser?.role === UserRole.DRIVER) {
+          navigate('/driver/dispatches');
+        } else if (currentUser?.role === UserRole.COMPANY || currentUser?.role === UserRole.STAFF) {
+          navigate('/dispatches');
+        } else {
+          navigate('/dashboard');
+        }
       } else {
         const msg = typeof result === 'string' ? result : '아이디 또는 비밀번호가 올바르지 않습니다.';
         setError(msg);
@@ -56,9 +62,9 @@ export default function LoginPage() {
             {isDriverDomain ? (
               <img src="/LiftOn.png" alt="리프트온" className="h-24 mx-auto mb-3 object-contain" />
             ) : (
-              <img src="/ADT캡스.png" alt="ADT캡스" className="h-24 mx-auto mb-3 object-contain" />
+              <img src="/ADT캡스.png" alt="배차시스템" className="h-24 mx-auto mb-3 object-contain" />
             )}
-            <h1 className="text-2xl font-bold text-gray-900">{isDriverDomain ? '리프트온 배차시스템' : 'ADT캡스 배차시스템'}</h1>
+            <h1 className="text-2xl font-bold text-gray-900">{isDriverDomain ? '리프트온 배차시스템' : '배차시스템'}</h1>
             <p className="text-gray-500 mt-2">로그인</p>
           </div>
 

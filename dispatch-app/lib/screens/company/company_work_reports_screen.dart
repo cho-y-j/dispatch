@@ -20,6 +20,8 @@ class _CompanyWorkReportsScreenState extends State<CompanyWorkReportsScreen> {
   List<WorkReport> _reports = [];
   bool _isLoading = true;
   String _filter = 'ALL'; // ALL, CONFIRMED, PENDING
+  String _searchQuery = '';
+  String _sortBy = 'DATE_DESC'; // DATE_DESC, DATE_ASC
 
   @override
   void initState() {
@@ -51,14 +53,37 @@ class _CompanyWorkReportsScreenState extends State<CompanyWorkReportsScreen> {
   }
 
   List<WorkReport> get _filteredReports {
+    var filtered = _reports.toList();
+
+    // 상태 필터
     switch (_filter) {
       case 'CONFIRMED':
-        return _reports.where((r) => r.isConfirmedByCompany).toList();
+        filtered = filtered.where((r) => r.isConfirmedByCompany).toList();
+        break;
       case 'PENDING':
-        return _reports.where((r) => !r.isConfirmedByCompany).toList();
-      default:
-        return _reports;
+        filtered = filtered.where((r) => !r.isConfirmedByCompany).toList();
+        break;
     }
+
+    // 검색 필터
+    if (_searchQuery.isNotEmpty) {
+      final q = _searchQuery.toLowerCase();
+      filtered = filtered.where((r) {
+        final addr = r.siteAddress.toLowerCase();
+        final driver = r.driverName.toLowerCase();
+        final eq = (r.equipmentTypeName ?? '').toLowerCase();
+        return addr.contains(q) || driver.contains(q) || eq.contains(q);
+      }).toList();
+    }
+
+    // 정렬
+    filtered.sort((a, b) {
+      final dateA = a.workDate ?? DateTime(2000);
+      final dateB = b.workDate ?? DateTime(2000);
+      return _sortBy == 'DATE_ASC' ? dateA.compareTo(dateB) : dateB.compareTo(dateA);
+    });
+
+    return filtered;
   }
 
   @override
@@ -66,9 +91,23 @@ class _CompanyWorkReportsScreenState extends State<CompanyWorkReportsScreen> {
     return Scaffold(
       body: Column(
         children: [
-          // Filter chips
+          // 검색
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: TextField(
+              onChanged: (v) => setState(() => _searchQuery = v),
+              decoration: InputDecoration(
+                hintText: '주소, 기사명 검색',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+          ),
+          // Filter chips + sort
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(
               children: [
                 _buildFilterChip('전체', 'ALL'),
@@ -76,6 +115,19 @@ class _CompanyWorkReportsScreenState extends State<CompanyWorkReportsScreen> {
                 _buildFilterChip('확인완료', 'CONFIRMED'),
                 const SizedBox(width: 8),
                 _buildFilterChip('대기중', 'PENDING'),
+                const Spacer(),
+                IconButton(
+                  icon: Icon(
+                    _sortBy == 'DATE_DESC' ? Icons.arrow_downward : Icons.arrow_upward,
+                    size: 20,
+                  ),
+                  tooltip: _sortBy == 'DATE_DESC' ? '최신순' : '오래된순',
+                  onPressed: () {
+                    setState(() {
+                      _sortBy = _sortBy == 'DATE_DESC' ? 'DATE_ASC' : 'DATE_DESC';
+                    });
+                  },
+                ),
               ],
             ),
           ),

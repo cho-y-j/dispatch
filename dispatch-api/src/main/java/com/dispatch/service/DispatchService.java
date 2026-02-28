@@ -237,15 +237,20 @@ public class DispatchService {
         List<DispatchRequest> myDispatches = new java.util.ArrayList<>(
                 dispatchRequestRepository.findByRequester(staff));
 
-        // STAFF/COMPANY: 소속 회사에 등록된 배차도 포함 (어드민 대리등록 건 포함)
+        // STAFF/COMPANY: SUB는 소속 팀 배차만, MASTER는 회사 전체
         if (staff.getRole() == User.UserRole.STAFF || staff.getRole() == User.UserRole.COMPANY) {
-            companyRepository.findByEmployeesUserId(staffId).ifPresent(company -> {
-                List<DispatchRequest> companyDispatches = dispatchRequestRepository.findByCompanyId(company.getId());
-                // 중복 제거 후 합치기
-                companyDispatches.stream()
-                        .filter(d -> myDispatches.stream().noneMatch(m -> m.getId().equals(d.getId())))
-                        .forEach(myDispatches::add);
-            });
+            List<DispatchRequest> additionalDispatches;
+            if (staff.getOrgRole() == User.OrgRole.SUB && staff.getTeam() != null) {
+                additionalDispatches = dispatchRequestRepository.findByTeamId(staff.getTeam().getId());
+            } else {
+                additionalDispatches = companyRepository.findByEmployeesUserId(staffId)
+                        .map(company -> dispatchRequestRepository.findByCompanyId(company.getId()))
+                        .orElse(List.of());
+            }
+            // 중복 제거 후 합치기
+            additionalDispatches.stream()
+                    .filter(d -> myDispatches.stream().noneMatch(m -> m.getId().equals(d.getId())))
+                    .forEach(myDispatches::add);
         }
 
         return myDispatches.stream()
@@ -895,18 +900,29 @@ public class DispatchService {
 
     /**
      * 설치 협력사 완료 배차 목록
+     * MASTER: 회사 전체, SUB: 소속 팀만
      */
     @Transactional(readOnly = true)
     public List<WorkReportResponse> getCompanyCompletedDispatches(Long userId) {
-        // 사용자의 소속 회사 찾기
-        Company company = companyRepository.findByEmployeesUserId(userId)
-                .orElseThrow(() -> CustomException.notFound("소속 회사를 찾을 수 없습니다"));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
 
-        return dispatchRequestRepository.findByCompanyId(company.getId()).stream()
+        List<DispatchRequest> dispatches;
+
+        if (user.getOrgRole() == User.OrgRole.SUB && user.getTeam() != null) {
+            // SUB 계정: 소속 팀의 배차만
+            dispatches = dispatchRequestRepository.findByTeamId(user.getTeam().getId());
+        } else {
+            // MASTER 또는 팀 미배정: 회사 전체
+            Company company = companyRepository.findByEmployeesUserId(userId)
+                    .orElseThrow(() -> CustomException.notFound("소속 회사를 찾을 수 없습니다"));
+            dispatches = dispatchRequestRepository.findByCompanyId(company.getId());
+        }
+
+        return dispatches.stream()
                 .map(d -> {
                     DispatchMatch match = dispatchMatchRepository.findByRequest(d).orElse(null);
                     if (match == null) return null;
-                    // 서명 대기(COMPLETED) 또는 서명 완료(SIGNED) 상태만 포함
                     if (match.getStatus() != DispatchMatch.MatchStatus.COMPLETED &&
                         match.getStatus() != DispatchMatch.MatchStatus.SIGNED) return null;
                     return WorkReportResponse.from(d, match);
@@ -955,7 +971,10 @@ public class DispatchService {
                 .orElseThrow(() -> CustomException.notFound("배차를 찾을 수 없습니다"));
 
         // 권한 확인 (직원 본인 또는 관리자)
-        if (!dispatch.getRequester().getId().equals(userId)) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+        boolean isAdmin = user.getRole() == User.UserRole.ADMIN;
+        if (!isAdmin && !dispatch.getRequester().getId().equals(userId)) {
             throw CustomException.forbidden("배차를 취소할 권한이 없습니다");
         }
 

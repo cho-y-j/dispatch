@@ -12,7 +12,7 @@ function loadKakaoMapsSDK(): Promise<void> {
 
   kakaoLoadPromise = new Promise((resolve, reject) => {
     if (!KAKAO_JS_KEY) {
-      console.error('VITE_KAKAO_JS_KEY 환경변수가 설정되지 않았습니다.');
+      console.warn('VITE_KAKAO_JS_KEY 환경변수가 설정되지 않았습니다.');
       reject(new Error('Kakao JS Key not found'));
       return;
     }

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { FileCheck, Upload, CheckCircle, XCircle, Clock, AlertCircle, ExternalLink, Edit3, Truck, User } from 'lucide-react';
 import {
   getVerificationSummary, getVerificationHistory, uploadDocument, submitVerification,
-  getGroupEquipments, getMyEquipments, uploadEquipmentDocument,
+  uploadDriverDocument, getGroupEquipments, getMyEquipments, uploadEquipmentDocument,
 } from '../../api/driver';
 import { useAuthStore } from '../../store/authStore';
 import {
@@ -10,7 +10,7 @@ import {
   Equipment, EquipmentVerificationGroup, VerificationTypeStatus,
 } from '../../types';
 
-const DRIVER_DOCS = [
+const SKY_DRIVER_DOCS = [
   { type: VerificationType.LICENSE, name: '운전면허' },
   { type: VerificationType.BUSINESS, name: '사업자등록증' },
   { type: VerificationType.CARGO, name: '화물운송자격' },
@@ -18,11 +18,19 @@ const DRIVER_DOCS = [
   { type: VerificationType.HEALTH_CHECK, name: '건강검진' },
 ];
 
-const EQUIPMENT_DOCS = [
+const RENTAL_DRIVER_DOCS = [
+  { type: VerificationType.BUSINESS, name: '사업자등록증' },
+];
+
+const SKY_EQUIPMENT_DOCS = [
   { type: VerificationType.EQUIPMENT_REGISTRATION, name: '자동차등록증' },
   { type: VerificationType.EQUIPMENT_INSURANCE, name: '보험증서' },
   { type: VerificationType.EQUIPMENT_NDT, name: '비파괴검사' },
   { type: VerificationType.EQUIPMENT_SAFETY, name: '안전점검' },
+];
+
+const RENTAL_EQUIPMENT_DOCS = [
+  { type: VerificationType.EQUIPMENT_INSURANCE, name: '보험증서' },
 ];
 
 const TYPE_LABELS: Record<string, string> = {
@@ -56,11 +64,31 @@ const FIELD_LABELS: Record<string, string> = {
   insuranceNumber: '보험번호',
   expiryDate: '만료일',
   issueDate: '발급일',
+  completionNumber: '이수번호',
+  completionDate: '이수일',
+  checkDate: '검진일',
+  inspectionDate: '검사일/점검일',
+};
+
+// 서류 타입별 수동 입력 기본 필드
+const DEFAULT_FIELDS: Record<string, Record<string, string>> = {
+  LICENSE: { licenseNumber: '', name: '', expiryDate: '' },
+  BUSINESS: { businessNumber: '', name: '' },
+  CARGO: { lcnsNo: '', name: '', expiryDate: '' },
+  KOSHA: { name: '', completionDate: '' },
+  HEALTH_CHECK: { name: '', checkDate: '' },
+  EQUIPMENT_REGISTRATION: { vehicleNumber: '', registrationNumber: '' },
+  EQUIPMENT_INSURANCE: { insuranceNumber: '', expiryDate: '' },
+  EQUIPMENT_NDT: { inspectionDate: '', expiryDate: '' },
+  EQUIPMENT_SAFETY: { inspectionDate: '', expiryDate: '' },
 };
 
 export default function DriverDocumentsPage() {
   const user = useAuthStore(s => s.user);
   const isMaster = user?.orgRole === 'MASTER';
+  const isRental = user?.accountType === 'RENTAL';
+  const DRIVER_DOCS = isRental ? RENTAL_DRIVER_DOCS : SKY_DRIVER_DOCS;
+  const EQUIPMENT_DOCS = isRental ? RENTAL_EQUIPMENT_DOCS : SKY_EQUIPMENT_DOCS;
 
   const [summary, setSummary] = useState<DriverVerificationSummary | null>(null);
   const [history, setHistory] = useState<DriverVerificationHistory[]>([]);
@@ -144,7 +172,12 @@ export default function DriverDocumentsPage() {
             }
           });
         }
-        setExtractedFields(fields);
+        // OCR 필드가 비어있으면 기본 수동 입력 필드 표시
+        if (Object.keys(fields).length === 0 && DEFAULT_FIELDS[uploadModal.type]) {
+          setExtractedFields({ ...DEFAULT_FIELDS[uploadModal.type] });
+        } else {
+          setExtractedFields(fields);
+        }
 
         if (data.maskedImageBase64) {
           const base64 = data.maskedImageBase64;
@@ -152,9 +185,16 @@ export default function DriverDocumentsPage() {
         }
       } else {
         setFileKey(res.data?.fileKey || null);
+        // API 실패해도 기본 필드 표시
+        if (DEFAULT_FIELDS[uploadModal.type]) {
+          setExtractedFields({ ...DEFAULT_FIELDS[uploadModal.type] });
+        }
       }
     } catch (error) {
-      console.error('OCR extraction failed:', error);
+      // OCR 완전 실패 시에도 기본 필드 표시
+      if (DEFAULT_FIELDS[uploadModal.type]) {
+        setExtractedFields({ ...DEFAULT_FIELDS[uploadModal.type] });
+      }
     } finally {
       setExtracting(false);
     }
@@ -188,13 +228,24 @@ export default function DriverDocumentsPage() {
     if (!uploadModal) return;
     setSubmitting(true);
     try {
-      const submitData: Record<string, unknown> = {
-        fileKey: fileKey,
-        fields: extractedFields,
-      };
-      const res = await submitVerification(uploadModal.type, submitData);
+      let res;
+      if (fileKey) {
+        // 정상 경로: OCR 추출 성공 → fileKey + fields로 제출
+        const submitData: Record<string, unknown> = {
+          fileKey: fileKey,
+          fields: extractedFields,
+        };
+        res = await submitVerification(uploadModal.type, submitData);
+      } else if (selectedFile) {
+        // fallback: OCR 실패 → 파일 직접 업로드
+        res = await uploadDriverDocument(uploadModal.type, selectedFile);
+      } else {
+        alert('파일을 선택해주세요.');
+        setSubmitting(false);
+        return;
+      }
       if (res.success) {
-        alert('서류가 제출되었습니다. 검증 결과를 기다려주세요.');
+        alert('서류가 제출되었습니다. 관리자 검토를 기다려주세요.');
         resetModal();
         fetchData();
       } else {
@@ -432,16 +483,9 @@ export default function DriverDocumentsPage() {
                       </div>
                     )}
 
-                    {Object.keys(extractedFields).length === 0 && !extracting && (
-                      <div className="text-center py-2">
-                        <p className="text-sm text-gray-500">파일이 업로드되었습니다.</p>
-                        <p className="text-xs text-gray-400 mt-1">자동 추출 정보가 없으면 관리자가 수동 확인합니다.</p>
-                      </div>
-                    )}
-
                     <button
                       onClick={handleSubmit}
-                      disabled={submitting || (!fileKey && Object.keys(extractedFields).length === 0)}
+                      disabled={submitting || (!fileKey && !selectedFile)}
                       className="w-full py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
                     >
                       {submitting ? '제출 중...' : '서류 제출'}

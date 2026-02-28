@@ -82,13 +82,14 @@ class ApiService {
     required String name,
     required String phone,
     String role = 'DRIVER',
+    String? accountType,
     bool termsConsent = false,
     bool privacyConsent = false,
     bool locationConsent = false,
     bool thirdPartyConsent = false,
     bool marketingConsent = false,
   }) {
-    return _dio.post('/auth/register', data: {
+    final data = {
       'email': email,
       'password': password,
       'name': name,
@@ -99,7 +100,11 @@ class ApiService {
       'locationConsent': locationConsent,
       'thirdPartyConsent': thirdPartyConsent,
       'marketingConsent': marketingConsent,
-    });
+    };
+    if (accountType != null) {
+      data['accountType'] = accountType;
+    }
+    return _dio.post('/auth/register', data: data);
   }
 
   // 설치 협력사 등록
@@ -263,6 +268,13 @@ class ApiService {
 
   Future<Response> acceptDispatch(int id) {
     return _dio.post('/dispatches/$id/accept');
+  }
+
+  Future<Response> acceptDispatchAsSupplier(int id, {required int equipmentId, required int executorId}) {
+    return _dio.post('/dispatches/$id/accept-as-supplier', data: {
+      'equipmentId': equipmentId,
+      'executorId': executorId,
+    });
   }
 
   Future<Response> rejectPreferredDispatch(int id) {
@@ -967,5 +979,100 @@ class ApiService {
 
   Future<Response> deleteWorkPhoto(int dispatchId, String photoUrl) {
     return _dio.delete('/dispatches/$dispatchId/photos', queryParameters: {'photoUrl': photoUrl});
+  }
+
+  // ========== MASTER 팀원 계정 관리 ==========
+
+  // MASTER 팀원 계정 생성
+  Future<Response> createTeamMemberAccount({
+    required String name,
+    required String phone,
+    String? password,
+  }) {
+    return _dio.post('/drivers/my-team/create', data: {
+      'name': name,
+      'phone': phone,
+      if (password != null && password.isNotEmpty) 'password': password,
+    });
+  }
+
+  // 기존 계정을 팀에 추가
+  Future<Response> addTeamMemberByPhone(String phone) {
+    return _dio.post('/drivers/my-team/add', data: {'phone': phone});
+  }
+
+  // 팀원 제거
+  Future<Response> removeTeamMemberFromGroup(int userId) {
+    return _dio.delete('/drivers/my-team/$userId');
+  }
+
+  // MASTER 팀원 서류 대리 업로드
+  Future<Response> uploadTeamMemberDocument(int userId, String type, String filePath) {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromFileSync(filePath),
+    });
+    return _dio.post('/drivers/my-team/$userId/documents/$type', data: formData);
+  }
+
+  // MASTER 장비 서류 업로드
+  Future<Response> uploadEquipmentDocumentAsMaster(int equipmentId, String type, String filePath) {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromFileSync(filePath),
+    });
+    return _dio.post('/drivers/equipment/$equipmentId/documents/$type', data: formData);
+  }
+
+  // 장비 서류 업로드 (본인)
+  Future<Response> uploadEquipmentDocument(int equipmentId, String type, String filePath) {
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromFileSync(filePath),
+    });
+    return _dio.post('/drivers/verifications/equipment/$equipmentId/$type', data: formData);
+  }
+
+  // ========== MASTER 장비 배정 ==========
+
+  // 조직 장비 목록 (배정 정보 포함)
+  Future<Response> getGroupEquipments() {
+    return _dio.get('/equipments/group');
+  }
+
+  // 장비에 장비 공급사 배정
+  Future<Response> assignDriverToEquipment(int equipmentId, int driverId) {
+    return _dio.put('/equipments/$equipmentId/assign-driver', data: {
+      'driverId': driverId,
+    });
+  }
+
+  // 장비 배정 해제
+  Future<Response> unassignDriverFromEquipment(int equipmentId) {
+    return _dio.delete('/equipments/$equipmentId/assign-driver');
+  }
+
+  // ========== 장비 회수 ==========
+
+  // 장비 회수 (고소작업대 전용)
+  Future<Response> retrieveEquipment(int dispatchId) {
+    return _dio.post('/dispatches/$dispatchId/retrieve');
+  }
+
+  // ========== 계정 찾기 / 비밀번호 재설정 ==========
+
+  // 아이디 찾기 (전화번호로)
+  Future<Response> findId(String phone) {
+    return _dio.post('/auth/find-id', data: {'phone': phone});
+  }
+
+  // 비밀번호 재설정 요청
+  Future<Response> forgotPassword(String email) {
+    return _dio.post('/auth/forgot-password', data: {'email': email});
+  }
+
+  // 비밀번호 재설정
+  Future<Response> resetPassword(String token, String newPassword) {
+    return _dio.post('/auth/reset-password', data: {
+      'token': token,
+      'newPassword': newPassword,
+    });
   }
 }

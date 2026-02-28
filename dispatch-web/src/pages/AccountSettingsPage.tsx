@@ -17,6 +17,7 @@ export default function AccountSettingsPage() {
   const [phone, setPhone] = useState(
     user?.phone && !user.phone.startsWith('tmp_') ? user.phone : ''
   );
+  const [memberCode, setMemberCode] = useState(user?.memberCode || '');
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileMsg, setProfileMsg] = useState('');
 
@@ -55,12 +56,12 @@ export default function AccountSettingsPage() {
     setProfileLoading(true);
     setProfileMsg('');
     try {
-      const res = await updateProfile(name, phone);
+      const res = await updateProfile(name, phone, memberCode);
       if (res.success) {
         setProfileMsg('저장되었습니다.');
         // authStore의 user 정보 갱신
         useAuthStore.setState(state => ({
-          user: state.user ? { ...state.user, name, phone: phone.replaceAll('-', '') } : null,
+          user: state.user ? { ...state.user, name, phone: phone.replaceAll('-', ''), memberCode: memberCode || undefined } : null,
         }));
       }
     } catch (err: unknown) {
@@ -123,6 +124,14 @@ export default function AccountSettingsPage() {
             <input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
               className={inputClass} placeholder="전화번호" />
           </div>
+          {isCompanyUser && (
+            <div>
+              <label className={labelClass}>팀원 코드</label>
+              <input type="text" value={memberCode} onChange={e => setMemberCode(e.target.value)}
+                className={inputClass} placeholder="팀원 코드 (예: M001)" />
+              <p className="text-xs text-gray-400 mt-1">팀 관리 및 검색에 사용되는 코드입니다.</p>
+            </div>
+          )}
         </div>
 
         {profileMsg && (

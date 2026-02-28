@@ -294,11 +294,11 @@ export default function DriverMyDispatchesPage() {
                 <div className="p-4 cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : dispatch.id)}>
                   <div className="flex items-start justify-between">
                     <div className="flex-1 min-w-0">
-                      {/* 상단: ADT캡스/뱃지 + 등록일 오른쪽 */}
+                      {/* 상단: 배차/뱃지 + 등록일 오른쪽 */}
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           {dispatch.headOfficeName?.includes('SK') && (
-                            <span className="text-blue-600 text-xs font-bold">ADT캡스</span>
+                            <span className="text-blue-600 text-xs font-bold">배차</span>
                           )}
                           <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.label}</span>
                           <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">

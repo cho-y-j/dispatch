@@ -112,6 +112,31 @@ class DispatchProvider with ChangeNotifier {
     return false;
   }
 
+  Future<bool> acceptDispatchAsSupplier(int id, {required int equipmentId, required int executorId}) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.acceptDispatchAsSupplier(id, equipmentId: equipmentId, executorId: executorId);
+
+      if (response.data['success']) {
+        _currentDispatch = Dispatch.fromJson(response.data['data']);
+        await loadAvailableDispatches();
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = response.data['message'];
+      }
+    } catch (e) {
+      _error = _extractError(e, '배차 수락에 실패했습니다');
+    }
+
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
   Future<bool> rejectPreferredDispatch(int id) async {
     _isLoading = true;
     notifyListeners();
@@ -287,6 +312,29 @@ class DispatchProvider with ChangeNotifier {
     } catch (e) {
       _error = _extractError(e, '작업 내용 수정에 실패했습니다');
       debugPrint('[DispatchProvider] updateWorkDetails 에러: $e');
+    }
+
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
+  Future<bool> retrieveEquipment(int id) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.retrieveEquipment(id);
+      if (response.data['success']) {
+        _currentDispatch = Dispatch.fromJson(response.data['data']);
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = response.data['message'];
+      }
+    } catch (e) {
+      _error = _extractError(e, '장비 회수에 실패했습니다');
     }
 
     _isLoading = false;

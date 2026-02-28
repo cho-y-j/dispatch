@@ -119,7 +119,7 @@ export default function DispatchesPage() {
   }, [isAdminLike]);
 
   // 어드민 폴링 (30초)
-  const { toast: pollingToast, overdueToast } = useDispatchPolling({
+  const { toast: pollingToast, overdueToast, dismissOverdue } = useDispatchPolling({
     enabled: isAdminLike,
     intervalMs: 30000,
     onUpdate: fetchDispatches,
@@ -130,14 +130,14 @@ export default function DispatchesPage() {
     ? dispatches.filter(d => d.staff?.id === user?.id)
     : dispatches;
 
-  // Split dispatches: active (현재~미래, 진행중, 서명확인) vs past (완료/취소/기간 경과)
+  // Split dispatches: active (현재~미래, 진행중, 서명확인, OPEN미처리) vs past (완료/취소/기간 경과)
   const isSignConfirm = (d: Dispatch) => d.match?.status === MatchStatus.COMPLETED && !d.match?.companyConfirmed;
   const activeDispatches = scopedDispatches.filter(
     (d) =>
       isSignConfirm(d) || (
-        d.workDate >= today &&
         d.status !== DispatchStatus.COMPLETED &&
-        d.status !== DispatchStatus.CANCELLED
+        d.status !== DispatchStatus.CANCELLED &&
+        (d.workDate >= today || d.status === DispatchStatus.OPEN)
       )
   );
   const pastDispatches = scopedDispatches.filter(
@@ -145,7 +145,7 @@ export default function DispatchesPage() {
       !isSignConfirm(d) && (
         d.status === DispatchStatus.COMPLETED ||
         d.status === DispatchStatus.CANCELLED ||
-        d.workDate < today
+        (d.workDate < today && d.status !== DispatchStatus.OPEN)
       )
   );
 
@@ -298,8 +298,9 @@ export default function DispatchesPage() {
         setShowModal(false);
         fetchDispatches();
       }
-    } catch (error) {
-      console.error('Failed to create dispatch:', error);
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || '배차 등록에 실패했습니다.';
+      alert(msg);
     }
   };
 
@@ -364,8 +365,9 @@ export default function DispatchesPage() {
       )}
       {/* 미처리 경고 toast */}
       {overdueToast && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium">
+        <div onClick={dismissOverdue} className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium cursor-pointer flex items-center gap-2">
           {overdueToast}
+          <X size={14} className="opacity-70" />
         </div>
       )}
 
@@ -845,7 +847,7 @@ function DispatchCard({
             </span>
           )}
           {dispatch.headOfficeName?.includes('SK') && (
-            <span className="text-blue-600 text-xs font-bold">ADT캡스</span>
+            <span className="text-blue-600 text-xs font-bold">배차</span>
           )}
           {dispatch.companyName && (
             <span className="font-semibold text-sm text-gray-900">{dispatch.companyName}</span>

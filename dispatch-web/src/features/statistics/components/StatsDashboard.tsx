@@ -42,6 +42,8 @@ import {
   exportCompaniesToCSV,
   exportScopedDriversToCSV,
   exportDashboardToCSV,
+  exportCompanyOverviewToCSV,
+  exportCompanySettlementToCSV,
 } from '../utils/exportUtils';
 import { useStatsFilter, useFilteredData } from '../hooks/useStatsFilter';
 
@@ -81,6 +83,7 @@ import {
 import {
   getMyCompanyStatistics,
   getMyScopedDriverStatistics,
+  getMyDriverSettlementStats,
   CompanyStatistics as ApiCompanyStatistics,
   ScopedDriverStatistics,
 } from '../../../api/statistics';
@@ -132,20 +135,34 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
   const { openModal: openWorkConfirmation } = useWorkConfirmationStore();
 
   // 리포트 다운로드 핸들러
-  const handleExport = () => {
+  const [exporting, setExporting] = useState(false);
+  const handleExport = async () => {
     if (isAdmin) {
       if (activeTab === 'overview' && dashboardStats) {
         exportDashboardToCSV(dashboardStats);
-      } else if (activeTab === 'drivers' && driverStats.length > 0) {
-        exportDriversToCSV(driverStats);
       } else if (activeTab === 'companies' && companyStats.length > 0) {
         exportCompaniesToCSV(companyStats);
       } else {
         alert('내보낼 데이터가 없습니다.');
       }
     } else {
-      if (activeTab === 'drivers' && scopedDriverStats.length > 0) {
-        exportScopedDriversToCSV(scopedDriverStats);
+      // Company 사용자
+      if (activeTab === 'overview' && companyOwnStats) {
+        // overview: 회사 기본 통계 + 정산 데이터 함께 내보내기
+        setExporting(true);
+        try {
+          const now = new Date();
+          const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+          const startDate = firstDay.toISOString().split('T')[0];
+          const endDate = now.toISOString().split('T')[0];
+          const drivers = await getMyDriverSettlementStats({ startDate, endDate });
+          exportCompanySettlementToCSV(companyOwnStats, drivers, startDate, endDate);
+        } catch {
+          // 정산 데이터 없으면 기본 통계만
+          exportCompanyOverviewToCSV(companyOwnStats);
+        } finally {
+          setExporting(false);
+        }
       } else {
         alert('내보낼 데이터가 없습니다.');
       }
@@ -413,15 +430,23 @@ export function StatsDashboard({ userType, companyId, driverId }: StatsDashboard
             {isAdmin ? '시스템 전반의 통계 및 현황' : '배차 현황 및 통계'}
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleExport}
-            className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-          >
-            <Download className="w-4 h-4" />
-            <span>CSV 다운로드</span>
-          </button>
-        </div>
+        {/* settlement 탭, admin drivers 탭은 자체 CSV 버튼 있으므로 상단 버튼 숨김 */}
+        {activeTab !== 'settlement' && !(activeTab === 'drivers' && isAdmin) && (
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleExport}
+              disabled={exporting}
+              className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50"
+            >
+              {exporting ? (
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              <span>{exporting ? '내보내는 중...' : 'CSV 다운로드'}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 탭 네비게이션 */}

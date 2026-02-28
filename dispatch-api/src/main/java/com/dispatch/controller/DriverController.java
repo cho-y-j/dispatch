@@ -201,6 +201,22 @@ public class DriverController {
         return ResponseEntity.ok(ApiResponse.success("검증이 완료되었습니다", response));
     }
 
+    @PostMapping(value = "/verifications/upload/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('DRIVER')")
+    @Operation(summary = "서류 직접 업로드", description = "OCR 없이 서류를 직접 업로드합니다 (관리자 검토 대기)")
+    public ResponseEntity<ApiResponse<DriverVerificationResponse>> uploadMyDocument(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable String type,
+            @RequestParam("file") MultipartFile file) {
+
+        Driver driver = driverRepository.findByUserId(userDetails.getUserId())
+                .orElseThrow(() -> CustomException.notFound("장비 공급사 정보를 찾을 수 없습니다"));
+
+        DriverVerificationResponse response = verifyService.uploadDocumentForDriver(
+                driver.getId(), type, file, userDetails.getUserId());
+        return ResponseEntity.ok(ApiResponse.success("서류가 업로드되었습니다", response));
+    }
+
     @PostMapping(value = "/verifications/equipment/{equipmentId}/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('DRIVER')")
     @Operation(summary = "장비 서류 업로드 (본인)", description = "소속 장비의 서류를 업로드합니다")

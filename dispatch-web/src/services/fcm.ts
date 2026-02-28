@@ -28,7 +28,7 @@ class FcmService {
       this.initialized = true;
       console.log('FCM service initialized');
     } catch (error) {
-      console.error('FCM initialization error:', error);
+      // Firebase 미설정 환경에서는 조용히 무시
     }
   }
 
@@ -39,7 +39,7 @@ class FcmService {
       console.log('Notification permission:', permission);
       return permission === 'granted';
     } catch (error) {
-      console.error('Permission request error:', error);
+      // 알림 권한 거부 - 정상 동작
       return false;
     }
   }
@@ -56,7 +56,7 @@ class FcmService {
       this.token = await getFcmToken();
       return this.token;
     } catch (error) {
-      console.error('Get token error:', error);
+      // FCM 토큰 미발급 - Firebase 미설정 환경
       return null;
     }
   }
@@ -76,7 +76,7 @@ class FcmService {
       });
       console.log('FCM token registered to server');
     } catch (error) {
-      console.error('Token registration error:', error);
+      // 토큰 등록 실패 - 조용히 무시
     }
   }
 
@@ -90,7 +90,7 @@ class FcmService {
       });
       console.log('FCM token unregistered from server');
     } catch (error) {
-      console.error('Token unregistration error:', error);
+      // 토큰 삭제 실패 - 조용히 무시
     }
   }
 

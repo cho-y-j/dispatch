@@ -81,7 +81,7 @@ export default function TeamManagementPage() {
     if (memberTab === 'unassigned' && m.teamId) return false;
     if (memberSearch.trim()) {
       const q = memberSearch.toLowerCase();
-      return m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q) || (m.phone || '').includes(q);
+      return m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q) || (m.phone || '').includes(q) || (m.memberCode || '').toLowerCase().includes(q);
     }
     return true;
   });
@@ -348,7 +348,7 @@ export default function TeamManagementPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-3 pb-4">
-            {teams.filter(t => !teamSearch.trim() || t.name.toLowerCase().includes(teamSearch.toLowerCase()) || (t.code && t.code.toLowerCase().includes(teamSearch.toLowerCase()))).map(team => (
+            {teams.filter(t => { if (!teamSearch.trim()) return true; const q = teamSearch.toLowerCase(); return t.name.toLowerCase().includes(q) || (t.code && t.code.toLowerCase().includes(q)) || (t.members || []).some(m => (m.memberCode || '').toLowerCase().includes(q)); }).map(team => (
               <TeamAccordion
                 key={team.id}
                 team={team}
@@ -441,6 +441,17 @@ export default function TeamManagementPage() {
               alert(msg);
             }
           }}
+          onUpdate={async (data) => {
+            try {
+              await teamApi.updateMember(settingsMember.id, data);
+              alert('정보가 수정되었습니다.');
+              setSettingsMember(null);
+              await loadData();
+            } catch (error: unknown) {
+              const msg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message || '정보 수정에 실패했습니다.';
+              alert(msg);
+            }
+          }}
         />
       )}
     </div>
@@ -494,6 +505,9 @@ function MemberItem({
             }`}>
               {member.orgRole === 'MASTER' ? '관리자' : '팀원'}
             </span>
+            {member.memberCode && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 font-mono flex-shrink-0">{member.memberCode}</span>
+            )}
           </div>
           <div className="flex items-center gap-2 mt-0.5">
             <span className={`text-xs px-1.5 py-0.5 rounded truncate ${member.teamId ? 'text-blue-600 bg-blue-50' : 'text-orange-600 bg-orange-50'}`}>
@@ -630,6 +644,9 @@ function TeamAccordion({
                         <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${member.orgRole === 'MASTER' ? 'bg-amber-100 text-amber-700' : 'bg-gray-200 text-gray-500'}`}>
                           {member.orgRole === 'MASTER' ? '관리자' : '팀원'}
                         </span>
+                        {member.memberCode && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 font-mono">{member.memberCode}</span>
+                        )}
                       </div>
                       <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
                         {!member.email.endsWith('@phone.local') && (
@@ -835,18 +852,34 @@ function MemberFormModal({ onClose, onSubmit, teams, preselectedTeamId }: {
 // ===================================================================
 // 팀원 설정 모달 (비밀번호 변경 + 팀 이동 + 계정 탈퇴)
 // ===================================================================
-function MemberSettingsModal({ member, teams, onClose, onWithdraw, onTransfer, onPasswordReset }: {
+function MemberSettingsModal({ member, teams, onClose, onWithdraw, onTransfer, onPasswordReset, onUpdate }: {
   member: MemberWithTeam;
   teams: Team[];
   onClose: () => void;
   onWithdraw: () => void;
   onTransfer: (toTeamId: number) => Promise<void>;
   onPasswordReset: (newPassword: string) => Promise<void>;
+  onUpdate: (data: { name: string; memberCode: string; orgRole: string }) => Promise<void>;
 }) {
-  const [tab, setTab] = useState<'password' | 'transfer' | 'withdraw'>('password');
+  const [tab, setTab] = useState<'edit' | 'password' | 'transfer' | 'withdraw'>('edit');
   const [newPassword, setNewPassword] = useState('');
   const [pwLoading, setPwLoading] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState<number | ''>('');
+  const [editName, setEditName] = useState(member.name);
+  const [editMemberCode, setEditMemberCode] = useState(member.memberCode || '');
+  const [editOrgRole, setEditOrgRole] = useState(member.orgRole || 'SUB');
+  const [editLoading, setEditLoading] = useState(false);
+
+  const handleEditSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editName.trim()) return;
+    setEditLoading(true);
+    try {
+      await onUpdate({ name: editName.trim(), memberCode: editMemberCode.trim(), orgRole: editOrgRole });
+    } finally {
+      setEditLoading(false);
+    }
+  };
 
   const handlePasswordReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -891,6 +924,10 @@ function MemberSettingsModal({ member, teams, onClose, onWithdraw, onTransfer, o
 
         {/* Tabs */}
         <div className="flex gap-1 mb-4 border-b border-gray-200">
+          <button onClick={() => setTab('edit')}
+            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${tab === 'edit' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+            정보 수정
+          </button>
           <button onClick={() => setTab('password')}
             className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${tab === 'password' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
             비밀번호 변경
@@ -906,6 +943,34 @@ function MemberSettingsModal({ member, teams, onClose, onWithdraw, onTransfer, o
         </div>
 
         {/* Tab Content */}
+        {tab === 'edit' && (
+          <form onSubmit={handleEditSave} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">이름</label>
+              <input type="text" required value={editName} onChange={(e) => setEditName(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="이름" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">팀원 코드</label>
+              <input type="text" value={editMemberCode} onChange={(e) => setEditMemberCode(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="팀원 코드 (예: M001)" />
+              <p className="text-xs text-gray-500 mt-1">팀 관리 및 검색에 사용되는 코드입니다.</p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">역할</label>
+              <select value={editOrgRole} onChange={(e) => setEditOrgRole(e.target.value as 'MASTER' | 'SUB')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                <option value="SUB">팀원 (SUB)</option>
+                <option value="MASTER">관리자 (MASTER)</option>
+              </select>
+            </div>
+            <button type="submit" disabled={editLoading || !editName.trim()}
+              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+              {editLoading ? '저장 중...' : '정보 저장'}
+            </button>
+          </form>
+        )}
+
         {tab === 'password' && (
           <form onSubmit={handlePasswordReset} className="space-y-4">
             <div>
@@ -974,9 +1039,9 @@ function ExcelUploadModal({ onClose, teams }: {
   const downloadTemplate = () => {
     // CSV 예시 파일 생성 (xlsx 라이브러리 없이도 동작)
     const BOM = '\uFEFF';
-    const header = '공사팀코드,소속팀,이름,ID(이메일 또는 전화번호),초기비밀번호,역할';
-    const row1 = 'A001,A팀,홍길동,01012345678,11112222,팀원';
-    const row2 = 'B002,B팀,김철수,kim@email.com,11112222,관리자';
+    const header = '공사팀코드,소속팀,팀원코드,이름,ID(이메일 또는 전화번호),초기비밀번호,역할';
+    const row1 = 'A001,A팀,M001,홍길동,="01012345678",11112222,팀원';
+    const row2 = 'B002,B팀,M002,김철수,kim@email.com,11112222,관리자';
     const csv = BOM + [header, row1, row2].join('\n');
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1007,15 +1072,16 @@ function ExcelUploadModal({ onClose, teams }: {
 
         const rows = lines.slice(1); // skip header
         const items: BulkMemberItem[] = rows.map(line => {
-          const cols = line.split(',').map(c => c.trim());
-          const roleStr = (cols[5] || '팀원').trim();
+          const cols = line.split(',').map(c => c.trim().replace(/^="(.*)"$/, '$1'));
+          const roleStr = (cols[6] || '팀원').trim();
           const orgRole: 'MASTER' | 'SUB' = (roleStr === '관리자' || roleStr === 'MASTER') ? 'MASTER' : 'SUB';
           return {
             teamCode: cols[0] || '',
             teamName: cols[1] || '',
-            name: cols[2] || '',
-            identifier: cols[3] || '',
-            password: cols[4] || '11112222',
+            memberCode: cols[2] || '',
+            name: cols[3] || '',
+            identifier: cols[4] || '',
+            password: cols[5] || '11112222',
             orgRole,
           };
         }).filter(item => item.name && item.identifier);
@@ -1043,16 +1109,17 @@ function ExcelUploadModal({ onClose, teams }: {
 
           const rows = json.slice(1); // skip header
           const items: BulkMemberItem[] = rows
-            .filter((r: any[]) => r.length >= 4 && r[2] && r[3])
+            .filter((r: any[]) => r.length >= 5 && r[3] && r[4])
             .map((r: any[]) => {
-              const roleStr = String(r[5] || '팀원').trim();
+              const roleStr = String(r[6] || '팀원').trim();
               const orgRole: 'MASTER' | 'SUB' = (roleStr === '관리자' || roleStr === 'MASTER') ? 'MASTER' : 'SUB';
               return {
                 teamCode: String(r[0] || ''),
                 teamName: String(r[1] || ''),
-                name: String(r[2] || ''),
-                identifier: String(r[3] || ''),
-                password: String(r[4] || '11112222'),
+                memberCode: String(r[2] || ''),
+                name: String(r[3] || ''),
+                identifier: String(r[4] || ''),
+                password: String(r[5] || '11112222'),
                 orgRole,
               };
             });

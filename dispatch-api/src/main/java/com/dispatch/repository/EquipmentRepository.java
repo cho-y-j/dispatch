@@ -16,7 +16,7 @@ public interface EquipmentRepository extends JpaRepository<Equipment, Long> {
     List<Equipment> findByType(Equipment.EquipmentType type);
     List<Equipment> findByDriverGroupAndStatus(DriverGroup driverGroup, Equipment.EquipmentStatus status);
 
-    @Query("SELECT e FROM Equipment e LEFT JOIN FETCH e.assignedDriver WHERE e.driverGroup = :driverGroup")
+    @Query("SELECT e FROM Equipment e LEFT JOIN FETCH e.assignedDriver WHERE e.driverGroup = :driverGroup AND e.status = 'ACTIVE'")
     List<Equipment> findByDriverGroupWithAssignedDriver(@Param("driverGroup") DriverGroup driverGroup);
 
     List<Equipment> findByAssignedDriverId(Long userId);

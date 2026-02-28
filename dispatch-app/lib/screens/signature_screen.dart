@@ -137,7 +137,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
     final Uint8List? signatureData = await _driverSignatureController.toPngBytes();
     if (signatureData == null) return;
 
-    final base64Signature = base64Encode(signatureData);
+    final base64Signature = 'data:image/png;base64,${base64Encode(signatureData)}';
 
     final provider = context.read<DispatchProvider>();
     final success = await provider.signByDriver(

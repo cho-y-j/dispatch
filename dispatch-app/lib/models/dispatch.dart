@@ -167,6 +167,7 @@ class MatchInfo {
   final String? workNotes;
   final String? workReportUrl;
   final List<String> workPhotos;
+  final bool? companyConfirmed;
 
   MatchInfo({
     required this.id,
@@ -183,6 +184,7 @@ class MatchInfo {
     this.workNotes,
     this.workReportUrl,
     this.workPhotos = const [],
+    this.companyConfirmed,
   });
 
   factory MatchInfo.fromJson(Map<String, dynamic> json) {
@@ -206,6 +208,7 @@ class MatchInfo {
       workPhotos: json['workPhotos'] != null
           ? List<String>.from(json['workPhotos'])
           : [],
+      companyConfirmed: json['companyConfirmed'],
     );
   }
 }

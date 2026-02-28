@@ -35,6 +35,7 @@ import {
 } from '../../../api/statistics';
 import { CompletionRateBar } from './StatsCard';
 import { WarningBadge } from './StatsTable';
+import { DriverGradeLabels } from '../../../types';
 
 interface SettlementTabProps {
   userType: 'ADMIN' | 'COMPANY';
@@ -173,39 +174,66 @@ export function SettlementTab({ userType }: SettlementTabProps) {
 
   // CSV 내보내기
   const handleExport = () => {
-    if (filteredAndSortedDrivers.length === 0) {
+    if (filteredAndSortedDrivers.length === 0 && !summary) {
       alert('내보낼 데이터가 없습니다.');
       return;
     }
 
-    const headers = isAdmin
-      ? ['장비 공급사명', '연락처', '등급', '배차건수', '완료', '취소', '완료율', '정산금액', '평점', '경고']
-      : ['장비 공급사명', '연락처', '등급', '배차건수', '완료', '취소', '완료율', '정산금액', '평점'];
+    // Section 1: 정산 요약
+    let csvContent = `=== 정산 요약 (${filters.startDate} ~ ${filters.endDate}) ===\n`;
+    if (summary) {
+      csvContent += [
+        '항목,값',
+        `총 배차,${summary.totalDispatches}`,
+        `완료,${summary.completedDispatches}`,
+        `취소,${summary.cancelledDispatches}`,
+        `진행중,${summary.inProgressDispatches}`,
+        `완료율(%),${summary.completionRate}`,
+        `총 정산금액,${summary.totalAmount}`,
+        `활동 장비 공급사,${summary.uniqueDriverCount}`,
+        isAdmin ? `이용 설치 협력사,${summary.uniqueCompanyCount}` : null,
+      ].filter(Boolean).join('\n');
+    }
 
-    const rows = filteredAndSortedDrivers.map((d) => {
-      const base = [
-        d.driverName,
-        d.phone,
-        d.grade,
-        d.dispatchCount,
-        d.completedCount,
-        d.cancelledCount,
-        `${d.completionRate}%`,
-        d.totalPayout,
-        d.globalAverageRating?.toFixed(1) || '-',
-      ];
-      if (isAdmin) {
-        base.push(String(d.globalWarningCount || 0));
-      }
-      return base;
-    });
+    // Section 2: 장비 공급사별 상세
+    if (filteredAndSortedDrivers.length > 0) {
+      csvContent += '\n\n=== 장비 공급사별 정산 상세 ===\n';
+      const headers = isAdmin
+        ? '장비 공급사명,연락처,등급,배차건수,완료,취소,완료율(%),정산금액,평점,평가수,경고'
+        : '장비 공급사명,연락처,등급,배차건수,완료,취소,완료율(%),정산금액,평점,평가수';
 
-    const csv = [headers, ...rows].map((row) => row.join(',')).join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+      csvContent += headers + '\n';
+      filteredAndSortedDrivers.forEach((d) => {
+        const phone = d.phone ? `="${d.phone}"` : '';
+        const grade = DriverGradeLabels[d.grade as keyof typeof DriverGradeLabels] || d.grade;
+        const row = [
+          d.driverName, phone, grade, d.dispatchCount, d.completedCount,
+          d.cancelledCount, d.completionRate, d.totalPayout,
+          d.globalAverageRating?.toFixed(1) || '-',
+          d.globalTotalRatings || 0,
+        ];
+        if (isAdmin) {
+          row.push(d.globalWarningCount || 0);
+        }
+        csvContent += row.join(',') + '\n';
+      });
+
+      // 합계 행
+      const totalDispatches = filteredAndSortedDrivers.reduce((s, d) => s + d.dispatchCount, 0);
+      const totalCompleted = filteredAndSortedDrivers.reduce((s, d) => s + d.completedCount, 0);
+      const totalCancelled = filteredAndSortedDrivers.reduce((s, d) => s + d.cancelledCount, 0);
+      const totalPayout = filteredAndSortedDrivers.reduce((s, d) => s + d.totalPayout, 0);
+      const totalRate = totalDispatches > 0 ? ((totalCompleted / totalDispatches) * 100).toFixed(1) : '0';
+      const sumRow = [`합계 (${filteredAndSortedDrivers.length}명)`, '', '', totalDispatches, totalCompleted, totalCancelled, totalRate, totalPayout, '', ''];
+      if (isAdmin) sumRow.push('');
+      csvContent += sumRow.join(',') + '\n';
+    }
+
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `정산_${filters.startDate}_${filters.endDate}.csv`;
+    a.download = `정산통계_${filters.startDate}_${filters.endDate}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

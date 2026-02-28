@@ -38,7 +38,7 @@ export function useWebSocket() {
 
       cleanupRef.current = unsubscribe;
     } catch (error) {
-      console.error('WebSocket connection failed:', error);
+      if (import.meta.env.DEV) console.warn('WebSocket connection failed:', error);
       setConnected(false);
     }
   }, [isAuthenticated, addNotification, setConnected, updateLocation]);

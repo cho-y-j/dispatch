@@ -6,6 +6,8 @@ class User {
   final UserRole role;
   final UserStatus status;
   final String? profileImageUrl;
+  final String? orgRole;      // 'MASTER' | 'SUB' | null
+  final String? accountType;  // 'SKY' | 'RENTAL' | null
 
   User({
     required this.id,
@@ -15,6 +17,8 @@ class User {
     required this.role,
     required this.status,
     this.profileImageUrl,
+    this.orgRole,
+    this.accountType,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -32,10 +36,16 @@ class User {
         orElse: () => UserStatus.PENDING,
       ),
       profileImageUrl: json['profileImageUrl'],
+      orgRole: json['orgRole'],
+      accountType: json['accountType'],
     );
   }
 
-  User copyWith({String? profileImageUrl}) {
+  User copyWith({
+    String? profileImageUrl,
+    String? orgRole,
+    String? accountType,
+  }) {
     return User(
       id: id,
       email: email,
@@ -44,6 +54,8 @@ class User {
       role: role,
       status: status,
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+      orgRole: orgRole ?? this.orgRole,
+      accountType: accountType ?? this.accountType,
     );
   }
 
@@ -52,6 +64,8 @@ class User {
   bool get isDriver => role == UserRole.DRIVER;
   bool get isCompany => role == UserRole.COMPANY || role == UserRole.HEAD_OFFICE || role == UserRole.STAFF;
   bool get isAdmin => role == UserRole.ADMIN;
+  bool get isMaster => orgRole == 'MASTER';
+  bool get isRental => accountType == 'RENTAL';
 }
 
 enum UserRole { DRIVER, COMPANY, STAFF, ADMIN, HEAD_OFFICE }

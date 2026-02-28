@@ -31,7 +31,8 @@ client.interceptors.response.use(
     const authPaths = ['/auth/login', '/auth/register', '/auth/refresh'];
     const isAuthRequest = authPaths.some(path => originalRequest?.url?.includes(path));
 
-    if (error.response?.status === 401 && !originalRequest._retry && !isAuthRequest) {
+    const status = error.response?.status;
+    if ((status === 401 || status === 403) && !originalRequest._retry && !isAuthRequest) {
       originalRequest._retry = true;
 
       const refreshToken = localStorage.getItem('refreshToken');

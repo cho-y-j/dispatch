@@ -40,7 +40,7 @@ export const useAuthStore = create<AuthState>()(
             });
 
             // FCM 토큰 등록
-            fcmService.registerToken().catch(console.error);
+            fcmService.registerToken().catch(() => {});
 
             return true;
           }
@@ -79,7 +79,7 @@ export const useAuthStore = create<AuthState>()(
 
       logout: () => {
         // FCM 토큰 삭제
-        fcmService.unregisterToken().catch(console.error);
+        fcmService.unregisterToken().catch(() => {});
 
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
@@ -104,7 +104,7 @@ export const useAuthStore = create<AuthState>()(
           try {
             const response = await authApi.getProfile();
             if (response.success && response.data) {
-              set({ user: response.data });
+              set({ user: { ...currentState.user, ...response.data } });
             }
           } catch {
             // 네트워크 오류 등 → persist 상태 유지, 로그아웃 안 함

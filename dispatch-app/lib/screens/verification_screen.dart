@@ -11,9 +11,9 @@ class VerificationScreen extends StatefulWidget {
 
 class _VerificationScreenState extends State<VerificationScreen> {
   static const List<_DocType> _docTypes = [
-    _DocType('LICENSE', '운전면허증', Icons.drive_eta),
+    _DocType('LICENSE', '운전면허', Icons.drive_eta),
     _DocType('BUSINESS', '사업자등록증', Icons.business),
-    _DocType('CARGO', '화물운송자격증', Icons.local_shipping),
+    _DocType('CARGO', '화물운송자격', Icons.local_shipping),
     _DocType('KOSHA', 'KOSHA 이수증', Icons.health_and_safety),
     _DocType('EQUIPMENT_REGISTRATION', '자동차등록증', Icons.directions_car),
   ];

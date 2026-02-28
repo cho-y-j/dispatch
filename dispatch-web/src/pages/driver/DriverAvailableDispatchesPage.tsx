@@ -61,7 +61,13 @@ export default function DriverAvailableDispatchesPage() {
   const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [equipmentFilter, setEquipmentFilter] = useState<string>('ALL');
+  // accountType에 따라 장비 필터 고정
+  const userEquipmentType = currentUser?.accountType === 'SKY'
+    ? EquipmentType.HIGH_LIFT_TRUCK
+    : currentUser?.accountType === 'RENTAL'
+      ? EquipmentType.AERIAL_PLATFORM
+      : null;
+  const [equipmentFilter, setEquipmentFilter] = useState<string>(userEquipmentType || 'ALL');
   const [provinceFilter, setProvinceFilter] = useState<string>('ALL');
   const [districtFilter, setDistrictFilter] = useState<string>('ALL');
   const [showFilters, setShowFilters] = useState(false);
@@ -80,26 +86,31 @@ export default function DriverAvailableDispatchesPage() {
   const fetchDispatches = useCallback(async () => {
     setLoading(true);
     try {
-      const [availRes, historyRes, equipRes] = await Promise.all([
+      // 장비 체크를 독립적으로 실행 (다른 API 실패해도 게이트 판단 가능)
+      const [availRes, historyRes, equipRes] = await Promise.allSettled([
         getAvailableDispatches(),
         getDriverHistory(),
         getMyEquipments(),
       ]);
-      if (availRes.success && availRes.data) {
-        setDispatches(availRes.data);
+      if (availRes.status === 'fulfilled' && availRes.value.success && availRes.value.data) {
+        setDispatches(availRes.value.data);
       }
-      if (historyRes.success && historyRes.data) {
-        const active = (historyRes.data as Dispatch[]).filter(d => {
+      if (historyRes.status === 'fulfilled' && historyRes.value.success && historyRes.value.data) {
+        const active = (historyRes.value.data as Dispatch[]).filter(d => {
           const ms = d.match?.status;
           return ms && ['ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'WORKING', 'COMPLETED'].includes(ms);
         });
         setMyActiveDispatches(active);
       }
-      if (equipRes.success && equipRes.data) {
-        setHasEquipment(Array.isArray(equipRes.data) ? equipRes.data.length > 0 : false);
+      if (equipRes.status === 'fulfilled' && equipRes.value.success) {
+        const eqData = equipRes.value.data;
+        setHasEquipment(Array.isArray(eqData) ? eqData.length > 0 : false);
+      } else {
+        // API 실패 시에도 장비 없음으로 처리하여 게이트 표시
+        setHasEquipment(false);
       }
-    } catch (error) {
-      console.error('Failed to fetch dispatches:', error);
+    } catch {
+      setHasEquipment(false);
     } finally {
       setLoading(false);
     }
@@ -251,6 +262,56 @@ export default function DriverAvailableDispatchesPage() {
     return `${d.getMonth() + 1}/${d.getDate()}(${['일','월','화','수','목','금','토'][d.getDay()]})`;
   };
 
+  // 장비 미등록 시 전체 화면 게이트
+  if (hasEquipment === false) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 px-6">
+        <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mb-6">
+          <Truck size={40} className="text-blue-600" />
+        </div>
+        <h2 className="text-xl font-bold text-gray-900 mb-2">시작하기</h2>
+        <p className="text-sm text-gray-500 text-center mb-8">
+          배차를 수락하려면 먼저 장비를 등록해야 합니다.<br />
+          아래 단계를 완료해 주세요.
+        </p>
+        <div className="w-full max-w-sm space-y-4">
+          <button
+            onClick={() => navigate('/driver/equipment')}
+            className="w-full flex items-center gap-4 p-4 bg-white border-2 border-blue-200 rounded-xl hover:bg-blue-50 transition-colors"
+          >
+            <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center shrink-0">
+              <Truck size={24} className="text-blue-600" />
+            </div>
+            <div className="flex-1 text-left">
+              <p className="text-sm font-bold text-gray-900">1. 내 장비 등록하기</p>
+              <p className="text-xs text-gray-500 mt-0.5">보유 장비 정보를 등록합니다</p>
+            </div>
+            <ChevronRight size={20} className="text-gray-400" />
+          </button>
+          <button
+            onClick={() => navigate('/driver/documents')}
+            className="w-full flex items-center gap-4 p-4 bg-white border-2 border-gray-200 rounded-xl hover:bg-gray-50 transition-colors"
+          >
+            <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center shrink-0">
+              <User size={24} className="text-gray-600" />
+            </div>
+            <div className="flex-1 text-left">
+              <p className="text-sm font-bold text-gray-900">2. 서류 제출하기</p>
+              <p className="text-xs text-gray-500 mt-0.5">운전면허, 자격증 등을 제출합니다</p>
+            </div>
+            <ChevronRight size={20} className="text-gray-400" />
+          </button>
+        </div>
+        <button
+          onClick={fetchDispatches}
+          className="mt-8 text-sm text-blue-600 hover:underline"
+        >
+          등록을 완료했다면 새로고침
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div>
       {/* Header */}
@@ -287,18 +348,27 @@ export default function DriverAvailableDispatchesPage() {
 
         {showFilters && (
           <div className="flex flex-wrap gap-3 pt-3 border-t border-gray-100">
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">장비 타입</label>
-              <select
-                value={equipmentFilter}
-                onChange={(e) => setEquipmentFilter(e.target.value)}
-                className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
-              >
-                <option value="ALL">전체</option>
-                <option value={EquipmentType.AERIAL_PLATFORM}>고소작업대</option>
-                <option value={EquipmentType.HIGH_LIFT_TRUCK}>고소작업차</option>
-              </select>
-            </div>
+            {!userEquipmentType ? (
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">장비 타입</label>
+                <select
+                  value={equipmentFilter}
+                  onChange={(e) => setEquipmentFilter(e.target.value)}
+                  className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
+                >
+                  <option value="ALL">전체</option>
+                  <option value={EquipmentType.AERIAL_PLATFORM}>고소작업대</option>
+                  <option value={EquipmentType.HIGH_LIFT_TRUCK}>고소작업차</option>
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">장비 타입</label>
+                <div className="px-3 py-1.5 bg-gray-100 border border-gray-200 rounded-lg text-sm text-gray-700">
+                  {EQUIPMENT_LABELS[userEquipmentType]}
+                </div>
+              </div>
+            )}
             <div>
               <label className="block text-xs text-gray-500 mb-1">시/도</label>
               <select
@@ -327,24 +397,6 @@ export default function DriverAvailableDispatchesPage() {
         )}
       </div>
 
-      {/* 장비 미등록 안내 */}
-      {hasEquipment === false && (
-        <div className="mb-4 bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-center gap-3">
-          <AlertTriangle size={20} className="text-amber-600 shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-amber-800">장비가 등록되지 않았습니다</p>
-            <p className="text-xs text-amber-600 mt-0.5">배차를 수락하려면 먼저 장비를 등록해야 합니다.</p>
-          </div>
-          <button
-            onClick={() => navigate('/driver/equipment')}
-            className="px-3 py-2 bg-amber-600 text-white text-xs font-medium rounded-lg hover:bg-amber-700 whitespace-nowrap flex items-center gap-1"
-          >
-            <Truck size={14} />
-            장비 등록
-          </button>
-        </div>
-      )}
-
       {/* 내 진행중 배차 */}
       {myActiveDispatches.length > 0 && (
         <div className="mb-6">
@@ -370,7 +422,7 @@ export default function DriverAvailableDispatchesPage() {
                   <div className="flex items-center justify-between mb-1.5">
                     <div className="flex items-center gap-2">
                       {d.headOfficeName?.includes('SK') && (
-                        <span className="text-blue-600 text-[10px] font-bold">ADT캡스</span>
+                        <span className="text-blue-600 text-[10px] font-bold">배차</span>
                       )}
                       <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusInfo.color}`}>{statusInfo.label}</span>
                       <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">
@@ -440,7 +492,7 @@ export default function DriverAvailableDispatchesPage() {
                               <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   {dispatch.headOfficeName?.includes('SK') && (
-                                    <span className="text-blue-600 text-xs font-bold">ADT캡스</span>
+                                    <span className="text-blue-600 text-xs font-bold">배차</span>
                                   )}
                                   {dispatch.isUrgent && <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs font-medium rounded-full">긴급</span>}
                                   <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
@@ -528,7 +580,7 @@ export default function DriverAvailableDispatchesPage() {
                               <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   {dispatch.headOfficeName?.includes('SK') && (
-                                    <span className="text-blue-600 text-xs font-bold">ADT캡스</span>
+                                    <span className="text-blue-600 text-xs font-bold">배차</span>
                                   )}
                                   <span className="px-2 py-0.5 bg-gray-200 text-gray-600 text-xs font-medium rounded-full">접수 종료</span>
                                   <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">

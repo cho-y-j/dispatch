@@ -23,6 +23,7 @@ export interface User {
   status: UserStatus;
   orgRole?: 'MASTER' | 'SUB';
   accountType?: 'SKY' | 'RENTAL';
+  memberCode?: string;
   createdAt: string;
 }
 
@@ -481,6 +482,7 @@ export interface WorkReport {
   // 설치 협력사 정보
   companyId?: number;
   companyName?: string;
+  staffId?: number;
   staffName: string;
   staffPhone: string;
   // 장비 공급사 정보
@@ -612,6 +614,7 @@ export interface TeamMember {
   name: string;
   email: string;
   phone: string;
+  memberCode?: string;
   orgRole: 'MASTER' | 'SUB';
   teamName?: string;
 }
@@ -633,6 +636,7 @@ export interface TeamMemberCreateRequest {
 export interface BulkMemberItem {
   teamCode?: string;
   teamName: string;
+  memberCode?: string;
   name: string;
   identifier: string;
   password: string;
@@ -722,6 +726,7 @@ export interface DriverVerificationSummary {
   driverId: number;
   driverName: string;
   driverEmail: string;
+  accountType?: 'SKY' | 'RENTAL';
   phone?: string;
   driverLicenseNumber?: string;
   businessRegistrationNumber?: string;

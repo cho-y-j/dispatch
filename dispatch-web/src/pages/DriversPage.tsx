@@ -1,8 +1,28 @@
 import { useEffect, useState } from 'react';
-import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade, createDriver, CreateDriverRequest, addEquipmentForDriver, deleteEquipmentForDriver } from '../api/admin';
+import { getAllDrivers, getPendingDrivers, approveDriver, rejectDriver, updateDriverGrade, createDriver, CreateDriverRequest, addEquipmentForDriver, deleteEquipmentForDriver, updateDriverRegions } from '../api/admin';
 import { Driver, VerificationStatus, EquipmentTypeLabels, DriverGrade, DriverGradeLabels } from '../types';
-import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Search, Plus, Copy, Truck, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Check, X, Loader2, FileText, User, Phone, Mail, Star, Award, AlertTriangle, Eye, Search, Plus, Copy, Truck, Trash2, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
 import dayjs from 'dayjs';
+
+const REGION_TREE: Record<string, string[]> = {
+  '서울': ['강남구','강동구','강북구','강서구','관악구','광진구','구로구','금천구','노원구','도봉구','동대문구','동작구','마포구','서대문구','서초구','성동구','성북구','송파구','양천구','영등포구','용산구','은평구','종로구','중구','중랑구'],
+  '경기': ['고양시','과천시','광명시','광주시','구리시','군포시','김포시','남양주시','동두천시','부천시','성남시','수원시','시흥시','안산시','안성시','안양시','양주시','여주시','오산시','용인시','의왕시','의정부시','이천시','파주시','평택시','포천시','하남시','화성시'],
+  '인천': ['계양구','남동구','동구','미추홀구','부평구','서구','연수구','중구','강화군','옹진군'],
+  '부산': ['강서구','금정구','기장군','남구','동구','동래구','부산진구','북구','사상구','사하구','서구','수영구','연제구','영도구','중구','해운대구'],
+  '대구': ['남구','달서구','달성군','동구','북구','서구','수성구','중구'],
+  '대전': ['대덕구','동구','서구','유성구','중구'],
+  '광주': ['광산구','남구','동구','북구','서구'],
+  '울산': ['남구','동구','북구','울주군','중구'],
+  '세종': ['세종시'],
+  '강원': ['강릉시','동해시','삼척시','속초시','원주시','춘천시','태백시','홍천군','횡성군','영월군','평창군','정선군','철원군','화천군','양구군','인제군','고성군','양양군'],
+  '충북': ['청주시','충주시','제천시','보은군','옥천군','영동군','증평군','진천군','괴산군','음성군','단양군'],
+  '충남': ['천안시','공주시','보령시','아산시','서산시','논산시','계룡시','당진시','금산군','부여군','서천군','청양군','홍성군','예산군','태안군'],
+  '전북': ['전주시','군산시','익산시','정읍시','남원시','김제시','완주군','진안군','무주군','장수군','임실군','순창군','고창군','부안군'],
+  '전남': ['목포시','여수시','순천시','나주시','광양시','담양군','곡성군','구례군','고흥군','보성군','화순군','장흥군','강진군','해남군','영암군','무안군','함평군','영광군','장성군','완도군','진도군','신안군'],
+  '경북': ['포항시','경주시','김천시','안동시','구미시','영주시','영천시','상주시','문경시','경산시','군위군','의성군','청송군','영양군','영덕군','청도군','고령군','성주군','칠곡군','예천군','봉화군','울진군','울릉군'],
+  '경남': ['창원시','진주시','통영시','사천시','김해시','밀양시','거제시','양산시','의령군','함안군','창녕군','고성군','남해군','하동군','산청군','함양군','거창군','합천군'],
+  '제주': ['제주시','서귀포시'],
+};
 
 type TabType = 'all' | 'pending';
 
@@ -15,6 +35,8 @@ export default function DriversPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showApproveModal, setShowApproveModal] = useState<Driver | null>(null);
+  const [showRegionModal, setShowRegionModal] = useState<Driver | null>(null);
 
   const fetchDrivers = async () => {
     setLoading(true);
@@ -36,19 +58,39 @@ export default function DriversPage() {
     fetchDrivers();
   }, [activeTab]);
 
-  const handleApprove = async (id: number) => {
-    if (!confirm('이 장비 공급사를 승인하시겠습니까?')) return;
+  const handleApproveClick = (driver: Driver) => {
+    setShowApproveModal(driver);
+  };
 
+  const handleApproveSubmit = async (id: number, regions: string[]) => {
     setProcessingId(id);
     try {
-      const response = await approveDriver(id);
+      const response = await approveDriver(id, regions.length > 0 ? regions : undefined);
       if (response.success) {
         alert('승인이 완료되었습니다.');
+        setShowApproveModal(null);
         fetchDrivers();
       }
     } catch (error) {
       console.error('Failed to approve driver:', error);
       alert('승인 처리에 실패했습니다.');
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleRegionUpdate = async (id: number, regions: string[]) => {
+    setProcessingId(id);
+    try {
+      const response = await updateDriverRegions(id, regions);
+      if (response.success) {
+        alert('지역 설정이 변경되었습니다.');
+        setShowRegionModal(null);
+        fetchDrivers();
+      }
+    } catch (error) {
+      console.error('Failed to update regions:', error);
+      alert('지역 설정 변경에 실패했습니다.');
     } finally {
       setProcessingId(null);
     }
@@ -211,7 +253,7 @@ export default function DriversPage() {
             <PendingDriverCard
               key={driver.id}
               driver={driver}
-              onApprove={() => handleApprove(driver.id)}
+              onApprove={() => handleApproveClick(driver)}
               onReject={() => handleReject(driver.id)}
               processing={processingId === driver.id}
               onRefresh={fetchDrivers}
@@ -224,6 +266,7 @@ export default function DriversPage() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">장비 공급사</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">유형</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">등급</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">평점</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">장비</th>
@@ -238,6 +281,10 @@ export default function DriversPage() {
                   driver={driver}
                   onGradeChange={() => handleGradeChange(driver)}
                   onViewDetail={() => handleViewDetail(driver)}
+                  onRegionChange={() => setShowRegionModal(driver)}
+                  onApprove={() => handleApproveClick(driver)}
+                  onReject={() => handleReject(driver.id)}
+                  processing={processingId === driver.id}
                   onRefresh={fetchDrivers}
                 />
               ))}
@@ -267,6 +314,24 @@ export default function DriversPage() {
         />
       )}
 
+      {showApproveModal && (
+        <ApproveDriverModal
+          driver={showApproveModal}
+          processing={processingId === showApproveModal.id}
+          onClose={() => setShowApproveModal(null)}
+          onSubmit={(regions) => handleApproveSubmit(showApproveModal.id, regions)}
+        />
+      )}
+
+      {showRegionModal && (
+        <RegionSelectModal
+          driver={showRegionModal}
+          processing={processingId === showRegionModal.id}
+          onClose={() => setShowRegionModal(null)}
+          onSubmit={(regions) => handleRegionUpdate(showRegionModal.id, regions)}
+        />
+      )}
+
     </div>
   );
 }
@@ -275,11 +340,19 @@ function DriverRow({
   driver,
   onGradeChange,
   onViewDetail,
+  onRegionChange,
+  onApprove,
+  onReject,
+  processing,
   onRefresh,
 }: {
   driver: Driver;
   onGradeChange: () => void;
   onViewDetail: () => void;
+  onRegionChange: () => void;
+  onApprove: () => void;
+  onReject: () => void;
+  processing: boolean;
   onRefresh: () => void;
 }) {
   const getGradeStyle = (grade?: DriverGrade) => {
@@ -310,6 +383,14 @@ function DriverRow({
             <p className="text-sm text-gray-500">{driver.phone || '-'}</p>
           </div>
         </div>
+      </td>
+      <td className="px-6 py-4 whitespace-nowrap">
+        <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+          driver.accountType === 'SKY' ? 'bg-blue-100 text-blue-800' :
+          driver.accountType === 'RENTAL' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'
+        }`}>
+          {driver.accountType === 'SKY' ? '고소작업차' : driver.accountType === 'RENTAL' ? '고소작업대' : '미설정'}
+        </span>
       </td>
       <td className="px-6 py-4 whitespace-nowrap">
         <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getGradeStyle(driver.grade)}`}>
@@ -359,14 +440,43 @@ function DriverRow({
             <Eye size={16} />
             상세
           </button>
+          {(driver.verificationStatus === VerificationStatus.PENDING || driver.verificationStatus === VerificationStatus.VERIFYING) && (
+            <>
+              <button
+                onClick={(e) => { e.stopPropagation(); onApprove(); }}
+                disabled={processing}
+                className="text-green-600 hover:text-green-900 text-sm font-medium flex items-center gap-1 disabled:opacity-50"
+              >
+                {processing ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
+                승인
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); onReject(); }}
+                disabled={processing}
+                className="text-red-600 hover:text-red-900 text-sm font-medium flex items-center gap-1 disabled:opacity-50"
+              >
+                <X size={16} />
+                거절
+              </button>
+            </>
+          )}
           {driver.verificationStatus === VerificationStatus.VERIFIED && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onGradeChange(); }}
-              className="text-blue-600 hover:text-blue-900 text-sm font-medium flex items-center gap-1"
-            >
-              <Award size={16} />
-              등급 변경
-            </button>
+            <>
+              <button
+                onClick={(e) => { e.stopPropagation(); onGradeChange(); }}
+                className="text-blue-600 hover:text-blue-900 text-sm font-medium flex items-center gap-1"
+              >
+                <Award size={16} />
+                등급
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); onRegionChange(); }}
+                className="text-green-600 hover:text-green-900 text-sm font-medium flex items-center gap-1"
+              >
+                <MapPin size={16} />
+                지역
+              </button>
+            </>
           )}
         </div>
       </td>
@@ -850,43 +960,151 @@ function CreateDriverModal({
   );
 }
 
-// 승인 대기 카드용 장비 관리 (토글 방식)
-function EquipmentManager({ driver, onRefresh }: { driver: Driver; onRefresh: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
+// 장비 추가/수정 모달 (장비공급사 DriverEquipmentPage 동일 UI)
+function AdminEquipmentModal({
+  driverId,
+  onClose,
+  onSuccess,
+}: {
+  driverId: number;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
   const [eqType, setEqType] = useState('AERIAL_PLATFORM');
+  const [vehicleNumber, setVehicleNumber] = useState('');
   const [model, setModel] = useState('');
   const [tonnage, setTonnage] = useState('');
   const [maxHeight, setMaxHeight] = useState('');
-  const [vehicleNumber, setVehicleNumber] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const isAerial = eqType === 'AERIAL_PLATFORM';
 
-  const handleAdd = async () => {
+  const handleSubmit = async () => {
     setLoading(true);
+    setError('');
     try {
-      const res = await addEquipmentForDriver(driver.id, {
+      const payload: Record<string, unknown> = {
         type: eqType,
-        model: model || undefined,
-        tonnage: tonnage || undefined,
-        maxHeight: maxHeight ? parseFloat(maxHeight) : undefined,
         vehicleNumber: vehicleNumber || undefined,
-      });
-      if (res.success) {
-        setAdding(false);
-        setModel(''); setTonnage(''); setMaxHeight(''); setVehicleNumber('');
-        onRefresh();
+        model: model || undefined,
+      };
+      if (isAerial) {
+        payload.maxHeight = maxHeight ? Number(maxHeight) : undefined;
+      } else {
+        payload.tonnage = tonnage || undefined;
       }
-    } catch { alert('장비 추가 실패'); }
-    finally { setLoading(false); }
+      const res = await addEquipmentForDriver(driverId, payload as Parameters<typeof addEquipmentForDriver>[1]);
+      if (res.success) {
+        onSuccess();
+        onClose();
+      } else {
+        setError('장비 추가에 실패했습니다.');
+      }
+    } catch {
+      setError('장비 추가에 실패했습니다.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleDelete = async (eqId: number) => {
+  return (
+    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b">
+          <h2 className="text-lg font-bold text-gray-900">장비 추가</h2>
+          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600"><X size={20} /></button>
+        </div>
+        <div className="p-5 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">장비 유형 *</label>
+            <select value={eqType} onChange={e => setEqType(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="AERIAL_PLATFORM">고소작업대</option>
+              <option value="HIGH_LIFT_TRUCK">고소작업차</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{isAerial ? '관리 번호' : '차량 번호'}</label>
+            <input type="text" value={vehicleNumber} onChange={e => setVehicleNumber(e.target.value)} placeholder={isAerial ? '예: AP-001' : '예: 12가 3456'} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          {!isAerial && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">모델명</label>
+              <input type="text" value={model} onChange={e => setModel(e.target.value)} placeholder="예: S-1930E" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          )}
+          {isAerial ? (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">작업 높이 *</label>
+              <select value={maxHeight} onChange={e => setMaxHeight(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">선택하세요</option>
+                {[8, 10, 12, 14].map(m => <option key={m} value={String(m)}>수직형 {m}m</option>)}
+              </select>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">톤수 *</label>
+              <select value={tonnage} onChange={e => setTonnage(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">선택하세요</option>
+                {['1톤 (12미터)', '2.5톤 (18미터)', '3.5톤 (23미터)', '5톤 (40미터)', '16톤이상'].map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+          )}
+          {error && <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">{error}</p>}
+        </div>
+        <div className="flex gap-3 px-5 py-4 border-t">
+          <button onClick={onClose} className="flex-1 px-4 py-2.5 border rounded-lg text-sm text-gray-700 hover:bg-gray-50">취소</button>
+          <button onClick={handleSubmit} disabled={loading} className="flex-1 px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+            {loading ? '추가 중...' : '등록'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 장비 카드 (장비공급사 DriverEquipmentPage 동일 스타일)
+function EquipmentCard({ eq, driverId, onRefresh }: { eq: { id: number; type: string; vehicleNumber?: string; model?: string; tonnage?: string; maxHeight?: number; inUse?: boolean }; driverId: number; onRefresh: () => void }) {
+  const handleDelete = async () => {
     if (!confirm('이 장비를 삭제하시겠습니까?')) return;
     try {
-      await deleteEquipmentForDriver(driver.id, eqId);
+      await deleteEquipmentForDriver(driverId, eq.id);
       onRefresh();
     } catch { alert('장비 삭제 실패'); }
   };
+
+  const specLabel = eq.type === 'AERIAL_PLATFORM' && eq.maxHeight ? `수직형 ${eq.maxHeight}m`
+    : eq.type === 'HIGH_LIFT_TRUCK' && eq.tonnage ? eq.tonnage : null;
+
+  return (
+    <div className="bg-white rounded-lg border border-gray-200 p-3 flex items-start justify-between">
+      <div className="flex items-center gap-2.5">
+        <div className="w-9 h-9 bg-blue-50 rounded-lg flex items-center justify-center relative">
+          <Truck size={18} className="text-blue-600" />
+          {eq.inUse && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-orange-500 rounded-full border-2 border-white" />}
+        </div>
+        <div>
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm font-semibold text-gray-900">{EquipmentTypeLabels[eq.type as keyof typeof EquipmentTypeLabels] || eq.type}</p>
+            {eq.inUse && <span className="text-xs px-1.5 py-0.5 bg-orange-100 text-orange-700 rounded font-medium">사용 중</span>}
+          </div>
+          <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
+            {eq.vehicleNumber && <span className="text-xs text-gray-500">{eq.vehicleNumber}</span>}
+            {eq.model && <span className="text-xs text-gray-500">{eq.model}</span>}
+            {specLabel && <span className="text-xs text-gray-500">{specLabel}</span>}
+          </div>
+        </div>
+      </div>
+      <button onClick={handleDelete} className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50" title="삭제">
+        <Trash2 size={14} />
+      </button>
+    </div>
+  );
+}
+
+// 승인 대기 카드용 장비 관리
+function EquipmentManager({ driver, onRefresh }: { driver: Driver; onRefresh: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(false);
 
   return (
     <div>
@@ -901,62 +1119,20 @@ function EquipmentManager({ driver, onRefresh }: { driver: Driver; onRefresh: ()
 
       {open && (
         <div className="mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
+          {driver.equipments?.length === 0 && (
+            <p className="text-xs text-gray-400 py-2">등록된 장비가 없습니다.</p>
+          )}
           {driver.equipments?.map((eq) => (
-            <div key={eq.id} className="flex items-center justify-between bg-gray-50 rounded px-3 py-1.5">
-              <span className="text-sm">
-                {EquipmentTypeLabels[eq.type]}
-                {eq.model && ` - ${eq.model}`}
-                {eq.tonnage && ` (${eq.tonnage})`}
-                {eq.vehicleNumber && ` [${eq.vehicleNumber}]`}
-              </span>
-              <button onClick={() => handleDelete(eq.id)} className="text-red-400 hover:text-red-600">
-                <Trash2 size={14} />
-              </button>
-            </div>
+            <EquipmentCard key={eq.id} eq={eq} driverId={driver.id} onRefresh={onRefresh} />
           ))}
-
-          {!adding ? (
-            <button
-              onClick={() => setAdding(true)}
-              className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800"
-            >
-              <Plus size={14} /> 장비 추가
-            </button>
-          ) : (
-            <div className="bg-blue-50 rounded-lg p-3 space-y-2">
-              <div className="grid grid-cols-2 gap-2">
-                <select value={eqType} onChange={(e) => setEqType(e.target.value)}
-                  className="text-sm border rounded px-2 py-1.5">
-                  <option value="AERIAL_PLATFORM">고소작업대</option>
-                  <option value="HIGH_LIFT_TRUCK">고소작업차</option>
-                  <option value="SCISSOR_LIFT">시저리프트</option>
-                  <option value="BOOM_LIFT">붐리프트</option>
-                  <option value="LADDER_TRUCK">사다리차</option>
-                  <option value="CRANE">크레인</option>
-                  <option value="FORKLIFT">지게차</option>
-                </select>
-                <input placeholder="차량번호" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)}
-                  className="text-sm border rounded px-2 py-1.5" />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <input placeholder="모델명" value={model} onChange={(e) => setModel(e.target.value)}
-                  className="text-sm border rounded px-2 py-1.5" />
-                <input placeholder="톤수" value={tonnage} onChange={(e) => setTonnage(e.target.value)}
-                  className="text-sm border rounded px-2 py-1.5" />
-                <input placeholder="최대높이(m)" value={maxHeight} onChange={(e) => setMaxHeight(e.target.value)}
-                  className="text-sm border rounded px-2 py-1.5" type="number" />
-              </div>
-              <div className="flex gap-2">
-                <button onClick={handleAdd} disabled={loading}
-                  className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50">
-                  {loading ? '추가 중...' : '추가'}
-                </button>
-                <button onClick={() => setAdding(false)}
-                  className="px-3 py-1 border text-sm rounded text-gray-600 hover:bg-gray-50">
-                  취소
-                </button>
-              </div>
-            </div>
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-800 font-medium"
+          >
+            <Plus size={14} /> 장비 추가
+          </button>
+          {showAddModal && (
+            <AdminEquipmentModal driverId={driver.id} onClose={() => setShowAddModal(false)} onSuccess={onRefresh} />
           )}
         </div>
       )}
@@ -964,54 +1140,223 @@ function EquipmentManager({ driver, onRefresh }: { driver: Driver; onRefresh: ()
   );
 }
 
-// 전체 장비 공급사 테이블용 인라인 장비 추가 버튼
+// 전체 장비 공급사 테이블용 장비 추가 버튼
 function InlineEquipmentAdd({ driverId, onAdded }: { driverId: number; onAdded: () => void }) {
-  const [show, setShow] = useState(false);
-  const [eqType, setEqType] = useState('AERIAL_PLATFORM');
-  const [vehicleNumber, setVehicleNumber] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [showModal, setShowModal] = useState(false);
 
-  const handleAdd = async () => {
-    setLoading(true);
-    try {
-      const res = await addEquipmentForDriver(driverId, { type: eqType, vehicleNumber: vehicleNumber || undefined });
-      if (res.success) {
-        setShow(false);
-        setVehicleNumber('');
-        onAdded();
-      }
-    } catch { alert('장비 추가 실패'); }
-    finally { setLoading(false); }
-  };
-
-  if (!show) {
-    return (
-      <button onClick={(e) => { e.stopPropagation(); setShow(true); }}
+  return (
+    <>
+      <button onClick={(e) => { e.stopPropagation(); setShowModal(true); }}
         className="p-0.5 text-gray-400 hover:text-blue-600 rounded" title="장비 추가">
         <Plus size={14} />
       </button>
+      {showModal && (
+        <AdminEquipmentModal driverId={driverId} onClose={() => setShowModal(false)} onSuccess={onAdded} />
+      )}
+    </>
+  );
+}
+
+// 승인 모달 (지역 선택 포함)
+function ApproveDriverModal({
+  driver,
+  processing,
+  onClose,
+  onSubmit,
+}: {
+  driver: Driver;
+  processing: boolean;
+  onClose: () => void;
+  onSubmit: (regions: string[]) => void;
+}) {
+  const [allRegions, setAllRegions] = useState(false);
+  const [selectedRegions, setSelectedRegions] = useState<string[]>([]);
+  const [expandedSido, setExpandedSido] = useState<string | null>(null);
+
+  const toggleSido = (sido: string) => {
+    const guList = REGION_TREE[sido] || [];
+    const sidoRegions = guList.map(gu => `${sido}>${gu}`);
+    const allSelected = sidoRegions.every(r => selectedRegions.includes(r));
+    if (allSelected) {
+      setSelectedRegions(prev => prev.filter(r => !r.startsWith(`${sido}>`)));
+    } else {
+      setSelectedRegions(prev => [...new Set([...prev, ...sidoRegions])]);
+    }
+  };
+
+  const toggleGu = (sido: string, gu: string) => {
+    const key = `${sido}>${gu}`;
+    setSelectedRegions(prev =>
+      prev.includes(key) ? prev.filter(r => r !== key) : [...prev, key]
     );
-  }
+  };
 
   return (
-    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-      <select value={eqType} onChange={(e) => setEqType(e.target.value)}
-        className="text-xs border rounded px-1 py-0.5">
-        <option value="AERIAL_PLATFORM">고소작업대</option>
-        <option value="HIGH_LIFT_TRUCK">고소작업차</option>
-        <option value="SCISSOR_LIFT">시저리프트</option>
-        <option value="BOOM_LIFT">붐리프트</option>
-      </select>
-      <input placeholder="차량번호" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)}
-        className="text-xs border rounded px-1 py-0.5 w-24" />
-      <button onClick={handleAdd} disabled={loading}
-        className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded disabled:opacity-50">
-        {loading ? '...' : '추가'}
-      </button>
-      <button onClick={() => setShow(false)} className="text-xs text-gray-400 hover:text-gray-600">
-        <X size={12} />
-      </button>
+    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="p-5 border-b">
+          <h3 className="text-lg font-bold">장비 공급사 승인</h3>
+          <p className="text-sm text-gray-500 mt-1">
+            <span className="font-medium text-gray-900">{driver.name}</span> (#{driver.id})
+            {driver.accountType && (
+              <span className={`ml-2 px-2 py-0.5 text-xs rounded-full ${
+                driver.accountType === 'SKY' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'
+              }`}>
+                {driver.accountType === 'SKY' ? '고소작업차' : '고소작업대'}
+              </span>
+            )}
+          </p>
+        </div>
+
+        <div className="p-5 overflow-y-auto flex-1">
+          <label className="block text-sm font-medium text-gray-700 mb-3">배차 노출 지역 설정</label>
+          <label className="flex items-center gap-3 mb-4 cursor-pointer">
+            <input type="checkbox" checked={allRegions} onChange={() => setAllRegions(!allRegions)} className="w-5 h-5 text-blue-600 rounded" />
+            <span className="text-sm font-medium">전체 지역 (제한 없음)</span>
+          </label>
+
+          {!allRegions && (
+            <div className="border rounded-lg max-h-64 overflow-y-auto">
+              {Object.entries(REGION_TREE).map(([sido, guList]) => {
+                const sidoRegions = guList.map(gu => `${sido}>${gu}`);
+                const selectedCount = sidoRegions.filter(r => selectedRegions.includes(r)).length;
+                const allSelected = selectedCount === guList.length;
+                return (
+                  <div key={sido} className="border-b last:border-b-0">
+                    <div className="flex items-center px-3 py-2 hover:bg-gray-50">
+                      <input type="checkbox" checked={allSelected} onChange={() => toggleSido(sido)} className="w-4 h-4 text-blue-600 rounded mr-2" />
+                      <button onClick={() => setExpandedSido(expandedSido === sido ? null : sido)} className="flex-1 text-left text-sm font-medium flex items-center justify-between">
+                        <span>{sido} {selectedCount > 0 && <span className="text-blue-600 text-xs">({selectedCount})</span>}</span>
+                        {expandedSido === sido ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      </button>
+                    </div>
+                    {expandedSido === sido && (
+                      <div className="px-6 pb-2 grid grid-cols-3 gap-1">
+                        {guList.map(gu => (
+                          <label key={gu} className="flex items-center gap-1.5 cursor-pointer py-0.5">
+                            <input type="checkbox" checked={selectedRegions.includes(`${sido}>${gu}`)} onChange={() => toggleGu(sido, gu)} className="w-3.5 h-3.5 text-blue-600 rounded" />
+                            <span className="text-xs text-gray-700">{gu}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {!allRegions && selectedRegions.length > 0 && (
+            <p className="text-xs text-blue-600 mt-2">{selectedRegions.length}개 지역 선택됨</p>
+          )}
+        </div>
+
+        <div className="p-5 border-t flex gap-3">
+          <button onClick={onClose} className="flex-1 px-4 py-2.5 border rounded-lg text-gray-700 hover:bg-gray-50">취소</button>
+          <button onClick={() => onSubmit(allRegions ? [] : selectedRegions)} disabled={processing || (!allRegions && selectedRegions.length === 0)} className="flex-1 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center justify-center gap-2">
+            {processing ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
+            승인
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
+// 지역 설정 변경 모달 (승인 후)
+function RegionSelectModal({
+  driver,
+  processing,
+  onClose,
+  onSubmit,
+}: {
+  driver: Driver;
+  processing: boolean;
+  onClose: () => void;
+  onSubmit: (regions: string[]) => void;
+}) {
+  const currentRegions = driver.allowedRegions || [];
+  const [allRegions, setAllRegions] = useState(currentRegions.length === 0);
+  const [selectedRegions, setSelectedRegions] = useState<string[]>(currentRegions);
+  const [expandedSido, setExpandedSido] = useState<string | null>(null);
+
+  const toggleSido = (sido: string) => {
+    const guList = REGION_TREE[sido] || [];
+    const sidoRegions = guList.map(gu => `${sido}>${gu}`);
+    const allSelected = sidoRegions.every(r => selectedRegions.includes(r));
+    if (allSelected) {
+      setSelectedRegions(prev => prev.filter(r => !r.startsWith(`${sido}>`)));
+    } else {
+      setSelectedRegions(prev => [...new Set([...prev, ...sidoRegions])]);
+    }
+  };
+
+  const toggleGu = (sido: string, gu: string) => {
+    const key = `${sido}>${gu}`;
+    setSelectedRegions(prev =>
+      prev.includes(key) ? prev.filter(r => r !== key) : [...prev, key]
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="p-5 border-b">
+          <h3 className="text-lg font-bold">지역 설정 변경</h3>
+          <p className="text-sm text-gray-500 mt-1">
+            <span className="font-medium text-gray-900">{driver.name}</span> (#{driver.id})
+            {currentRegions.length > 0 && <span className="text-xs text-gray-400 ml-2">현재 {currentRegions.length}개 지역</span>}
+          </p>
+        </div>
+
+        <div className="p-5 overflow-y-auto flex-1">
+          <label className="flex items-center gap-3 mb-4 cursor-pointer">
+            <input type="checkbox" checked={allRegions} onChange={() => setAllRegions(!allRegions)} className="w-5 h-5 text-blue-600 rounded" />
+            <span className="text-sm font-medium">전체 지역 (제한 없음)</span>
+          </label>
+
+          {!allRegions && (
+            <div className="border rounded-lg max-h-64 overflow-y-auto">
+              {Object.entries(REGION_TREE).map(([sido, guList]) => {
+                const sidoRegions = guList.map(gu => `${sido}>${gu}`);
+                const selectedCount = sidoRegions.filter(r => selectedRegions.includes(r)).length;
+                const allSelected = selectedCount === guList.length;
+                return (
+                  <div key={sido} className="border-b last:border-b-0">
+                    <div className="flex items-center px-3 py-2 hover:bg-gray-50">
+                      <input type="checkbox" checked={allSelected} onChange={() => toggleSido(sido)} className="w-4 h-4 text-blue-600 rounded mr-2" />
+                      <button onClick={() => setExpandedSido(expandedSido === sido ? null : sido)} className="flex-1 text-left text-sm font-medium flex items-center justify-between">
+                        <span>{sido} {selectedCount > 0 && <span className="text-blue-600 text-xs">({selectedCount})</span>}</span>
+                        {expandedSido === sido ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      </button>
+                    </div>
+                    {expandedSido === sido && (
+                      <div className="px-6 pb-2 grid grid-cols-3 gap-1">
+                        {guList.map(gu => (
+                          <label key={gu} className="flex items-center gap-1.5 cursor-pointer py-0.5">
+                            <input type="checkbox" checked={selectedRegions.includes(`${sido}>${gu}`)} onChange={() => toggleGu(sido, gu)} className="w-3.5 h-3.5 text-blue-600 rounded" />
+                            <span className="text-xs text-gray-700">{gu}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {!allRegions && selectedRegions.length > 0 && (
+            <p className="text-xs text-blue-600 mt-2">{selectedRegions.length}개 지역 선택됨</p>
+          )}
+        </div>
+
+        <div className="p-5 border-t flex gap-3">
+          <button onClick={onClose} className="flex-1 px-4 py-2.5 border rounded-lg text-gray-700 hover:bg-gray-50">취소</button>
+          <button onClick={() => onSubmit(allRegions ? [] : selectedRegions)} disabled={processing || (!allRegions && selectedRegions.length === 0)} className="flex-1 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2">
+            {processing ? <Loader2 size={16} className="animate-spin" /> : <MapPin size={16} />}
+            저장
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

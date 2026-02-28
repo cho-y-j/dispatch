@@ -70,6 +70,10 @@ public class User {
     @JoinColumn(name = "head_office_id")
     private HeadOffice headOffice;
 
+    // 팀원 코드 (중복 허용)
+    @Column(name = "member_code")
+    private String memberCode;
+
     @Column(name = "profile_image_url")
     private String profileImageUrl;
 

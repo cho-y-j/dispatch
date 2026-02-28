@@ -196,6 +196,32 @@ public class TeamController {
         return ResponseEntity.ok(ApiResponse.success("팀이 이동되었습니다", response));
     }
 
+    @PutMapping("/members/{userId}")
+    @Operation(summary = "팀원 정보 수정", description = "팀원의 이름, 팀원코드, 역할을 수정합니다")
+    public ResponseEntity<ApiResponse<TeamMemberResponse>> updateMember(
+            @PathVariable Long userId,
+            @RequestBody java.util.Map<String, String> request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        var caller = userDetails.getUser();
+        if (caller.getOrgRole() != com.dispatch.entity.User.OrgRole.MASTER
+                && caller.getRole() != com.dispatch.entity.User.UserRole.ADMIN
+                && caller.getRole() != com.dispatch.entity.User.UserRole.HEAD_OFFICE) {
+            throw com.dispatch.exception.CustomException.forbidden("권한이 없습니다");
+        }
+
+        String name = request.get("name");
+        String memberCode = request.get("memberCode");
+        String orgRoleStr = request.get("orgRole");
+        com.dispatch.entity.User.OrgRole orgRole = null;
+        if (orgRoleStr != null && !orgRoleStr.isBlank()) {
+            try { orgRole = com.dispatch.entity.User.OrgRole.valueOf(orgRoleStr); } catch (Exception ignored) {}
+        }
+
+        TeamMemberResponse response = teamService.updateMember(userId, name, memberCode, orgRole, caller);
+        return ResponseEntity.ok(ApiResponse.success("팀원 정보가 수정되었습니다", response));
+    }
+
     @PutMapping("/members/{userId}/reset-password")
     @Operation(summary = "팀원 비밀번호 변경", description = "관리자가 팀원의 비밀번호를 변경합니다")
     public ResponseEntity<ApiResponse<Void>> resetMemberPassword(

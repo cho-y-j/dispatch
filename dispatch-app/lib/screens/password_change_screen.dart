@@ -47,6 +47,7 @@ class _PasswordChangeScreenState extends State<PasswordChangeScreen> {
           backgroundColor: Colors.green,
         ),
       );
+      Navigator.of(context).pop();
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -62,7 +63,6 @@ class _PasswordChangeScreenState extends State<PasswordChangeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('비밀번호 변경'),
-        automaticallyImplyLeading: false,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),

@@ -34,6 +34,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phoneKey = GlobalKey();
   final _consentKey = GlobalKey();
 
+  String? _accountType; // 'SKY' or 'RENTAL'
+
   bool _obscurePassword = true;
   bool _allConsent = false;
   bool _termsConsent = false;
@@ -106,6 +108,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
+    if (_accountType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('장비 유형을 선택해주세요')),
+      );
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) return;
 
     if (!_requiredConsentsChecked) {
@@ -122,6 +131,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       password: _passwordController.text,
       name: _nameController.text.trim(),
       phone: _phoneController.text.trim(),
+      accountType: _accountType,
       termsConsent: _termsConsent,
       privacyConsent: _privacyConsent,
       locationConsent: _locationConsent,
@@ -185,6 +195,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // 장비 유형 선택
+                const Text(
+                  '장비 유형 선택',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _AccountTypeCard(
+                        icon: Icons.fire_truck,
+                        label: '고소작업차',
+                        subtitle: 'SKY',
+                        selected: _accountType == 'SKY',
+                        onTap: () => setState(() => _accountType = 'SKY'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _AccountTypeCard(
+                        icon: Icons.inventory_2,
+                        label: '고소작업대',
+                        subtitle: 'RENTAL',
+                        selected: _accountType == 'RENTAL',
+                        onTap: () => setState(() => _accountType = 'RENTAL'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+
                 // 이메일
                 TextFormField(
                   key: _emailKey,
@@ -408,6 +449,57 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountTypeCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _AccountTypeCard({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? Theme.of(context).primaryColor : Colors.grey.shade400;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        decoration: BoxDecoration(
+          border: Border.all(color: color, width: selected ? 2 : 1),
+          borderRadius: BorderRadius.circular(12),
+          color: selected ? color.withValues(alpha: 0.05) : null,
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 36, color: color),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                color: selected ? color : Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+          ],
         ),
       ),
     );

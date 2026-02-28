@@ -1047,13 +1047,13 @@ class _DriverDocumentsSheetState extends State<_DriverDocumentsSheet> {
 
   static const _docTypes = {
     'LICENSE': {'label': '운전면허', 'icon': Icons.drive_eta},
-    'BUSINESS': {'label': '사업자등록', 'icon': Icons.business},
+    'BUSINESS': {'label': '사업자등록증', 'icon': Icons.business},
     'CARGO': {'label': '화물운송자격', 'icon': Icons.local_shipping},
     'KOSHA': {'label': 'KOSHA 이수증', 'icon': Icons.health_and_safety},
     'HEALTH_CHECK': {'label': '건강검진', 'icon': Icons.medical_services},
-    'EQUIPMENT_REGISTRATION': {'label': '자동차 등록증', 'icon': Icons.directions_car},
-    'EQUIPMENT_INSURANCE': {'label': '보험', 'icon': Icons.security},
-    'EQUIPMENT_NDT': {'label': '비파괴 검사', 'icon': Icons.science},
+    'EQUIPMENT_REGISTRATION': {'label': '자동차등록증', 'icon': Icons.directions_car},
+    'EQUIPMENT_INSURANCE': {'label': '보험증서', 'icon': Icons.security},
+    'EQUIPMENT_NDT': {'label': '비파괴검사', 'icon': Icons.science},
     'EQUIPMENT_SAFETY': {'label': '안전점검', 'icon': Icons.verified_user},
   };
 
@@ -1703,8 +1703,16 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
           onPressed: _isLoading ? null : () => Navigator.pop(context, false),
           child: const Text('취소'),
         ),
+        OutlinedButton(
+          onPressed: _isLoading ? null : () => _submit(skipSignature: true),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.orange,
+            side: const BorderSide(color: Colors.orange),
+          ),
+          child: const Text('서명 생략'),
+        ),
         ElevatedButton(
-          onPressed: (_isLoading || !_hasSignature) ? null : _submit,
+          onPressed: (_isLoading || !_hasSignature) ? null : () => _submit(),
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.blue[600],
             foregroundColor: Colors.white,
@@ -1724,7 +1732,7 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
     );
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit({bool skipSignature = false}) async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1733,7 +1741,7 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
       return;
     }
 
-    if (!_hasSignature) {
+    if (!skipSignature && !_hasSignature) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('서명을 해주세요.')),
       );
@@ -1743,9 +1751,13 @@ class _CompanySignDialogState extends State<_CompanySignDialog> {
     setState(() => _isLoading = true);
 
     try {
-      final signatureData = await _getSignatureDataUrl();
-      if (signatureData == null) {
-        throw Exception('서명 이미지 생성 실패');
+      String signatureData = '';
+      if (!skipSignature) {
+        final sig = await _getSignatureDataUrl();
+        if (sig == null) {
+          throw Exception('서명 이미지 생성 실패');
+        }
+        signatureData = sig;
       }
 
       final price = double.tryParse(_priceController.text.trim());

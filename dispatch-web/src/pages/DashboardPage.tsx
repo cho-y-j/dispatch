@@ -118,7 +118,7 @@ export default function DashboardPage() {
   }, [isAdminLike]);
 
   // 어드민 폴링 (30초)
-  const { toast: pollingToast, overdueToast } = useDispatchPolling({
+  const { toast: pollingToast, overdueToast, dismissOverdue } = useDispatchPolling({
     enabled: isAdminLike,
     intervalMs: 30000,
     onUpdate: fetchData,
@@ -368,8 +368,9 @@ export default function DashboardPage() {
       )}
       {/* 미처리 경고 toast */}
       {overdueToast && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium">
+        <div onClick={dismissOverdue} className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-red-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium cursor-pointer flex items-center gap-2">
           {overdueToast}
+          <X size={14} className="opacity-70" />
         </div>
       )}
 
@@ -918,7 +919,7 @@ function DispatchCard({
             </span>
           )}
           {dispatch.headOfficeName?.includes('SK') && (
-            <span className="text-blue-600 text-xs font-bold">ADT캡스</span>
+            <span className="text-blue-600 text-xs font-bold">배차</span>
           )}
           {dispatch.companyName && (
             <span className="font-semibold text-sm text-gray-900">{dispatch.companyName}</span>

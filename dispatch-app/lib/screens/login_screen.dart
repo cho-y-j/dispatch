@@ -4,6 +4,7 @@ import '../config/app_config.dart';
 import '../providers/auth_provider.dart';
 import 'register_screen.dart';
 import 'company/company_register_screen.dart';
+import 'find_account_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -220,9 +221,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 40),
 
-                    // 이메일
+                    // 이메일 또는 전화번호
                     Text(
-                      '이메일',
+                      '이메일 또는 전화번호',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -233,13 +234,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextField(
                       controller: _emailController,
                       focusNode: _emailFocus,
-                      keyboardType: TextInputType.emailAddress,
+                      keyboardType: TextInputType.text,
                       autocorrect: false,
                       enableSuggestions: false,
                       textInputAction: TextInputAction.next,
                       onSubmitted: (_) => _passwordFocus.requestFocus(),
                       style: const TextStyle(fontSize: 16),
-                      decoration: _inputDecoration(hint: 'example@email.com'),
+                      decoration: _inputDecoration(hint: '이메일 또는 전화번호'),
                     ),
                     const SizedBox(height: 20),
 
@@ -289,6 +290,22 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? '계정이 없으신가요? 회사 등록'
                               : '계정이 없으신가요? 회원가입',
                           style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
+                    ),
+                    Center(
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const FindAccountScreen()),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.grey[500],
+                        ),
+                        child: const Text(
+                          '아이디/비밀번호 찾기',
+                          style: TextStyle(fontSize: 13),
                         ),
                       ),
                     ),

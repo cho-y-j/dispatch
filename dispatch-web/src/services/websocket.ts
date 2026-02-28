@@ -67,7 +67,7 @@ class WebSocketService {
         return;
       }
 
-      const wsUrl = import.meta.env.VITE_WS_URL || 'http://localhost:8082/ws';
+      const wsUrl = import.meta.env.VITE_WS_URL || `${window.location.origin}/ws`;
 
       this.client = new Client({
         webSocketFactory: () => new SockJS(wsUrl),
@@ -89,17 +89,20 @@ class WebSocketService {
           resolve();
         },
         onStompError: (frame) => {
-          console.error('[WebSocket] STOMP error:', frame.headers['message']);
+          if (import.meta.env.DEV) {
+            console.warn('[WebSocket] STOMP error:', frame.headers['message']);
+          }
           reject(new Error(frame.headers['message']));
         },
         onDisconnect: () => {
-          console.log('[WebSocket] Disconnected');
+          if (import.meta.env.DEV) {
+            console.log('[WebSocket] Disconnected');
+          }
         },
         onWebSocketClose: () => {
-          console.log('[WebSocket] Connection closed');
           this.reconnectAttempts++;
-          if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-            console.error('[WebSocket] Max reconnect attempts reached');
+          if (import.meta.env.DEV && this.reconnectAttempts >= this.maxReconnectAttempts) {
+            console.warn('[WebSocket] Max reconnect attempts reached');
           }
         },
       });
@@ -133,7 +136,7 @@ class WebSocketService {
 
   private subscribe(destination: string): void {
     if (!this.client?.connected) {
-      console.warn('[WebSocket] Not connected, cannot subscribe to:', destination);
+      if (import.meta.env.DEV) console.warn('[WebSocket] Not connected, cannot subscribe to:', destination);
       return;
     }
 
@@ -170,7 +173,7 @@ class WebSocketService {
         globalHandlers.forEach((handler) => handler(body));
       }
     } catch (error) {
-      console.error('[WebSocket] Failed to parse message:', error);
+      if (import.meta.env.DEV) console.warn('[WebSocket] Failed to parse message:', error);
     }
   }
 
@@ -189,7 +192,7 @@ class WebSocketService {
   // 위치 업데이트 전송 (장비 공급사용)
   sendLocationUpdate(latitude: number, longitude: number, heading?: number, speed?: number): void {
     if (!this.client?.connected) {
-      console.warn('[WebSocket] Not connected, cannot send location');
+      if (import.meta.env.DEV) console.warn('[WebSocket] Not connected, cannot send location');
       return;
     }
 

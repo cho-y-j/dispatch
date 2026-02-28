@@ -111,7 +111,7 @@ function App() {
   // 로그인 후 FCM 토큰 등록
   useEffect(() => {
     if (isAuthenticated) {
-      fcmService.registerToken().catch(console.error);
+      fcmService.registerToken().catch(() => {});
     }
   }, [isAuthenticated]);
 

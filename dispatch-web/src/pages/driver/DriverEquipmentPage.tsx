@@ -49,12 +49,9 @@ interface EquipmentForm {
   maxHeight: string;
 }
 
-const EMPTY_FORM: EquipmentForm = {
-  type: EquipmentType.AERIAL_PLATFORM,
-  vehicleNumber: '',
-  model: '',
-  tonnage: '',
-  maxHeight: '',
+const ACCOUNT_TYPE_TO_EQUIPMENT: Record<string, string> = {
+  SKY: EquipmentType.HIGH_LIFT_TRUCK,
+  RENTAL: EquipmentType.AERIAL_PLATFORM,
 };
 
 const getResultBadge = (result?: string) => {
@@ -73,6 +70,11 @@ const getResultBadge = (result?: string) => {
 export default function DriverEquipmentPage() {
   const user = useAuthStore(s => s.user);
   const isMaster = user?.orgRole === 'MASTER';
+
+  // accountType에 따라 장비 타입 고정
+  const fixedEquipmentType = user?.accountType ? ACCOUNT_TYPE_TO_EQUIPMENT[user.accountType] : null;
+  const defaultType = fixedEquipmentType || EquipmentType.AERIAL_PLATFORM;
+  const EMPTY_FORM: EquipmentForm = { type: defaultType, vehicleNumber: '', model: '', tonnage: '', maxHeight: '' };
 
   const [activeTab, setActiveTab] = useState<'equipment' | 'members'>('equipment');
   const [equipments, setEquipments] = useState<Equipment[]>([]);
@@ -629,18 +631,27 @@ export default function DriverEquipmentPage() {
             </div>
 
             <div className="p-5 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">장비 유형 *</label>
-                <select
-                  value={form.type}
-                  onChange={e => setForm({ ...form, type: e.target.value, tonnage: '', maxHeight: '' })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                >
-                  {ALLOWED_TYPES.map(t => (
-                    <option key={t.value} value={t.value}>{t.label}</option>
-                  ))}
-                </select>
-              </div>
+              {fixedEquipmentType ? (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">장비 유형</label>
+                  <div className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-700">
+                    {TYPE_LABELS[form.type] || form.type}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">장비 유형 *</label>
+                  <select
+                    value={form.type}
+                    onChange={e => setForm({ ...form, type: e.target.value, tonnage: '', maxHeight: '' })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  >
+                    {ALLOWED_TYPES.map(t => (
+                      <option key={t.value} value={t.value}>{t.label}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">

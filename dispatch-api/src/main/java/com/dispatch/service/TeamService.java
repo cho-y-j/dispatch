@@ -301,6 +301,7 @@ public class TeamService {
                         .role(User.UserRole.COMPANY)
                         .status(User.UserStatus.APPROVED)
                         .orgRole(orgRole)
+                        .memberCode(item.getMemberCode() != null && !item.getMemberCode().isBlank() ? item.getMemberCode() : null)
                         .team(team)
                         .company(company)
                         .headOffice(company.getHeadOffice())
@@ -337,6 +338,31 @@ public class TeamService {
                 .failCount(failCount)
                 .results(results)
                 .build();
+    }
+
+    @Transactional
+    public TeamMemberResponse updateMember(Long userId, String name, String memberCode, User.OrgRole orgRole, User currentUser) {
+        User member = userRepository.findById(userId)
+                .orElseThrow(() -> CustomException.notFound("사용자를 찾을 수 없습니다"));
+
+        // 같은 회사 소속인지 확인 (ADMIN은 무조건 가능)
+        if (!isAdminLike(currentUser)) {
+            if (currentUser.getCompany() == null || member.getCompany() == null
+                    || !currentUser.getCompany().getId().equals(member.getCompany().getId())) {
+                throw CustomException.forbidden("같은 회사의 멤버만 수정할 수 있습니다");
+            }
+        }
+
+        if (name != null && !name.isBlank()) {
+            member.setName(name.trim());
+        }
+        member.setMemberCode(memberCode != null && !memberCode.isBlank() ? memberCode.trim() : null);
+        if (orgRole != null) {
+            member.setOrgRole(orgRole);
+        }
+
+        log.info("팀원 정보 수정: {} (id={}, by={})", member.getName(), member.getId(), currentUser.getEmail());
+        return TeamMemberResponse.from(member);
     }
 
     @Transactional

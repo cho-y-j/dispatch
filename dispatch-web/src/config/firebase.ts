@@ -25,7 +25,7 @@ export const initializeFirebase = (): FirebaseApp | null => {
     console.log('Firebase initialized');
     return app;
   } catch (error) {
-    console.error('Firebase initialization error:', error);
+    // Firebase 초기화 실패 - 미설정 환경
     return null;
   }
 };
@@ -41,7 +41,7 @@ export const getMessagingInstance = (): Messaging | null => {
     }
     return messaging;
   } catch (error) {
-    console.error('Failed to get messaging instance:', error);
+    // Messaging 인스턴스 실패
     return null;
   }
 };
@@ -65,7 +65,7 @@ export const getFcmToken = async (): Promise<string | null> => {
     const token = await getToken(messagingInstance, { vapidKey });
     return token;
   } catch (error) {
-    console.error('Failed to get FCM token:', error);
+    // FCM 토큰 발급 실패
     return null;
   }
 };

@@ -39,6 +39,8 @@ class AuthProvider with ChangeNotifier {
       'role': user.role.name,
       'status': user.status.name,
       'profileImageUrl': user.profileImageUrl,
+      'orgRole': user.orgRole,
+      'accountType': user.accountType,
     }));
   }
 
@@ -62,6 +64,8 @@ class AuthProvider with ChangeNotifier {
           orElse: () => UserStatus.PENDING,
         ),
         profileImageUrl: data['profileImageUrl'],
+        orgRole: data['orgRole'],
+        accountType: data['accountType'],
       );
     } catch (e) {
       debugPrint('캐시된 유저 복원 실패: $e');
@@ -79,6 +83,7 @@ class AuthProvider with ChangeNotifier {
     required String password,
     required String name,
     required String phone,
+    String? accountType,
     bool termsConsent = false,
     bool privacyConsent = false,
     bool locationConsent = false,
@@ -91,6 +96,7 @@ class AuthProvider with ChangeNotifier {
       name: name,
       phone: phone,
       role: 'DRIVER',
+      accountType: accountType,
       termsConsent: termsConsent,
       privacyConsent: privacyConsent,
       locationConsent: locationConsent,
@@ -105,6 +111,7 @@ class AuthProvider with ChangeNotifier {
     required String name,
     required String phone,
     required String role,
+    String? accountType,
     bool termsConsent = false,
     bool privacyConsent = false,
     bool locationConsent = false,
@@ -122,6 +129,7 @@ class AuthProvider with ChangeNotifier {
         name: name,
         phone: phone,
         role: role,
+        accountType: accountType,
         termsConsent: termsConsent,
         privacyConsent: privacyConsent,
         locationConsent: locationConsent,
@@ -279,6 +287,8 @@ class AuthProvider with ChangeNotifier {
             phone: data['phone'],
             role: UserRole.DRIVER,
             status: _parseUserStatus(data['verificationStatus']),
+            orgRole: data['orgRole'],
+            accountType: data['accountType'],
           );
           await _saveUserToLocal(_user!);
           _isLoading = false;

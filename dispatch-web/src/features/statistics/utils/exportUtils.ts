@@ -1,6 +1,6 @@
 import { ExtendedDriverStatistics, ExtendedCompanyStatistics } from '../types/statistics.types';
 import { DashboardStatistics, DriverGradeLabels } from '../../../types';
-import { ScopedDriverStatistics } from '../../../api/statistics';
+import { ScopedDriverStatistics, CompanyStatistics as ApiCompanyStatistics } from '../../../api/statistics';
 
 type ExportFormat = 'csv' | 'excel';
 
@@ -131,7 +131,7 @@ export function exportScopedDriversToCSV(drivers: ScopedDriverStatistics[]): voi
     String(d.driverId),
     d.driverName,
     d.phone ? `="${d.phone}"` : '',
-    d.grade,
+    DriverGradeLabels[d.grade as keyof typeof DriverGradeLabels] || d.grade,
     String(d.scopedTotalDispatches),
     String(d.scopedCompletedDispatches),
     String(d.scopedCancelledDispatches),
@@ -186,6 +186,99 @@ export function exportDashboardToCSV(stats: DashboardStatistics): void {
   }
 
   downloadFile(csv, `대시보드통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
+}
+
+export function exportCompanyOverviewToCSV(stats: ApiCompanyStatistics): void {
+  const completionRate = stats.totalDispatches > 0
+    ? ((stats.completedDispatches / stats.totalDispatches) * 100).toFixed(1)
+    : '0';
+  const avgAmount = stats.totalDispatches > 0
+    ? Math.round(stats.totalAmount / stats.totalDispatches)
+    : 0;
+  const inProgress = stats.totalDispatches - stats.completedDispatches - stats.cancelledDispatches;
+
+  const headers = ['항목', '값'];
+  const rows = [
+    ['회사명', stats.companyName],
+    ['사업자번호', stats.businessNumber],
+    ['상태', stats.status === 'APPROVED' ? '승인' : stats.status === 'PENDING' ? '대기' : stats.status],
+    ['총 배차', `${stats.totalDispatches}`],
+    ['완료', `${stats.completedDispatches}`],
+    ['취소', `${stats.cancelledDispatches}`],
+    ['진행중', `${inProgress}`],
+    ['완료율(%)', completionRate],
+    ['총 이용금액', `${stats.totalAmount}`],
+    ['평균 배차 금액', `${avgAmount}`],
+    ['등록 직원수', `${stats.employeeCount}`],
+    ['경고횟수', `${stats.warningCount}`],
+  ];
+
+  const csv = arrayToCSV(headers, rows);
+  downloadFile(csv, `${stats.companyName}_통계_${getDateString()}.csv`, 'text/csv;charset=utf-8');
+}
+
+export function exportCompanySettlementToCSV(
+  stats: ApiCompanyStatistics,
+  driverStats: DriverSettlementStatsForExport[],
+  startDate: string,
+  endDate: string,
+): void {
+  const completionRate = stats.totalDispatches > 0
+    ? ((stats.completedDispatches / stats.totalDispatches) * 100).toFixed(1)
+    : '0';
+
+  // Section 1: 회사 요약
+  let csv = '=== 회사 정보 ===\n';
+  csv += arrayToCSV(['항목', '값'], [
+    ['회사명', stats.companyName],
+    ['사업자번호', stats.businessNumber],
+    ['조회 기간', `${startDate} ~ ${endDate}`],
+    ['총 배차', String(stats.totalDispatches)],
+    ['완료', String(stats.completedDispatches)],
+    ['취소', String(stats.cancelledDispatches)],
+    ['완료율(%)', completionRate],
+    ['총 이용금액', String(stats.totalAmount)],
+    ['등록 직원수', String(stats.employeeCount)],
+  ]);
+
+  // Section 2: 장비 공급사별 정산 내역
+  if (driverStats.length > 0) {
+    csv += '\n\n=== 장비 공급사별 정산 내역 ===\n';
+    const driverHeaders = [
+      '장비 공급사명', '연락처', '등급', '배차건수', '완료', '취소',
+      '완료율(%)', '정산금액', '평점', '평가수', '경고',
+    ];
+    const driverRows = driverStats.map((d) => [
+      d.driverName,
+      d.phone ? `="${d.phone}"` : '',
+      DriverGradeLabels[d.grade as keyof typeof DriverGradeLabels] || d.grade,
+      String(d.dispatchCount),
+      String(d.completedCount),
+      String(d.cancelledCount),
+      `${d.completionRate}`,
+      String(d.totalPayout),
+      d.globalAverageRating?.toFixed(1) || '-',
+      String(d.globalTotalRatings || 0),
+      String(d.globalWarningCount || 0),
+    ]);
+    csv += arrayToCSV(driverHeaders, driverRows);
+  }
+
+  downloadFile(csv, `${stats.companyName}_정산통계_${startDate}_${endDate}.csv`, 'text/csv;charset=utf-8');
+}
+
+export interface DriverSettlementStatsForExport {
+  driverName: string;
+  phone: string;
+  grade: string;
+  dispatchCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  completionRate: number;
+  totalPayout: number;
+  globalAverageRating: number;
+  globalTotalRatings: number;
+  globalWarningCount: number;
 }
 
 export type { ExportFormat };

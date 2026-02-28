@@ -31,4 +31,6 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     @Query("SELECT c FROM Company c JOIN c.employees e WHERE e.id = :userId")
     Optional<Company> findByEmployeesUserId(@Param("userId") Long userId);
+
+    List<Company> findByHeadOfficeId(Long headOfficeId);
 }

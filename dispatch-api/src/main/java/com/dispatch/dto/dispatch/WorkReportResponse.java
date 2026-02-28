@@ -31,6 +31,7 @@ public class WorkReportResponse {
     // 설치 협력사 정보
     private Long companyId;
     private String companyName;
+    private Long staffId;
     private String staffName;
     private String staffPhone;
 
@@ -93,6 +94,7 @@ public class WorkReportResponse {
                 // 설치 협력사 정보
                 .companyId(dispatch.getCompany() != null ? dispatch.getCompany().getId() : null)
                 .companyName(dispatch.getCompany() != null ? dispatch.getCompany().getName() : null)
+                .staffId(dispatch.getRequester().getId())
                 .staffName(dispatch.getRequester().getName())
                 .staffPhone(dispatch.getRequester().getPhone())
                 // 장비 공급사 정보

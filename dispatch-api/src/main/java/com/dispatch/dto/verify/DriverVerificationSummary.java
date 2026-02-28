@@ -21,6 +21,7 @@ public class DriverVerificationSummary {
     private Long driverId;
     private String driverName;
     private String driverEmail;
+    private String accountType;
     private Map<DriverVerification.VerificationType, TypeStatus> verifications;  // 기사 서류
     private List<EquipmentVerificationGroup> equipmentVerifications;  // 장비별 서류
 

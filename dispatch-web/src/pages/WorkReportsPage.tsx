@@ -64,6 +64,10 @@ export default function WorkReportsPage() {
 
   const isAdmin = user?.role === UserRole.ADMIN;
   const isAdminLike = isAdmin || user?.role === UserRole.HEAD_OFFICE;
+  const isCompany = user?.role === UserRole.COMPANY || user?.role === UserRole.STAFF;
+
+  // 내 작업확인서 / 회사 작업확인서 토글 (company 사용자만)
+  const [viewMode, setViewMode] = useState<'my' | 'company'>('my');
 
   const fetchReports = async () => {
     setLoading(true);
@@ -85,6 +89,15 @@ export default function WorkReportsPage() {
     fetchReports();
   }, [isAdminLike]);
 
+  // viewMode에 따라 필터링 (company 사용자만)
+  const viewFilteredReports = useMemo(() => {
+    if (isAdminLike || !isCompany) return reports;
+    if (viewMode === 'my') {
+      return reports.filter((r) => r.staffId === user?.id);
+    }
+    return reports; // 'company' = 전체
+  }, [reports, viewMode, isAdminLike, isCompany, user?.id]);
+
   const REGIONS = [
     '서울', '경기', '인천', '강원', '충북', '충남', '세종', '대전',
     '광주', '전북', '전남', '대구', '경북', '부산', '울산', '경남', '제주',
@@ -93,7 +106,7 @@ export default function WorkReportsPage() {
   const filterOptions = useMemo(() => {
     const companies = new Set<string>();
     const drivers = new Set<string>();
-    reports.forEach((r) => {
+    viewFilteredReports.forEach((r) => {
       if (r.companyName) companies.add(r.companyName);
       if (r.driverName) drivers.add(r.driverName);
     });
@@ -101,7 +114,7 @@ export default function WorkReportsPage() {
       companies: Array.from(companies).sort(),
       drivers: Array.from(drivers).sort(),
     };
-  }, [reports]);
+  }, [viewFilteredReports]);
 
   const activeFilterCount = [
     regionFilters.length > 0,
@@ -122,7 +135,7 @@ export default function WorkReportsPage() {
   };
 
   const filteredReports = (() => {
-    let result = reports.filter((report) => {
+    let result = viewFilteredReports.filter((report) => {
       const searchLower = searchTerm.toLowerCase();
       const matchesSearch =
         !searchTerm ||
@@ -216,6 +229,32 @@ export default function WorkReportsPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-xl sm:text-2xl font-bold text-gray-900">작업 확인서</h1>
       </div>
+
+      {/* 내 작업확인서 / 회사 작업확인서 토글 (company 사용자만) */}
+      {isCompany && !isAdminLike && (
+        <div className="flex bg-gray-100 rounded-lg p-1">
+          <button
+            onClick={() => setViewMode('my')}
+            className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
+              viewMode === 'my'
+                ? 'bg-white text-blue-600 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            내 작업확인서
+          </button>
+          <button
+            onClick={() => setViewMode('company')}
+            className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
+              viewMode === 'company'
+                ? 'bg-white text-blue-600 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            회사 작업확인서
+          </button>
+        </div>
+      )}
 
       {/* Search + Filter Toggle */}
       <div className="space-y-2">

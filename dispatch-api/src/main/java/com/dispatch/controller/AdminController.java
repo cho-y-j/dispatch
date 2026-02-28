@@ -175,9 +175,16 @@ public class AdminController {
     // ==================== 설치 협력사 관리 ====================
 
     @GetMapping("/companies")
-    @Operation(summary = "설치 협력사 목록", description = "모든 설치 협력사 목록을 조회합니다")
-    public ResponseEntity<ApiResponse<List<CompanyResponse>>> getAllCompanies() {
-        List<CompanyResponse> companies = companyService.getAllCompanies();
+    @Operation(summary = "설치 협력사 목록", description = "관리자는 전체, 원청은 소속 협력사만 조회합니다")
+    public ResponseEntity<ApiResponse<List<CompanyResponse>>> getAllCompanies(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        List<CompanyResponse> companies;
+        if (userDetails.getRole() == com.dispatch.entity.User.UserRole.HEAD_OFFICE
+                && userDetails.getUser().getHeadOffice() != null) {
+            companies = companyService.getCompaniesByHeadOffice(userDetails.getUser().getHeadOffice().getId());
+        } else {
+            companies = companyService.getAllCompanies();
+        }
         return ResponseEntity.ok(ApiResponse.success(companies));
     }
 

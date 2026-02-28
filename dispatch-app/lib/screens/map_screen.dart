@@ -274,11 +274,11 @@ class _MapScreenState extends State<MapScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (context) => _DispatchInfoSheet(
+      builder: (ctx) => _DispatchInfoSheet(
         dispatch: dispatch,
         currentPosition: _currentPosition,
         onViewDetail: () {
-          Navigator.pop(context);
+          Navigator.pop(ctx);
           context.read<DispatchProvider>().setCurrentDispatch(dispatch);
           Navigator.push(
             context,
@@ -288,12 +288,12 @@ class _MapScreenState extends State<MapScreen> {
           );
         },
         onNavigate: () {
-          Navigator.pop(context);
+          Navigator.pop(ctx);
           _openKakaoNavi(dispatch);
         },
         onRoadview: dispatch.latitude != null && dispatch.longitude != null
             ? () {
-                Navigator.pop(context);
+                Navigator.pop(ctx);
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -304,6 +304,38 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ),
                 );
+              }
+            : null,
+        onAccept: (dispatch.status == DispatchStatus.OPEN && dispatch.canAccept == true)
+            ? () async {
+                Navigator.pop(ctx);
+                final provider = context.read<DispatchProvider>();
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    title: const Text('배차 수락'),
+                    content: const Text('이 배차를 수락하시겠습니까?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
+                      ElevatedButton(onPressed: () => Navigator.pop(c, true), child: const Text('수락')),
+                    ],
+                  ),
+                );
+                if (confirmed == true && mounted) {
+                  final success = await provider.acceptDispatch(dispatch.id);
+                  if (mounted) {
+                    if (success) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('배차를 수락했습니다')),
+                      );
+                      _loadAllDispatches();
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(provider.error ?? '수락에 실패했습니다'), backgroundColor: Colors.red),
+                      );
+                    }
+                  }
+                }
               }
             : null,
       ),
@@ -767,6 +799,7 @@ class _DispatchInfoSheet extends StatelessWidget {
   final VoidCallback onViewDetail;
   final VoidCallback onNavigate;
   final VoidCallback? onRoadview;
+  final VoidCallback? onAccept;
 
   const _DispatchInfoSheet({
     required this.dispatch,
@@ -774,6 +807,7 @@ class _DispatchInfoSheet extends StatelessWidget {
     required this.onViewDetail,
     required this.onNavigate,
     this.onRoadview,
+    this.onAccept,
   });
 
   String _calculateDistance() {
@@ -934,6 +968,22 @@ class _DispatchInfoSheet extends StatelessWidget {
               ),
             ],
           ),
+          if (onAccept != null) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: onAccept,
+                icon: const Icon(Icons.check, size: 18),
+                label: const Text('배차 수락'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  backgroundColor: Colors.green,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

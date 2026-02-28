@@ -266,7 +266,7 @@ export function DriverFinancialStatsTab({ userType }: DriverFinancialStatsTabPro
 
       return [
         d.driverName,
-        d.phone,
+        d.phone ? `="${d.phone}"` : '',
         d.completedCount,
         d.totalPayout,
         avgPerDispatch,

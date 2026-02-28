@@ -71,6 +71,9 @@ public interface DispatchRequestRepository extends JpaRepository<DispatchRequest
     @Query("SELECT d FROM DispatchRequest d WHERE d.company.id = :companyId ORDER BY d.createdAt DESC")
     List<DispatchRequest> findByCompanyId(@Param("companyId") Long companyId);
 
+    @Query("SELECT d FROM DispatchRequest d WHERE d.team.id = :teamId ORDER BY d.createdAt DESC")
+    List<DispatchRequest> findByTeamId(@Param("teamId") Long teamId);
+
     @Query("SELECT d FROM DispatchRequest d WHERE d.requester.id = :requesterId ORDER BY d.createdAt DESC")
     List<DispatchRequest> findByRequesterId(@Param("requesterId") Long requesterId);
 

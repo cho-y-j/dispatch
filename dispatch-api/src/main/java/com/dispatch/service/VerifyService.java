@@ -611,10 +611,17 @@ public class VerifyService {
             }
         }
 
+        String accountType = null;
+        if (driver.getUser() != null && driver.getUser().getDriverGroup() != null
+                && driver.getUser().getDriverGroup().getAccountType() != null) {
+            accountType = driver.getUser().getDriverGroup().getAccountType().name();
+        }
+
         return DriverVerificationSummary.builder()
                 .driverId(driver.getId())
                 .driverName(driver.getUser() != null ? driver.getUser().getName() : null)
                 .driverEmail(driver.getUser() != null ? driver.getUser().getEmail() : null)
+                .accountType(accountType)
                 .verifications(driverStatusMap)
                 .equipmentVerifications(equipmentGroups.isEmpty() ? null : equipmentGroups)
                 .build();

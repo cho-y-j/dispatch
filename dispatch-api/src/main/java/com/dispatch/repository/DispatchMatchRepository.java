@@ -63,4 +63,7 @@ public interface DispatchMatchRepository extends JpaRepository<DispatchMatch, Lo
     @Query("SELECT m FROM DispatchMatch m WHERE m.equipment.id = :equipmentId AND m.status IN :statuses")
     Optional<DispatchMatch> findActiveByEquipmentId(@Param("equipmentId") Long equipmentId,
         @Param("statuses") List<DispatchMatch.MatchStatus> statuses);
+
+    // 장비 참조 여부 (배차 이력이 있는지)
+    boolean existsByEquipmentId(Long equipmentId);
 }

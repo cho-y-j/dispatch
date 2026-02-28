@@ -97,7 +97,7 @@ export default function MainLayout() {
       >
         <div className="px-4 flex items-center h-[53px] border-b border-gray-200">
           <div>
-            <h1 className="text-lg font-bold text-blue-600 leading-tight">{window.location.hostname.startsWith('sky') ? '리프트온 배차시스템' : 'ADT캡스 배차시스템'}</h1>
+            <h1 className="text-lg font-bold text-blue-600 leading-tight">{window.location.hostname.startsWith('sky') ? '리프트온 배차시스템' : '배차시스템'}</h1>
             <p className="text-xs text-gray-500 leading-tight">
               {isAdmin ? '관리자' : isHeadOffice ? '원청' : isDriver ? '장비 공급사' : '직원'} 웹
             </p>
